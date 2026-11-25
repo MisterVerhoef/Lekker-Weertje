@@ -10,7 +10,7 @@ A European weather Android app: readable forecasts, multi-model comparison, rada
 - Location picker searches places/postcodes through Open-Meteo Geocoding on explicit submit (no autocomplete); saved favorites are stored locally. The device location is requested only after the user taps the dedicated button; Utrecht remains the fallback.
 - Refresh action re-fetches the forecast.
 - Forecasts are cached locally per approximate coordinates and model. If requests fail, cached values are shown with their saved timestamp and an offline label; no app backend is used.
-- The Models tab loads KNMI HARMONIE, DWD ICON-EU, ECMWF IFS and NOAA GFS separately and compares their live current conditions.
+- The Models tab loads KNMI HARMONIE, DWD ICON-EU, ECMWF IFS and NOAA GFS separately and compares their live current conditions. Model selection is customizable and persisted locally; only enabled models are fetched.
 - Interactive 5-day model comparison chart for daily maximum/minimum temperatures; tap a day and toggle model series. A selected day also shows the available models' range, average and spread (not a confidence score).
 - Radar tab uses KNMI's radar pySTEPS nowcast through anonymous WMS. It discovers layer/time dimensions and displays a map and frame timeline/playback when available. No API key or backend is needed.
 - Alerts tab reads keyless MeteoAlarm Atom feeds for the Netherlands, Belgium and Germany. Users can select one or more countries; the selection is persisted locally and only selected feeds are fetched on manual refresh or country changes. Displays severity, area, validity and details, with attribution and safety disclaimer.
@@ -44,5 +44,6 @@ See [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md). Release signing, store assets,
 - Completed: CI Android lint and release checklist; manual release validation, signing, privacy-policy review and store prep remain.
 - Completed: user-selectable alert countries (NL/BE/DE), persisted locally; only selected feeds are fetched and partial failures are surfaced.
 - Completed: model spread summary for the selected chart day, including min/max range, mean, and number of available models; clearly presented as disagreement, not reliability.\n- Completed: added NOAA GFS (`ncep_gfs_global`) as a global model alongside the European/regional models.
+- Completed: model selection is persisted on-device, at least one model must remain enabled, and disabled models are skipped to reduce unnecessary requests.
 
 See [agent.md](agent.md) for coding-agent instructions.
