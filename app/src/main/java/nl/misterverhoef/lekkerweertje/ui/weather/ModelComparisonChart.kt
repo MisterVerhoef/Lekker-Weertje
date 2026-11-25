@@ -91,6 +91,7 @@ fun ModelComparisonChart(models: List<ModelForecast>, fahrenheit: Boolean = fals
     val upper = ceil((values.maxOrNull() ?: 1.0) + 1.0).toInt()
     val selectedDate = usableModels.firstNotNullOfOrNull { it.forecast?.daily?.time?.getOrNull(safeSelectedDay) }
     val dateLabel = selectedDate?.let { formatDate(it, "EEEE d MMMM") } ?: "Dag ${safeSelectedDay + 1}"
+    val spread = calculateForecastSpread(visibleSeries.map { it.values.getOrNull(safeSelectedDay) })
 
     ChartSurface {
         Text("5-daagse temperatuur", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
@@ -205,6 +206,14 @@ fun ModelComparisonChart(models: List<ModelForecast>, fahrenheit: Boolean = fals
 
         Spacer(Modifier.height(8.dp))
         Text(dateLabel.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale("nl", "NL")) else it.toString() }, color = chartMuted, fontSize = 12.sp)
+        spread?.let { summary ->
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = .05f)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("Modelrange voor deze dag", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                Text("${summary.minimum.roundToInt()}–${summary.maximum.roundToInt()}${if (fahrenheit) "°F" else "°C"} · verschil ${summary.range.roundToInt()}${if (fahrenheit) "°F" else "°C"}", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text("Gemiddelde ${summary.average.roundToInt()}${if (fahrenheit) "°F" else "°C"} van ${summary.modelCount} ${if (summary.modelCount == 1) "model" else "modellen"}", color = chartMuted, fontSize = 11.sp)
+                Text("De spreiding toont hoe modellen uiteenlopen; dit is geen betrouwbaarheidsscore.", color = chartMuted, fontSize = 10.sp)
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             visibleSeries.forEach { line ->
                 val temp = line.values.getOrNull(safeSelectedDay)?.let { "${it.roundToInt()}${if (fahrenheit) "°F" else "°C"}" } ?: "—"
