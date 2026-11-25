@@ -33,37 +33,79 @@ import org.xmlpull.v1.XmlPullParser
 import java.io.StringReader
 import java.io.IOException
 
-data class AlertCountry(val code:String,val label:String,val slug:String)
-private data class WeatherAlert(val id:String,val title:String,val event:String,val area:String,val severity:String,val certainty:String,val urgency:String,val sent:String,val effective:String,val onset:String,val expires:String,val description:String,val instruction:String,val link:String)
+data class AlertCountry(val code: String, val label: String, val slug: String)
+data class WeatherAlert(val id:String,val title:String,val event:String,val area:String,val severity:String,val certainty:String,val urgency:String,val sent:String,val effective:String,val onset:String,val expires:String,val description:String,val instruction:String,val link:String)
 private val countries=listOf(AlertCountry("NL","Nederland","netherlands"),AlertCountry("BE","België","belgium"),AlertCountry("DE","Duitsland","germany"))
+
 private class AlertRepository {
  private val client=OkHttpClient()
  suspend fun fetch(c:AlertCountry)=withContext(Dispatchers.IO){
   val request=Request.Builder().url("https://feeds.meteoalarm.org/feeds/meteoalarm-legacy-atom-"+c.slug).header("User-Agent","LekkerWeertje-Android/0.2").build()
-  client.newCall(request).execute().use { response->if(!response.isSuccessful)throw IOException("MeteoAlarm HTTP "+response.code);parse(response.body?.string()?:throw IOException("Lege feed")) }
+  client.newCall(request).execute().use { response ->
+   if(!response.isSuccessful) throw IOException("MeteoAlarm HTTP ${response.code}")
+   parse(response.body?.string() ?: throw IOException("Lege feed"))
+  }
  }
  private fun parse(xml:String):List<WeatherAlert>{
   val p=Xml.newPullParser().apply{setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES,true);setInput(StringReader(xml))}
-  val list=mutableListOf<WeatherAlert>();var depth=0;var fields:MutableMap<String,String>?=null;var tag="";var href=""
+  val list=mutableListOf<WeatherAlert>()
+  var entryDepth=-1
+  var fields:MutableMap<String,String>?=null
+  var currentTag=""
+  var href=""
   var e=p.eventType
-  while(e!=XmlPullParser.END_DOCUMENT){when(e){
-   XmlPullParser.START_TAG->{val n=p.name.substringAfter(':');if(n=="entry"){depth=p.depth;fields=mutableMapOf();href=""}else if(fields!=null&&p.depth>depth){tag=n.lowercase();if(n=="link"){val h=p.getAttributeValue(null,"href");val typ=p.getAttributeValue(null,"type").orEmpty();if(h!=null&&(typ.contains("cap+xml")||href.isEmpty()))href=h}}}
-   XmlPullParser.TEXT,XmlPullParser.CDSECT->{if(fields!=null&&tag.isNotEmpty()){val t=p.text?.trim().orEmpty();if(t.isNotEmpty())fields!![tag]=(fields!![tag].orEmpty()+" "+t).trim()}}
-   XmlPullParser.END_TAG->{val n=p.name.substringAfter(':');if(n=="entry"&&fields!=null&&p.depth==depth){val m=fields!!;val title=m["title"].orEmpty();val sev=m["severity"].orEmpty();if(title.isNotEmpty()&&sev.lowercase()!="unknown")list+=WeatherAlert(m["identifier"]?:title,title,m["event"].orEmpty(),m["areadesc"].orEmpty(),sev,m["certainty"].orEmpty(),m["urgency"].orEmpty(),m["sent"].orEmpty(),m["effective"].orEmpty(),m["onset"].orEmpty(),m["expires"].orEmpty(),m["description"].orEmpty(),m["instruction"].orEmpty(),href);fields=null;tag=""}else if(fields!=null&&p.depth>depth)tag=""}
-  };e=p.next()}
-  list.distinctBy{it.id}.sortedByDescending{rank(it.severity)}
+  while(e!=XmlPullParser.END_DOCUMENT){
+   when(e){
+    XmlPullParser.START_TAG -> {
+     val n=p.name.substringAfter(':').lowercase()
+     if(n=="entry"){entryDepth=p.depth;fields=mutableMapOf();href=""}
+     else if(fields!=null && p.depth>entryDepth){
+      currentTag=n
+      if(n=="link"){
+       val h=p.getAttributeValue(null,"href")
+       val typ=p.getAttributeValue(null,"type").orEmpty()
+       if(h!=null&&(typ.contains("cap+xml")||href.isEmpty()))href=h
+      }
+     }
+    }
+    XmlPullParser.TEXT,XmlPullParser.CDSECT -> {
+     if(fields!=null&&currentTag.isNotBlank()){
+      val value=p.text?.trim().orEmpty()
+      if(value.isNotEmpty()) fields!![currentTag]=(fields!![currentTag].orEmpty()+" "+value).trim()
+     }
+    }
+    XmlPullParser.END_TAG -> {
+     val n=p.name.substringAfter(':').lowercase()
+     if(n=="entry"&&fields!=null&&p.depth==entryDepth){
+      val m=fields!!
+      val title=m["title"].orEmpty()
+      val severity=m["severity"].orEmpty()
+      if(title.isNotBlank()&&severity.lowercase()!="unknown"){
+       list.add(WeatherAlert(m["identifier"]?:title,title,m["event"].orEmpty(),m["areadesc"].orEmpty(),severity,m["certainty"].orEmpty(),m["urgency"].orEmpty(),m["sent"].orEmpty(),m["effective"].orEmpty(),m["onset"].orEmpty(),m["expires"].orEmpty(),m["description"].orEmpty(),m["instruction"].orEmpty(),href))
+      }
+      fields=null;currentTag="";entryDepth=-1
+     }else if(fields!=null&&p.depth>entryDepth){currentTag=""}
+    }
+   }
+   e=p.next()
+  }
+  return list.distinctBy{it.id}.sortedByDescending{rank(it.severity)}
  }
  private fun rank(s:String)=when(s.lowercase()){"extreme"->4;"severe"->3;"moderate"->2;"minor"->1;else->0}
 }
-private data class AlertsState(val country:AlertCountry=countries[0],val items:List<WeatherAlert> = emptyList(),val loading:Boolean=false,val error:String?=null,val refreshed:String?=null)
+
+data class AlertsState(val country:AlertCountry=countries[0],val items:List<WeatherAlert> = emptyList(),val loading:Boolean=false,val error:String?=null,val refreshed:String?=null)
 class AlertsViewModel:ViewModel(){
- private val repo=AlertRepository();private val flow=MutableStateFlow(AlertsState());val state=flow.asStateFlow()
+ private val repo=AlertRepository()
+ private val flow=MutableStateFlow(AlertsState())
+ val state=flow.asStateFlow()
  fun select(c:AlertCountry){if(flow.value.country.code==c.code)return;flow.value=flow.value.copy(country=c,items=emptyList(),error=null);refresh()}
  fun refresh(){val c=flow.value.country;viewModelScope.launch{flow.value=flow.value.copy(loading=true,error=null);try{val items=repo.fetch(c);flow.value=flow.value.copy(items=items,loading=false,refreshed=java.time.Instant.now().toString())}catch(e:Exception){flow.value=flow.value.copy(loading=false,error=e.message?: "Feed niet bereikbaar")}}}
 }
 private val subdued=Color(0xFFD0E7F7);private val aqua=Color(0xFF83D8FF)
 @Composable fun AlertsScreen(vm:AlertsViewModel=viewModel()){
  val s by vm.state.collectAsState()
+ LaunchedEffect(Unit){if(s.items.isEmpty()&&!s.loading&&s.error==null)vm.refresh()}
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
   Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("Weerwaarschuwingen",fontSize=24.sp,fontWeight=FontWeight.Bold);Text("MeteoAlarm · officiële nationale bronnen",color=subdued,fontSize=12.sp)};IconButton(onClick=vm::refresh,enabled=!s.loading){Icon(Icons.Default.Refresh,"Verversen",tint=aqua)}}
   Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){countries.forEach{FilterChip(selected=s.country.code==it.code,onClick={vm.select(it)},label={Text(it.label)})}}
