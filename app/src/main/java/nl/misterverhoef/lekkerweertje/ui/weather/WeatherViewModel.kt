@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import nl.misterverhoef.lekkerweertje.data.weather.ForecastResponse
 import nl.misterverhoef.lekkerweertje.data.weather.WeatherRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,6 +29,8 @@ class WeatherViewModel : ViewModel() {
             try {
                 val result = repository.load(latitude, longitude)
                 _state.value = WeatherUiState(loading = false, forecast = result, locationLabel = label)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _state.value = _state.value.copy(loading = false, error = e.localizedMessage ?: "Verbinding maken is niet gelukt.")
             }
