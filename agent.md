@@ -57,4 +57,4 @@ Handle network errors/timeouts, parsing failures, missing fields and partial dat
 4. Multi-model comparison (live model cards and interactive 5-day daily max/min chart implemented).
 5. Radar/nowcasting MVP (KNMI WMS implemented).
 6. Official warning aggregation.
-7. Offline forecast cache and cache tests (complete). 8. Weather-formatting tests (complete). Remaining: alert/radar parser tests, accessibility and release preparation.
+7. Offline forecast cache and cache tests (complete). 8. Weather-formatting tests (complete). Radar parsing helpers and unit tests are now being added; remaining: alert parser tests, accessibility and release preparation.
