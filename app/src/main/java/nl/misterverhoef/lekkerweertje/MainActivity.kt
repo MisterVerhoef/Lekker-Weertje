@@ -31,6 +31,7 @@ import nl.misterverhoef.lekkerweertje.ui.weather.WeatherViewModel
 import nl.misterverhoef.lekkerweertje.ui.weather.WeatherUiState
 import nl.misterverhoef.lekkerweertje.ui.weather.ModelComparisonChart
 import nl.misterverhoef.lekkerweertje.ui.radar.RadarScreen
+import nl.misterverhoef.lekkerweertje.ui.alerts.AlertsScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -104,7 +105,7 @@ private fun WeatherApp() {
                         Tab.Weather -> Home(state, city, onRefresh = { vm.refresh(label = city) })
                         Tab.Models -> ModelsPage(state.models, state.modelsLoading)
                         Tab.Radar -> RadarScreen()
-                        Tab.Alerts -> SimplePage("Waarschuwingen", "Integratie van officiële Europese waarschuwingen is gepland.")
+                        Tab.Alerts -> AlertsScreen()
                         Tab.More -> SimplePage("Meer", "Locaties · Instellingen · Databronnen · Over de app")
                     }
                 }

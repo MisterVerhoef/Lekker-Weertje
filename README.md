@@ -11,6 +11,7 @@ A European weather Android app: readable forecast UI, multi-model comparison, ra
 - The Models tab loads KNMI HARMONIE, DWD ICON-EU and ECMWF IFS separately and compares their live current conditions.
 - Interactive 5-day model comparison chart for daily maximum/minimum temperatures; tap a day and toggle model lines.
 - Radar tab uses KNMI's radar pySTEPS nowcast through its anonymous WMS. It discovers layer/time dimensions, displays the map and timeline playback when frames are provided. No API key or backend is needed.
+- Alerts tab reads keyless MeteoAlarm Atom feeds for Netherlands, Belgium and Germany; shows severity, area, validity and details, with attribution and safety disclaimer.
 
 ## Build
 Android Studio with JDK 17 and Gradle 8.13+ (Android Gradle Plugin 8.13.x). The GitHub Actions workflow runs `gradle assembleDebug`.
