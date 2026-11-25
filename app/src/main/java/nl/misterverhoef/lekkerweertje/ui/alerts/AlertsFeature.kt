@@ -89,9 +89,8 @@ private class AlertRepository {
    }
    e=p.next()
   }
-  return list.distinctBy{it.id}.sortedByDescending{rank(it.severity)}
+  return AlertParsing.filterAndSort(list)
  }
- private fun rank(s:String)=when(s.lowercase()){"extreme"->4;"severe"->3;"moderate"->2;"minor"->1;else->0}
 }
 
 data class AlertsState(val country:AlertCountry=countries[0],val items:List<WeatherAlert> = emptyList(),val loading:Boolean=false,val error:String?=null,val refreshed:String?=null)
