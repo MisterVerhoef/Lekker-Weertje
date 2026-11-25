@@ -10,7 +10,7 @@ A European weather Android app: readable forecasts, multi-model comparison, rada
 - Location picker searches places/postcodes through Open-Meteo Geocoding on explicit submit (no autocomplete); saved favorites are stored locally. The device location is requested only after the user taps the dedicated button; Utrecht remains the fallback.
 - Refresh action re-fetches the forecast.
 - Forecasts are cached locally per approximate coordinates and model. If requests fail, cached values are shown with their saved timestamp and an offline label; no app backend is used.
-- The Models tab loads KNMI HARMONIE, DWD ICON-EU and ECMWF IFS separately and compares their live current conditions.
+- The Models tab loads KNMI HARMONIE, DWD ICON-EU, ECMWF IFS and NOAA GFS separately and compares their live current conditions.
 - Interactive 5-day model comparison chart for daily maximum/minimum temperatures; tap a day and toggle model series. A selected day also shows the available models' range, average and spread (not a confidence score).
 - Radar tab uses KNMI's radar pySTEPS nowcast through anonymous WMS. It discovers layer/time dimensions and displays a map and frame timeline/playback when available. No API key or backend is needed.
 - Alerts tab reads keyless MeteoAlarm Atom feeds for the Netherlands, Belgium and Germany. Users can select one or more countries; the selection is persisted locally and only selected feeds are fetched on manual refresh or country changes. Displays severity, area, validity and details, with attribution and safety disclaimer.
@@ -30,7 +30,7 @@ gradle assembleDebug
 
 ## Data sources and terms
 
-- **Forecast and geocoding:** Open-Meteo APIs, no API key for this MVP. Geocoding is global, language-aware and based on GeoNames. Searches are sent only when the user submits; favorites are stored on-device. The free API is non-commercial and has published shared limits (10,000/day, 5,000/hour, 600/minute); CC BY 4.0 attribution is required. Review current terms before distributing. Forecast data is not official warning information.
+- **Forecast and geocoding:** Open-Meteo APIs, no API key for this MVP. NOAA GFS is included through Open-Meteo's `ncep_gfs_global` model (global coverage, approximately 13 km, 6-hourly cycles). Open-Meteo attribution applies; review the current terms and attribution before distribution. Geocoding is global, language-aware and based on GeoNames. Searches are sent only when the user submits; favorites are stored on-device. The free API is non-commercial and has published shared limits (10,000/day, 5,000/hour, 600/minute); CC BY 4.0 attribution is required. Review current terms before distributing. Forecast data is not official warning information.
 - **Radar / nowcast:** KNMI's *Precipitation - 5 minute radar nowcast over The Netherlands up to 2 hours ahead* (pySTEPS, 1 km grid, 25 frames at 5-minute steps), CC BY 4.0. The app uses anonymous KNMI WMS; it is shared, rate-limited (1 request/second and 1,000 requests/hour shared), and best-effort. Radar extrapolation may miss new showers. KNMI attribution is shown in-app.
 - **Warnings:** MeteoAlarm feeds for NL/BE/DE. Feed delays are possible; these are not a replacement for NL-Alert or official safety channels.
 
@@ -42,6 +42,7 @@ See [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md). Release signing, store assets,
 
 - Completed: forecast MVP, optional device location, client-only place search and saved favorites, model comparison and interactive 5-day chart, KNMI radar/nowcast, MeteoAlarm warnings, local offline cache, parsing/formatting tests and initial accessibility semantics.
 - Completed: CI Android lint and release checklist; manual release validation, signing, privacy-policy review and store prep remain.
-- Completed: user-selectable alert countries (NL/BE/DE), persisted locally; only selected feeds are fetched and partial failures are surfaced.\n- Completed: model spread summary for the selected chart day, including min/max range, mean, and number of available models; clearly presented as disagreement, not reliability.\n- Planned: expand model catalog with another forecast source after verifying API model identifiers and coverage.
+- Completed: user-selectable alert countries (NL/BE/DE), persisted locally; only selected feeds are fetched and partial failures are surfaced.
+- Completed: model spread summary for the selected chart day, including min/max range, mean, and number of available models; clearly presented as disagreement, not reliability.\n- Completed: added NOAA GFS (`ncep_gfs_global`) as a global model alongside the European/regional models.
 
 See [agent.md](agent.md) for coding-agent instructions.
