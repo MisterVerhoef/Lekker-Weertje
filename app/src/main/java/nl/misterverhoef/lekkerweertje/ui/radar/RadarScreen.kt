@@ -41,6 +41,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -127,6 +130,10 @@ fun RadarScreen(viewModel: RadarViewModel = viewModel()) {
             if (state.frames.size > 1) {
                 Text("Tijdlijn", fontWeight = FontWeight.SemiBold)
                 Slider(
+                    modifier = Modifier.semantics {
+                        contentDescription = "Radar tijdlijn"
+                        stateDescription = state.frames.getOrNull(sliderValue.toInt()) ?: "Frame ${sliderValue.toInt() + 1}"
+                    },
                     value = sliderValue.coerceIn(0f, (state.frames.size - 1).toFloat()),
                     onValueChange = { sliderValue = it },
                     onValueChangeFinished = { viewModel.selectFrame(sliderValue.toInt()) },

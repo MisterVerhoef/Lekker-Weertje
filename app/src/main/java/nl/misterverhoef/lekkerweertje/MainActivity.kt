@@ -27,6 +27,10 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.selection.selectable
 import nl.misterverhoef.lekkerweertje.ui.weather.WeatherViewModel
 import nl.misterverhoef.lekkerweertje.ui.weather.WeatherUiState
 import nl.misterverhoef.lekkerweertje.ui.weather.ModelComparisonChart
@@ -82,12 +86,27 @@ private fun WeatherApp() {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(ocean))) {
             Scaffold(containerColor = Color.Transparent, bottomBar = {
                 Surface(color = glass, shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, edge), modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                    Row(Modifier.fillMaxWidth().padding(5.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    NavigationBar(
+                        containerColor = Color.Transparent,
+                        contentColor = Color.White,
+                        tonalElevation = 0.dp,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                         Tab.entries.forEach { item ->
-                            Column(Modifier.clip(RoundedCornerShape(16.dp)).background(if (tab == item) tint.copy(alpha = .18f) else Color.Transparent).clickable { tab = item }.padding(horizontal = 9.dp, vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Icon(item.icon, null, tint = if (tab == item) tint else Color.White)
-                                Text(item.title, fontSize = 10.sp)
-                            }
+                            NavigationBarItem(
+                                selected = tab == item,
+                                onClick = { tab = item },
+                                icon = { Icon(item.icon, contentDescription = null) },
+                                label = { Text(item.title) },
+                                alwaysShowLabel = true,
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = tint,
+                                    selectedTextColor = tint,
+                                    indicatorColor = tint.copy(alpha = .18f),
+                                    unselectedIconColor = Color.White,
+                                    unselectedTextColor = muted
+                                )
+                            )
                         }
                     }
                 }
@@ -98,11 +117,11 @@ private fun WeatherApp() {
                         Text("Lekker Weertje?", fontWeight = FontWeight.Bold, fontSize = 20.sp, modifier = Modifier.weight(1f).padding(start = 8.dp))
                         IconButton(onClick = { tab = Tab.Alerts }) { Icon(Icons.Default.Notifications, "Waarschuwingen") }
                     }
-                    Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(50)).background(glass).border(1.dp, edge, RoundedCornerShape(50)).clickable {
+                    Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(50)).background(glass).border(1.dp, edge, RoundedCornerShape(50)).clickable(role = Role.Button) {
                         val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
                         val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
                         if (fine || coarse) locate() else permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
-                    }.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                    }.semantics { contentDescription = "Locatie: $city. Tik om je huidige locatie te gebruiken." }.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.LocationOn, null, tint = tint, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(5.dp)); Text(city); Text("  · tik voor mijn locatie", color = muted, fontSize = 11.sp)
                     }
@@ -177,7 +196,9 @@ private fun Home(state: WeatherUiState, city: String, temperatureUnit: Temperatu
             Spacer(Modifier.height(9.dp))
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 (h?.time.orEmpty().take(8)).forEachIndexed { i, time ->
-                    Column(Modifier.width(65.dp).clip(RoundedCornerShape(16.dp)).background(if(i==0) tint.copy(alpha=.16f) else Color.White.copy(alpha=.05f)).padding(vertical=9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(Modifier.width(65.dp).clip(RoundedCornerShape(16.dp)).background(if(i==0) tint.copy(alpha=.16f) else Color.White.copy(alpha=.05f)).semantics(mergeDescendants = true) {
+                        contentDescription = "Om ${time.takeLast(5)}: ${wmoText(h?.weatherCode?.getOrNull(i))}, ${h?.temperature?.getOrNull(i)?.let { formatTemp(it, temperatureUnit) } ?: "geen temperatuur"}, neerslag ${h?.precipitationProbability?.getOrNull(i)?.let { "$it%" } ?: "onbekend"}"
+                    }.padding(vertical=9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(time.takeLast(5), fontSize=11.sp, color=muted)
                         Text(wmoEmoji(h?.weatherCode?.getOrNull(i)), fontSize=24.sp, modifier=Modifier.padding(vertical=6.dp))
                         Text(h?.temperature?.getOrNull(i)?.let { formatTemp(it, temperatureUnit) } ?: "—", fontWeight=FontWeight.Bold)
@@ -239,8 +260,13 @@ private fun SettingsPage(
             Text("Windsnelheid", fontWeight = FontWeight.SemiBold)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 WindUnit.entries.forEach { unit ->
-                    Row(Modifier.fillMaxWidth().clickable { onWindChange(unit) }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(selected = windUnit == unit, onClick = { onWindChange(unit) })
+                    Row(
+                        Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp)
+                            .selectable(selected = windUnit == unit, role = Role.RadioButton, onClick = { onWindChange(unit) })
+                            .padding(vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(selected = windUnit == unit, onClick = null)
                         Text(when(unit) { WindUnit.Kmh -> "Kilometer per uur (km/u)"; WindUnit.Ms -> "Meter per seconde (m/s)"; WindUnit.Mph -> "Mijl per uur (mph)" }, modifier = Modifier.padding(start = 8.dp))
                     }
                 }

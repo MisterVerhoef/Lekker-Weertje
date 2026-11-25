@@ -4,6 +4,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,6 +34,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -121,7 +125,7 @@ fun ModelComparisonChart(models: List<ModelForecast>, fahrenheit: Boolean = fals
                             }
                         }
                         .semantics {
-                            contentDescription = "Interactieve temperatuurvergelijking. Tik op de grafiek om een dag te kiezen."
+                            contentDescription = "Temperatuurlijngrafiek voor ${if (showMaximum) "maximum" else "minimum"}. Geselecteerde dag: $dateLabel. Tik op de grafiek of gebruik de dagknoppen eronder om de dag te kiezen."
                         }
                 ) {
                     val left = 8.dp.toPx()
@@ -170,7 +174,8 @@ fun ModelComparisonChart(models: List<ModelForecast>, fahrenheit: Boolean = fals
                     Box(
                         modifier = Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
                             .background(if (day == safeSelectedDay) chartBlue.copy(alpha = .18f) else Color.Transparent)
-                            .clickable { selectedDay = day }.padding(vertical = 8.dp),
+                            .selectable(selected = day == safeSelectedDay, role = Role.RadioButton, onClick = { selectedDay = day })
+                            .heightIn(min = 48.dp).padding(vertical = 8.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(label, color = if (day == safeSelectedDay) chartBlue else chartMuted, fontSize = 10.sp, fontWeight = if (day == safeSelectedDay) FontWeight.SemiBold else FontWeight.Normal)
@@ -186,9 +191,9 @@ fun ModelComparisonChart(models: List<ModelForecast>, fahrenheit: Boolean = fals
                 Row(
                     modifier = Modifier.clip(RoundedCornerShape(50))
                         .background(if (active) line.color.copy(alpha = .12f) else Color.Transparent)
-                        .clickable {
+                        .toggleable(value = active, role = Role.Checkbox) {
                             visibleIds = if (active) visibleIds - line.model.id else visibleIds + line.model.id
-                        }.padding(horizontal = 6.dp, vertical = 5.dp),
+                        }.heightIn(min = 48.dp).padding(horizontal = 6.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(Modifier.size(8.dp).clip(CircleShape).background(if (active) line.color else line.color.copy(alpha = .3f)))
@@ -224,7 +229,8 @@ private fun MetricOption(label: String, selected: Boolean, onClick: () -> Unit) 
     Box(
         modifier = Modifier.clip(RoundedCornerShape(50))
             .background(if (selected) chartBlue.copy(alpha = .16f) else Color.Transparent)
-            .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp),
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(label, color = if (selected) chartBlue else chartMuted, fontSize = 12.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)

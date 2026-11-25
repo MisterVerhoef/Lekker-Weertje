@@ -35,7 +35,7 @@ Keep provider DTOs and data layer under data; domain models should be separated 
 - Do not scrape sites if APIs/feeds are available. Never embed secrets in APK source.
 
 ## UI and data honesty
-Phone-first responsive layout; safe areas; font scaling; contrast; screen-reader labels; graceful loading/error/offline states.
+Phone-first responsive layout; safe areas; font scaling; contrast; screen-reader labels; graceful loading/error/offline states. Interactive elements should expose roles and selected/checked state, meet minimum touch-target sizes, and avoid relying on color alone.
 Never claim model consensus equals certainty. Never invent scores, confidence or source data. Show provider, update time, and stale-data state when possible. Label sample/demo values clearly.
 
 ## Reliability
@@ -57,4 +57,4 @@ Handle network errors/timeouts, parsing failures, missing fields and partial dat
 4. Multi-model comparison (live model cards and interactive 5-day daily max/min chart implemented).
 5. Radar/nowcasting MVP (KNMI WMS implemented).
 6. Official warning aggregation.
-7. Offline forecast cache and cache tests (complete). 8. Weather-formatting tests (complete). Radar parsing helpers/tests complete. Alert severity ranking, filtering and deduplication are extracted and covered by JVM tests; CAP Atom/XML parsing is extracted into a pure JVM-testable helper with namespace-aware parsing and XXE protections, and is covered by fixture tests; remaining: accessibility and release preparation.
+7. Offline forecast cache and cache tests (complete). 8. Weather-formatting tests (complete). Radar parsing helpers/tests complete. Alert severity ranking, filtering and deduplication are extracted and covered by JVM tests; CAP Atom/XML parsing is extracted into a pure JVM-testable helper with namespace-aware parsing and XXE protections, and is covered by fixture tests; Initial accessibility pass is implemented (navigation, location, hourly cards, chart selectors, settings radio options and radar timeline); manual TalkBack, contrast and font-scale verification and release preparation remain.
