@@ -216,6 +216,42 @@ private fun Home(state: WeatherUiState, city: String, temperatureUnit: Temperatu
   Glass { Text("Bron: Open-Meteo · modellen worden afzonderlijk opgevraagd. Modelnamen en beschikbaarheid kunnen wijzigen.",color=muted,fontSize=12.sp) }
  }
 }
+@Composable
+private fun SettingsPage(
+    temperatureUnit: TemperatureUnit,
+    windUnit: WindUnit,
+    onTemperatureChange: (TemperatureUnit) -> Unit,
+    onWindChange: (WindUnit) -> Unit
+) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("Instellingen", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Glass {
+            Text("Temperatuur", fontWeight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = temperatureUnit == TemperatureUnit.Celsius, onClick = { onTemperatureChange(TemperatureUnit.Celsius) }, label = { Text("Celsius (°C)") })
+                FilterChip(selected = temperatureUnit == TemperatureUnit.Fahrenheit, onClick = { onTemperatureChange(TemperatureUnit.Fahrenheit) }, label = { Text("Fahrenheit (°F)") })
+            }
+        }
+        Glass {
+            Text("Windsnelheid", fontWeight = FontWeight.SemiBold)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                WindUnit.entries.forEach { unit ->
+                    Row(Modifier.fillMaxWidth().clickable { onWindChange(unit) }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = windUnit == unit, onClick = { onWindChange(unit) })
+                        Text(when(unit) { WindUnit.Kmh -> "Kilometer per uur (km/u)"; WindUnit.Ms -> "Meter per seconde (m/s)"; WindUnit.Mph -> "Mijl per uur (mph)" }, modifier = Modifier.padding(start = 8.dp))
+                    }
+                }
+            }
+        }
+        Glass {
+            Text("Over Lekker Weertje", fontWeight = FontWeight.SemiBold)
+            Text("Weergegevens via Open-Meteo. Radar en waarschuwingen gebruiken externe openbare bronnen. Locatie wordt alleen gebruikt om weer voor jouw gekozen locatie op te halen.", color = muted, fontSize = 13.sp)
+        }
+    }
+}
 @Composable private fun SimplePage(title: String, body: String) {
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(title, fontSize = 24.sp, fontWeight = FontWeight.Bold)
