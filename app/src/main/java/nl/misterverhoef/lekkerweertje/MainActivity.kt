@@ -154,7 +154,7 @@ private fun Home(state: WeatherUiState, city: String, onRefresh: () -> Unit) {
 @Composable private fun Glass(content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.verticalGradient(listOf(Color.White.copy(alpha=.14f),Color.White.copy(alpha=.06f)))).border(1.dp,edge,RoundedCornerShape(24.dp)).padding(15.dp), content=content)
 }
-@Composable private fun Metric(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String, detail: String) {
+@Composable private fun RowScope.Metric(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, value: String, detail: String) {
     Column(Modifier.weight(1f), horizontalAlignment=Alignment.CenterHorizontally) {
         Icon(icon,null,tint=tint,modifier=Modifier.size(20.dp)); Text(label,color=muted,fontSize=11.sp); Text(value,fontWeight=FontWeight.Bold,fontSize=13.sp); Text(detail,color=muted,fontSize=10.sp)
     }
