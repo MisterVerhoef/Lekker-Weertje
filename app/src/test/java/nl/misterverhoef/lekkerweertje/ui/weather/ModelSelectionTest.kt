@@ -1,0 +1,24 @@
+package nl.misterverhoef.lekkerweertje.ui.weather
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class ModelSelectionTest {
+    private val available = setOf("knmi", "icon", "ecmwf", "gfs")
+
+    @Test fun enablingAddsModel() {
+        assertEquals(setOf("knmi", "icon", "gfs"), updateSelectedModelIds(setOf("knmi", "icon"), "gfs", true, available))
+    }
+
+    @Test fun disablingRemovesModelWhenOthersRemain() {
+        assertEquals(setOf("knmi", "gfs"), updateSelectedModelIds(setOf("knmi", "icon", "gfs"), "icon", false, available))
+    }
+
+    @Test fun cannotDisableLastSelectedModel() {
+        assertEquals(setOf("ecmwf"), updateSelectedModelIds(setOf("ecmwf"), "ecmwf", false, available))
+    }
+
+    @Test fun unknownModelDoesNotChangeSelection() {
+        assertEquals(setOf("knmi"), updateSelectedModelIds(setOf("knmi"), "unknown", true, available))
+    }
+}
