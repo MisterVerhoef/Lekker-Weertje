@@ -52,6 +52,6 @@ class RadarParsingTest {
         assertEquals("Stap 2", RadarParsing.frameLabel(time, "opaque", 1, now, ZoneId.of("UTC")))
         val frames25 = RadarDimension("time", null, (0..24).map { it.toString() })
         assertEquals("Nu", RadarParsing.frameLabel(frames25, "opaque", 0, now, ZoneId.of("UTC")))
-        assertEquals("+5 min", RadarParsing.frameLabel(25Frames, "opaque", 1, now, ZoneId.of("UTC")))
+        assertEquals("+5 min", RadarParsing.frameLabel(frames25, "opaque", 1, now, ZoneId.of("UTC")))
     }
 }
