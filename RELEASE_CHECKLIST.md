@@ -1,0 +1,34 @@
+# Release readiness checklist
+
+CI can run JVM unit tests, Android lint and build the debug APK. The following release checks require a human or a signed release environment; do not mark them complete based only on CI.
+
+## Release configuration
+- [ ] Confirm application ID and intended version name/code.
+- [ ] Build and install a release variant; verify shrinking/obfuscation if enabled.
+- [ ] Configure signing through protected CI secrets or a secure local keystore. Never commit keystore files, passwords or signing keys.
+- [ ] Review Android backup behavior for location-keyed forecast cache and settings; choose and document the intended policy.
+- [ ] Confirm target API requirements for the intended distribution channel.
+- [ ] Create production app icon, screenshots, listing text and store assets.
+
+## Privacy, providers and attribution
+- [ ] Publish and link a privacy policy explaining optional location access, when coordinates are sent to Open-Meteo, local cache storage, and third-party radar/warning requests.
+- [ ] Review current Open-Meteo terms, attribution, quotas and model availability for the planned distribution.
+- [ ] Reconfirm KNMI radar dataset terms/CC BY 4.0 attribution and WMS shared rate limits.
+- [ ] Reconfirm MeteoAlarm terms, attribution and feed limitations.
+- [ ] Verify no secrets, debug endpoints or unnecessary permissions are included in the release package.
+
+## Manual device verification
+- [ ] Fresh install: initial forecast, loading and empty/error states.
+- [ ] Location: grant approximate, grant precise, deny, deny permanently; tap-to-request behavior; null/failed location fallback is clearly communicated.
+- [ ] Offline: cached forecast shown with its timestamp; no-cache error offers retry.
+- [ ] Models: partial provider failure and cached fallback; chart selection/series toggles.
+- [ ] Radar: WMS outage/error, timeline, playback, refresh, attribution and stale timestamp.
+- [ ] Alerts: NL/BE/DE selection, empty feed, feed error, details and disclaimer.
+- [ ] Settings: unit changes apply consistently and persist after restart.
+- [ ] Accessibility: TalkBack focus/order and announcements; 200% font scale; contrast in all states; tap targets and controls; no color-only meaning.
+- [ ] Lifecycle: rotate/recreate, background/foreground, low-memory behavior, slow network.
+- [ ] Verify behavior on at least one older supported Android version and current Android version.
+
+## Distribution gate
+- [ ] All above checks recorded, blockers fixed, release APK signed and reproducible.
+- [ ] Confirm release notes and source/data disclaimers.

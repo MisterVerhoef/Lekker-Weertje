@@ -5,12 +5,13 @@ Create a polished Europe-focused weather app for Android. Style: dark ocean blue
 
 ## Current implementation
 - Single Android Compose app.
-- Open-Meteo live forecast for Utrecht (fixed MVP coordinates); tap the location chip toggles Utrecht/Brussels.
-- Weather home includes current temperature, apparent temperature, WMO condition, high/low, wind, precipitation, and hourly forecast. Current and per-model forecasts are cached locally by rounded coordinates; failed requests can fall back to timestamped cached values.
-- Models tab loads live KNMI HARMONIE, DWD ICON-EU and ECMWF IFS runs through Open-Meteo. It includes a selectable 5-day daily maximum/minimum temperature chart. Radar and Alerts are implemented; More remains a placeholder.
-- Alerts fetches keyless MeteoAlarm Atom feeds for NL/BE/DE and parses CAP warning fields.
-- Settings persist temperature (°C/°F) and wind speed (km/h, m/s, mph) preferences; units apply across home and model comparison, including the chart.
-- GitHub Actions builds a debug APK; JVM unit tests cover cache behavior and weather-formatting/conversion helpers.
+- Open-Meteo live forecast for Utrecht (fixed MVP coordinates); device location is requested only after the user taps the location chip.
+- Weather home includes current temperature, apparent temperature, WMO condition, high/low, wind, precipitation and hourly forecast. Current and per-model forecasts are cached locally by rounded coordinates; failed requests can fall back to timestamped cached values.
+- Models tab loads live KNMI HARMONIE, DWD ICON-EU and ECMWF IFS runs through Open-Meteo. It includes an interactive 5-day daily maximum/minimum temperature chart.
+- Radar and Alerts are implemented. Radar uses the keyless KNMI WMS pySTEPS nowcast. Alerts fetch keyless MeteoAlarm Atom feeds for NL/BE/DE and parse CAP warning fields.
+- Settings persist temperature (°C/°F) and wind speed (km/h, m/s, mph) preferences.
+- JVM unit tests cover cache behavior, weather-formatting/conversion helpers, radar metadata/frame parsing, and secure CAP/Atom parsing.
+- Initial accessibility pass covers navigation, location, hourly cards, chart selectors, settings radio options and radar timeline. Manual TalkBack, contrast and font-scale verification remains outstanding.
 
 ## Product goals
 - Current, hourly and multi-day forecasts.
@@ -22,7 +23,7 @@ Create a polished Europe-focused weather app for Android. Style: dark ocean blue
 No backend or accounts required. No paid provider required. Do not request location permission until location-based functionality is ready and clearly user opted-in.
 
 ## Stack
-Kotlin, Jetpack Compose, Material 3, Coroutines/Flow, Retrofit/Gson currently, Room and DataStore later, WorkManager only when appropriate. Use ViewModels/StateFlow for UI state. Avoid networking in composables.
+Kotlin, Jetpack Compose, Material 3, Coroutines/Flow, Retrofit/Gson currently, SharedPreferences for MVP cache/settings. Room and DataStore later if justified. Use ViewModels/StateFlow for UI state. Avoid networking in composables.
 
 ## Architecture
 Keep provider DTOs and data layer under data; domain models should be separated when feature expansion starts. Use repository abstractions and fake data for tests. Structure by feature as the code grows: core/ui, core/network, core/location, weather, models, radar, alerts, locations, settings.
@@ -53,8 +54,13 @@ Handle network errors/timeouts, parsing failures, missing fields and partial dat
 ## Milestones
 1. Foundation + CI (complete).
 2. Live forecast UI (complete MVP).
-3. Device location (implemented); search/favorites remain planned.
+3. Device location (optional, implemented); location search/favorites remain planned.
 4. Multi-model comparison (live model cards and interactive 5-day daily max/min chart implemented).
-5. Radar/nowcasting MVP (KNMI WMS implemented).
-6. Official warning aggregation.
-7. Offline forecast cache and cache tests (complete). 8. Weather-formatting tests (complete). Radar parsing helpers/tests complete. Alert severity ranking, filtering and deduplication are extracted and covered by JVM tests; CAP Atom/XML parsing is extracted into a pure JVM-testable helper with namespace-aware parsing and XXE protections, and is covered by fixture tests; Initial accessibility pass is implemented (navigation, location, hourly cards, chart selectors, settings radio options and radar timeline); manual TalkBack, contrast and font-scale verification and release preparation remain.
+5. Radar/nowcasting MVP (KNMI pySTEPS WMS implemented).
+6. Official warning aggregation (MeteoAlarm NL/BE/DE implemented).
+7. Offline forecast cache and cache tests (complete).
+8. Weather-formatting, radar parsing and CAP Atom/XML tests (complete; XML external entity protections covered).
+9. Initial accessibility semantics pass (implemented); manual TalkBack, contrast and font-scale checks remain.
+10. Release hardening (CI Android lint and release checklist implemented); manual device testing, signing, privacy-policy review and store prep remain.
+
+Next planned feature after release-hardening review: client-only location search and saved places using a public geocoding provider, after checking provider terms, coverage, reliability and request limits.
