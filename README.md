@@ -1,24 +1,28 @@
 # Lekker Weertje?
 
-A European weather Android app focused on clear forecasts, multi-model comparison, radar, and official weather warnings. The UI direction is dark-blue, glass-inspired, and Android-native.
+A European weather Android app: readable forecast UI, multi-model comparison, radar, and official alerts. UI direction is ocean-blue with glass-inspired surfaces.
 
-## Status
-Early project scaffold. Weather values in the current UI are demo data; no live API integration yet.
-
-## Tech
-- Kotlin
-- Jetpack Compose + Material 3
-- Android Gradle Plugin
-- Later: Open-Meteo, official warning sources, radar provider, Room cache
+## Current MVP
+- Kotlin + Jetpack Compose Android app.
+- Home screen wired to live Open-Meteo forecast data for Utrecht by default.
+- Hourly temperatures, precipitation chance, WMO condition icons, feels-like temperature, wind and daily high/low.
+- Tap the location chip to switch between Utrecht and Brussels (temporary demo selector).
+- Refresh action re-fetches weather.
+- Other tabs are UI placeholders; model values are not live.
 
 ## Build
-Open this repository in Android Studio and sync Gradle. Use JDK 17.
+Android Studio with JDK 17 and Gradle 8.13+ (Android Gradle Plugin 8.13.x). The GitHub Actions workflow runs `gradle assembleDebug`.
 
-## Planned modules
-- Home / current conditions and hourly forecast
-- Model comparison (ECMWF, ICON, KNMI, GFS)
-- Radar / nowcasting
-- Alerts
-- Locations, settings, source transparency
+## Data source
+Open-Meteo forecast API, without an API key for this MVP. Check its terms and attribution requirements before distributing builds. Data should not be treated as official warning information.
 
-See [agent.md](agent.md) for the implementation plan and coding-agent instructions.
+## Roadmap
+1. Build and validate scaffold / design system.
+2. Live forecast MVP and UI state (in progress).
+3. Location permission + search and saved places.
+4. Separate live model comparison and confidence/spread explanations.
+5. Radar and nowcasting.
+6. Official warning feeds.
+7. Offline cache, settings, tests, accessibility and release hardening.
+
+See [agent.md](agent.md) for coding-agent instructions.
