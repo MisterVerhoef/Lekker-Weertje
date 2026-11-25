@@ -1,0 +1,57 @@
+package nl.misterverhoef.lekkerweertje.data.radar
+
+import java.time.Instant
+import java.time.ZoneId
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class RadarParsingTest {
+    @Test fun layerRankingPrefersForecastRadarAndPenalizesArchive() {
+        assertEquals(12, RadarParsing.layerScore(RadarLayer("rain_radar_forecast", "Precipitation nowcast", emptyMap(), null)))
+        assertEquals(-8, RadarParsing.layerScore(RadarLayer("historical", "Archive", emptyMap(), null)))
+        assertEquals(0, RadarParsing.layerScore(RadarLayer("temperature", "Temperature", emptyMap(), null)))
+    }
+
+    @Test fun dimensionPriorityRecognizesTimeAndForecastSteps() {
+        assertEquals(5, RadarParsing.dimensionPriority("TIME"))
+        assertEquals(4, RadarParsing.dimensionPriority("forecast_period"))
+        assertEquals(1, RadarParsing.dimensionPriority("elevation"))
+    }
+
+    @Test fun commaSeparatedDimensionValuesAreTrimmed() {
+        assertEquals(listOf("a", "b", "c"), RadarParsing.expandDimension("a, b,,c"))
+        assertEquals(emptyList<String>(), RadarParsing.expandDimension(" "))
+        assertEquals(listOf("unchanged"), RadarParsing.expandDimension("unchanged"))
+    }
+
+    @Test fun temporalDimensionRangeExpandsWithStep() {
+        assertEquals(
+            listOf("2026-01-01T00:00:00Z", "2026-01-01T00:05:00Z", "2026-01-01T00:10:00Z"),
+            RadarParsing.expandDimension("2026-01-01T00:00:00Z/2026-01-01T00:10:00Z/PT5M")
+        )
+        assertEquals(listOf("bad/range/PT5M"), RadarParsing.expandDimension("bad/range/PT5M"))
+        assertEquals(listOf("0/10/PT0M"), RadarParsing.expandDimension("0/10/PT0M"))
+    }
+
+    @Test fun initialFrameUsesDefaultOrClosestToNow() {
+        val defaulted = RadarDimension("time", "t2", listOf("t1", "t2", "t3"))
+        assertEquals(1, RadarParsing.initialFrameIndex(defaulted, Instant.parse("2026-01-01T00:00:00Z")))
+        val timed = RadarDimension("time", null, listOf("2026-01-01T00:00:00Z", "2026-01-01T00:10:00Z", "2026-01-01T00:20:00Z"))
+        assertEquals(1, RadarParsing.initialFrameIndex(timed, Instant.parse("2026-01-01T00:11:00Z")))
+        assertEquals(0, RadarParsing.initialFrameIndex(RadarDimension("leadtime", null, listOf("PT5M", "PT10M"))))
+    }
+
+    @Test fun frameLabelsSupportInstantsDurationsNumbersAndFallback() {
+        val time = RadarDimension("time", null, listOf("a", "b"))
+        val now = Instant.parse("2026-01-01T12:00:00Z")
+        assertEquals("Nu", RadarParsing.frameLabel(time, "2026-01-01T12:01:00Z", 0, now, ZoneId.of("UTC")))
+        assertEquals("+10 min", RadarParsing.frameLabel(time, "2026-01-01T12:10:00Z", 1, now, ZoneId.of("UTC")))
+        assertEquals("11:00", RadarParsing.frameLabel(time, "2026-01-01T11:00:00Z", 0, now, ZoneId.of("UTC")))
+        assertEquals("+15 min", RadarParsing.frameLabel(time, "PT15M", 0, now, ZoneId.of("UTC")))
+        assertEquals("+20 min", RadarParsing.frameLabel(time, "20", 0, now, ZoneId.of("UTC")))
+        assertEquals("Stap 2", RadarParsing.frameLabel(time, "opaque", 1, now, ZoneId.of("UTC")))
+        val 25Frames = RadarDimension("time", null, (0..24).map { it.toString() })
+        assertEquals("Nu", RadarParsing.frameLabel(25Frames, "opaque", 0, now, ZoneId.of("UTC")))
+        assertEquals("+5 min", RadarParsing.frameLabel(25Frames, "opaque", 1, now, ZoneId.of("UTC")))
+    }
+}
