@@ -26,7 +26,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
-import kotlin.math.roundToInt
 import androidx.compose.ui.platform.LocalContext
 import nl.misterverhoef.lekkerweertje.ui.weather.WeatherViewModel
 import nl.misterverhoef.lekkerweertje.ui.weather.WeatherUiState
@@ -47,8 +46,6 @@ private val edge = Color.White.copy(alpha = .18f)
 private val tint = Color(0xFF83D8FF)
 private val muted = Color(0xFFD0E7F7)
 
-private enum class TemperatureUnit { Celsius, Fahrenheit }
-private enum class WindUnit { Kmh, Mph, Ms }
 
 private enum class Tab(val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector) {
     Weather("Weer", Icons.Default.Home), Models("Modellen", Icons.Default.BarChart),
@@ -234,59 +231,7 @@ private fun Home(state: WeatherUiState, city: String, temperatureUnit: Temperatu
     }
 }
 @Composable private fun DividerGlass() { Box(Modifier.width(1.dp).height(42.dp).background(edge)) }
-private fun wmoText(code: Int?): String = when(code) {
-    0 -> "Helder"; 1 -> "Overwegend helder"; 2 -> "Half bewolkt"; 3 -> "Bewolkt"; 45,48 -> "Mist"
-    51,53,55 -> "Motregen"; 56,57 -> "IJzelmotregen"; 61,63,65 -> "Regen"; 66,67 -> "IJzel"
-    71,73,75,77 -> "Sneeuw"; 80,81,82 -> "Regenbuien"; 85,86 -> "Sneeuwbuien"; 95,96,99 -> "Onweer"; else -> "Weer"
-}
-private fun wmoEmoji(code: Int?): String = when(code) {
-    0 -> "☀️"; 1,2 -> "🌤️"; 3 -> "☁️"; 45,48 -> "🌫️"; 51,53,55,56,57 -> "🌦️"
-    61,63,65,66,67,80,81,82 -> "🌧️"; 71,73,75,77,85,86 -> "🌨️"; 95,96,99 -> "⛈️"; else -> "🌡️"
-}
 private fun formatSavedAt(millis: Long?): String = millis?.let {
     java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault())
         .format(java.time.format.DateTimeFormatter.ofPattern("d MMM · HH:mm", java.util.Locale.getDefault()))
 } ?: "—"
-private fun formatTemp(celsius: Double, unit: TemperatureUnit): String =
-    if (unit == TemperatureUnit.Fahrenheit) "${((celsius * 9 / 5) + 32).roundToInt()}°F" else "${celsius.roundToInt()}°C"
-private fun formatWind(kmh: Double, unit: WindUnit): String = when (unit) {
-    WindUnit.Kmh -> "${kmh.roundToInt()} km/u"
-    WindUnit.Ms -> "%.1f m/s".format(java.util.Locale.getDefault(), kmh / 3.6)
-    WindUnit.Mph -> "%.1f mph".format(java.util.Locale.getDefault(), kmh / 1.609344)
-}
-@Composable private fun SettingsPage(temperatureUnit: TemperatureUnit, windUnit: WindUnit, onTemperatureChange: (TemperatureUnit) -> Unit, onWindChange: (WindUnit) -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Instellingen", fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Glass {
-            Text("Temperatuur", fontWeight = FontWeight.SemiBold)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(TemperatureUnit.Celsius, TemperatureUnit.Fahrenheit).forEach { unit ->
-                    FilterChip(selected = temperatureUnit == unit, onClick = { onTemperatureChange(unit) }, label = { Text(if (unit == TemperatureUnit.Celsius) "Celsius (°C)" else "Fahrenheit (°F)") })
-                }
-            }
-            Text("De instelling geldt voor het weer, modelkaarten en de temperatuurvergelijking.", color = muted, fontSize = 12.sp)
-        }
-        Glass {
-            Text("Windsnelheid", fontWeight = FontWeight.SemiBold)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                WindUnit.entries.forEach { unit ->
-                    FilterChip(selected = windUnit == unit, onClick = { onWindChange(unit) }, label = { Text(when(unit) { WindUnit.Kmh -> "km/u"; WindUnit.Ms -> "m/s"; WindUnit.Mph -> "mph" }) })
-                }
-            }
-        }
-        Glass {
-            Text("Locatie & privacy", fontWeight = FontWeight.SemiBold)
-            Text("Locatiecoördinaten worden gebruikt door weerproviders om lokale voorspellingen op te halen. Lekker Weertje heeft geen eigen server of account.", color = muted, fontSize = 12.sp)
-        }
-        Glass {
-            Text("Databronnen", fontWeight = FontWeight.SemiBold)
-            Text("Verwachting en weermodeldata: Open-Meteo. Radar/nowcast: KNMI. Waarschuwingen: MeteoAlarm.", color = muted, fontSize = 12.sp)
-            Text("Gegevens kunnen vertraagd of onvolledig zijn. Gebruik officiële kanalen voor veiligheidswaarschuwingen.", color = muted, fontSize = 12.sp)
-        }
-        Glass {
-            Text("Lekker Weertje?", fontWeight = FontWeight.SemiBold)
-            Text("Android · experimentele MVP", color = muted, fontSize = 12.sp)
-        }
-    }
-}
-private fun windDir(deg:Int):String = listOf("N","NO","O","ZO","Z","ZW","W","NW")[((deg+22.5)/45).toInt()%8]

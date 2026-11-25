@@ -1,0 +1,21 @@
+package nl.misterverhoef.lekkerweertje
+import java.util.Locale
+import kotlin.math.roundToInt
+internal enum class TemperatureUnit { Celsius, Fahrenheit }
+internal enum class WindUnit { Kmh, Mph, Ms }
+internal fun formatTemp(celsius: Double, unit: TemperatureUnit): String = if (unit == TemperatureUnit.Fahrenheit) "${((celsius * 9 / 5) + 32).roundToInt()}°F" else "${celsius.roundToInt()}°C"
+internal fun formatWind(kmh: Double, unit: WindUnit): String = when (unit) {
+ WindUnit.Kmh -> "${kmh.roundToInt()} km/u"
+ WindUnit.Ms -> String.format(Locale.getDefault(), "%.1f m/s", kmh / 3.6)
+ WindUnit.Mph -> String.format(Locale.getDefault(), "%.1f mph", kmh / 1.609344)
+}
+internal fun windDir(deg: Int): String = listOf("N","NO","O","ZO","Z","ZW","W","NW")[((deg+22.5)/45).toInt()%8]
+internal fun wmoText(code:Int?):String = when(code) {
+ 0->"Helder";1->"Overwegend helder";2->"Half bewolkt";3->"Bewolkt";45,48->"Mist"
+ 51,53,55->"Motregen";56,57->"IJzelmotregen";61,63,65->"Regen";66,67->"IJzel"
+ 71,73,75,77->"Sneeuw";80,81,82->"Regenbuien";85,86->"Sneeuwbuien";95,96,99->"Onweer";else->"Weer"
+}
+internal fun wmoEmoji(code:Int?):String = when(code) {
+ 0->"☀️";1,2->"🌤️";3->"☁️";45,48->"🌫️";51,53,55,56,57->"🌦️"
+ 61,63,65,66,67,80,81,82->"🌧️";71,73,75,77,85,86->"🌨️";95,96,99->"⛈️";else->"🌡️"
+}

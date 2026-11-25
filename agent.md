@@ -10,7 +10,7 @@ Create a polished Europe-focused weather app for Android. Style: dark ocean blue
 - Models tab loads live KNMI HARMONIE, DWD ICON-EU and ECMWF IFS runs through Open-Meteo. It includes a selectable 5-day daily maximum/minimum temperature chart. Radar and Alerts are implemented; More remains a placeholder.
 - Alerts fetches keyless MeteoAlarm Atom feeds for NL/BE/DE and parses CAP warning fields.
 - Settings persist temperature (°C/°F) and wind speed (km/h, m/s, mph) preferences; units apply across home and model comparison, including the chart.
-- GitHub Actions builds a debug APK.
+- GitHub Actions builds a debug APK; JVM unit tests cover cache behavior and weather-formatting/conversion helpers.
 
 ## Product goals
 - Current, hourly and multi-day forecasts.
@@ -57,4 +57,4 @@ Handle network errors/timeouts, parsing failures, missing fields and partial dat
 4. Multi-model comparison (live model cards and interactive 5-day daily max/min chart implemented).
 5. Radar/nowcasting MVP (KNMI WMS implemented).
 6. Official warning aggregation.
-7. Offline forecast cache and cache tests (complete). Remaining: settings, broader tests, accessibility and release preparation.
+7. Offline forecast cache and cache tests (complete). 8. Weather-formatting tests (complete). Remaining: alert/radar parser tests, accessibility and release preparation.

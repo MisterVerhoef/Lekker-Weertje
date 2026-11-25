@@ -14,6 +14,7 @@ A European weather Android app: readable forecast UI, multi-model comparison, ra
 - Radar tab uses KNMI's radar pySTEPS nowcast through its anonymous WMS. It discovers layer/time dimensions, displays the map and timeline playback when frames are provided. No API key or backend is needed.
 - Alerts tab reads keyless MeteoAlarm Atom feeds for Netherlands, Belgium and Germany; shows severity, area, validity and details, with attribution and safety disclaimer.
 - Settings: persistent Celsius/Fahrenheit and km/h, m/s or mph preferences, plus source and privacy information.
+- JVM unit tests cover cache serialization/keying and weather display formatting (temperature, wind, compass direction and WMO labels/icons).
 
 ## Build
 Android Studio with JDK 17 and Gradle 8.13+ (Android Gradle Plugin 8.13.x). The GitHub Actions workflow runs `gradle assembleDebug`.
@@ -29,6 +30,6 @@ Android Studio with JDK 17 and Gradle 8.13+ (Android Gradle Plugin 8.13.x). The 
 4. Separate live model comparison, including an interactive 5-day temperature chart (implemented).
 5. Radar and nowcasting MVP (KNMI pySTEPS WMS integration implemented).
 6. Official warning feeds.
-7. Local forecast cache with offline fallback and basic serialization/key tests (implemented). Next: broader test coverage, accessibility and release hardening.
+7. Local forecast cache with offline fallback and basic serialization/key tests (implemented). 8. Weather display-formatting tests (implemented); next: alert/radar parser tests, accessibility and release hardening.
 
 See [agent.md](agent.md) for coding-agent instructions.
