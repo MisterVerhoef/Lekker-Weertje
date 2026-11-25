@@ -1,6 +1,14 @@
 package nl.misterverhoef.lekkerweertje
 
 import android.os.Bundle
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.CancellationTokenSource
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.*
@@ -18,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
+import androidx.compose.ui.platform.LocalContext
 import nl.misterverhoef.lekkerweertje.ui.weather.WeatherViewModel
 import nl.misterverhoef.lekkerweertje.ui.weather.WeatherUiState
 
@@ -43,6 +52,21 @@ private enum class Tab(val title: String, val icon: androidx.compose.ui.graphics
 private fun WeatherApp() {
     val vm: WeatherViewModel = viewModel()
     val state by vm.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    fun locate() {
+        val client = LocationServices.getFusedLocationProviderClient(context)
+        try {
+            client.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, CancellationTokenSource().token)
+                .addOnSuccessListener { location ->
+                    if (location != null) vm.refresh(location.latitude, location.longitude, "Mijn locatie")
+                    else vm.refresh(label = "Utrecht, NL")
+                }
+                .addOnFailureListener { vm.refresh(label = "Utrecht, NL") }
+        } catch (_: SecurityException) { vm.refresh(label = "Utrecht, NL") }
+    }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        if (grants.values.any { it }) locate()
+    }
     var tab by remember { mutableStateOf(Tab.Weather) }
     var city by remember { mutableStateOf("Utrecht, NL") }
     LaunchedEffect(Unit) { vm.refresh() }
@@ -67,11 +91,12 @@ private fun WeatherApp() {
                         IconButton(onClick = { tab = Tab.Alerts }) { Icon(Icons.Default.Notifications, "Waarschuwingen") }
                     }
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(50)).background(glass).border(1.dp, edge, RoundedCornerShape(50)).clickable {
-                        city = if (city.startsWith("Utrecht")) "Brussel, BE" else "Utrecht, NL"
-                        if (city.startsWith("Utrecht")) vm.refresh(52.0907, 5.1214, city) else vm.refresh(50.8503, 4.3517, city)
+                        val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                        val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                        if (fine || coarse) locate() else permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
                     }.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.LocationOn, null, tint = tint, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(5.dp)); Text(city); Text("  ▾", color = muted)
+                        Spacer(Modifier.width(5.dp)); Text(city); Text("  · tik voor mijn locatie", color = muted, fontSize = 11.sp)
                     }
                     when(tab) {
                         Tab.Weather -> Home(state, city, onRefresh = { vm.refresh(label = city) })
