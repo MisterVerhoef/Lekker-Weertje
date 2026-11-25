@@ -33,7 +33,7 @@ import org.xmlpull.v1.XmlPullParser
 import java.io.StringReader
 import java.io.IOException
 
-private data class AlertCountry(val code:String,val label:String,val slug:String)
+data class AlertCountry(val code:String,val label:String,val slug:String)
 private data class WeatherAlert(val id:String,val title:String,val event:String,val area:String,val severity:String,val certainty:String,val urgency:String,val sent:String,val effective:String,val onset:String,val expires:String,val description:String,val instruction:String,val link:String)
 private val countries=listOf(AlertCountry("NL","Nederland","netherlands"),AlertCountry("BE","België","belgium"),AlertCountry("DE","Duitsland","germany"))
 private class AlertRepository {
