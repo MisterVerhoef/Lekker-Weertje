@@ -46,51 +46,7 @@ private class AlertRepository {
    parse(response.body()?.string() ?: throw IOException("Lege feed"))
   }
  }
- private fun parse(xml:String):List<WeatherAlert>{
-  val p=Xml.newPullParser().apply{setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES,true);setInput(StringReader(xml))}
-  val list=mutableListOf<WeatherAlert>()
-  var entryDepth=-1
-  var fields:MutableMap<String,String>?=null
-  var currentTag=""
-  var href=""
-  var e=p.eventType
-  while(e!=XmlPullParser.END_DOCUMENT){
-   when(e){
-    XmlPullParser.START_TAG -> {
-     val n=p.name.substringAfter(':').lowercase()
-     if(n=="entry"){entryDepth=p.depth;fields=mutableMapOf();href=""}
-     else if(fields!=null && p.depth>entryDepth){
-      currentTag=n
-      if(n=="link"){
-       val h=p.getAttributeValue(null,"href")
-       val typ=p.getAttributeValue(null,"type").orEmpty()
-       if(h!=null&&(typ.contains("cap+xml")||href.isEmpty()))href=h
-      }
-     }
-    }
-    XmlPullParser.TEXT,XmlPullParser.CDSECT -> {
-     if(fields!=null&&currentTag.isNotBlank()){
-      val value=p.text?.trim().orEmpty()
-      if(value.isNotEmpty()) fields!![currentTag]=(fields!![currentTag].orEmpty()+" "+value).trim()
-     }
-    }
-    XmlPullParser.END_TAG -> {
-     val n=p.name.substringAfter(':').lowercase()
-     if(n=="entry"&&fields!=null&&p.depth==entryDepth){
-      val m=fields!!
-      val title=m["title"].orEmpty()
-      val severity=m["severity"].orEmpty()
-      if(title.isNotBlank()&&severity.lowercase()!="unknown"){
-       list.add(WeatherAlert(m["identifier"]?:title,title,m["event"].orEmpty(),m["areadesc"].orEmpty(),severity,m["certainty"].orEmpty(),m["urgency"].orEmpty(),m["sent"].orEmpty(),m["effective"].orEmpty(),m["onset"].orEmpty(),m["expires"].orEmpty(),m["description"].orEmpty(),m["instruction"].orEmpty(),href))
-      }
-      fields=null;currentTag="";entryDepth=-1
-     }else if(fields!=null&&p.depth>entryDepth){currentTag=""}
-    }
-   }
-   e=p.next()
-  }
-  return AlertParsing.filterAndSort(list)
- }
+ private fun parse(xml:String):List<WeatherAlert> = AlertParsing.parseFeed(xml)
 }
 
 data class AlertsState(val country:AlertCountry=countries[0],val items:List<WeatherAlert> = emptyList(),val loading:Boolean=false,val error:String?=null,val refreshed:String?=null)
