@@ -157,7 +157,7 @@ private fun WeatherApp() {
                     )
                     when(tab) {
                         Tab.Weather -> Home(state, city, temperatureUnit, windUnit, onRefresh = { vm.refresh(label = city) })
-                        Tab.Models -> ModelsPage(state.models, state.modelsLoading, temperatureUnit == TemperatureUnit.Fahrenheit)
+                        Tab.Models -> ModelsPage(state.models, state.modelsLoading, temperatureUnit == TemperatureUnit.Fahrenheit, vm::setModelEnabled)
                         Tab.Radar -> RadarScreen()
                         Tab.Alerts -> AlertsScreen()
                         Tab.More -> SettingsPage(
@@ -242,24 +242,45 @@ private fun Home(state: WeatherUiState, city: String, temperatureUnit: Temperatu
     }
 }
 
-@Composable private fun ModelsPage(models: List<nl.misterverhoef.lekkerweertje.ui.weather.ModelForecast>, loading: Boolean, fahrenheit: Boolean) {
+@Composable private fun ModelsPage(
+    models: List<nl.misterverhoef.lekkerweertje.ui.weather.ModelForecast>,
+    loading: Boolean,
+    fahrenheit: Boolean,
+    onModelEnabled: (String, Boolean) -> Unit
+) {
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
   Text("Modelvergelijking",fontSize=24.sp,fontWeight=FontWeight.Bold)
-  Text("Afzonderlijke runs voor dezelfde locatie. Verschillen zijn scenario's, geen zekerheid; offline tonen we opgeslagen data.",color=muted,fontSize=13.sp)
+  Text("Vergelijk de runs die je nodig hebt. Uitgeschakelde modellen worden niet opgevraagd, wat dataverkeer en API-gebruik bespaart.",color=muted,fontSize=13.sp)
+  Glass {
+   Text("Actieve modellen",fontWeight=FontWeight.SemiBold)
+   Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+    models.forEach { model ->
+     FilterChip(
+      selected=model.selected,
+      onClick={onModelEnabled(model.id,!model.selected)},
+      enabled=!(model.selected && models.count { it.selected } <= 1),
+      label={Text(if(model.title.startsWith("KNMI")) "KNMI" else model.title.substringBefore(" "),fontSize=11.sp)},
+      modifier=Modifier.heightIn(min=48.dp)
+     )
+    }
+   }
+   Text("Minstens één model blijft actief. Je keuze wordt op dit apparaat bewaard.",color=muted,fontSize=11.sp)
+  }
   if(loading) Glass { Text("Modeldata ophalen…",color=muted); LinearProgressIndicator(Modifier.fillMaxWidth()) }
-  ModelComparisonChart(models, fahrenheit)
-  models.forEach { model ->
+  val activeModels=models.filter { it.selected }
+  ModelComparisonChart(activeModels, fahrenheit)
+  activeModels.forEach { model ->
    val current=model.forecast?.current?.temperature?.let { if (fahrenheit) formatTemp(it, TemperatureUnit.Fahrenheit) else formatTemp(it, TemperatureUnit.Celsius) } ?: "—"
    val high=model.forecast?.daily?.maxTemperature?.firstOrNull()?.let { if (fahrenheit) formatTemp(it, TemperatureUnit.Fahrenheit) else formatTemp(it, TemperatureUnit.Celsius) } ?: "—"
    val low=model.forecast?.daily?.minTemperature?.firstOrNull()?.let { if (fahrenheit) formatTemp(it, TemperatureUnit.Fahrenheit) else formatTemp(it, TemperatureUnit.Celsius) } ?: "—"
-   val rain=model.forecast?.daily?.precipitationProbabilityMax?.firstOrNull()?.let { "$it%" } ?: "—"
+   val rain=model.forecast?.daily?.precipitationProbabilityMax?.firstOrNull()?.let { "${it}%" } ?: "—"
    Glass {
     Text(model.title,fontSize=17.sp,fontWeight=FontWeight.SemiBold); Text(model.description,color=muted,fontSize=12.sp)
-    Text(if(model.usingCache) "Opgeslagen · ${formatSavedAt(model.updatedAtMillis)}" else if(model.forecast != null) "Live · ${formatSavedAt(model.updatedAtMillis)}" else "—",color=muted,fontSize=10.sp)
+    Text(if(model.usingCache) "Opgeslagen · ${formatSavedAt(model.updatedAtMillis)}" else if(model.forecast!=null) "Live · ${formatSavedAt(model.updatedAtMillis)}" else if(model.error!=null) "Niet beschikbaar" else "Data ophalen…",color=muted,fontSize=10.sp)
     if(model.error!=null) Text(if(model.forecast != null && model.usingCache) "Live ophalen mislukt; opgeslagen waarden worden getoond." else "Niet beschikbaar: ${model.error}",color=muted,fontSize=11.sp)
     if(model.forecast!=null) Row(Modifier.fillMaxWidth().padding(top=8.dp),horizontalArrangement=Arrangement.SpaceBetween) {
      Column { Text("Nu",color=muted,fontSize=11.sp); Text(current,fontSize=22.sp,fontWeight=FontWeight.Bold) }
-     Column { Text("Max / min",color=muted,fontSize=11.sp); Text("$high / $low",fontSize=18.sp,fontWeight=FontWeight.Medium) }
+     Column { Text("Max / min",color=muted,fontSize=11.sp); Text("${high} / ${low}",fontSize=18.sp,fontWeight=FontWeight.Medium) }
      Column { Text("Neerslag",color=muted,fontSize=11.sp); Text(rain,fontSize=18.sp,fontWeight=FontWeight.Medium) }
     }
    }
