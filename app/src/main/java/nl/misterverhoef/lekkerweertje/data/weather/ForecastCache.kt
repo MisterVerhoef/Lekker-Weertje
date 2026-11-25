@@ -4,7 +4,7 @@ import android.content.Context
 import com.google.gson.Gson
 import java.util.Locale
 
-internal data class CachedForecast(
+data class CachedForecast(
     val forecast: ForecastResponse,
     val savedAtMillis: Long
 )
