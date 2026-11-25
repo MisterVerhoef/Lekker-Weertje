@@ -44,7 +44,8 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
     private val modelCatalog = listOf(
         Triple("knmi_harmonie_arome_netherlands", "KNMI HARMONIE", "Nederland · hoge resolutie"),
         Triple("icon_eu", "DWD ICON-EU", "Europees regionaal model"),
-        Triple("ecmwf_ifs025", "ECMWF IFS", "Europees weermodel · 0,25°")
+        Triple("ecmwf_ifs025", "ECMWF IFS", "Europees weermodel · 0,25°"),
+        Triple("ncep_gfs_global", "NOAA GFS", "Wereldwijd model · circa 13 km · 6-uurlijkse runs")
     )
 
     fun refresh(latitude: Double = this.latitude, longitude: Double = this.longitude, label: String = _state.value.locationLabel) {
