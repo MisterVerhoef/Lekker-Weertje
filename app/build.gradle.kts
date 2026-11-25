@@ -13,6 +13,13 @@ android {
         versionCode = 2
         versionName = "0.2.0"
     }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+kotlin {
+    jvmToolchain(17)
 }
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2025.11.00"))
