@@ -1,69 +1,57 @@
 # Agent instructions — Lekker Weertje?
 
 ## Product
-Build a polished European weather Android app called Lekker Weertje?. Visual identity: dark ocean-blue weather backgrounds, translucent glass-inspired surfaces, restrained borders, weather-responsive atmosphere, readable typography. Prioritize Android-native usability and accessibility over copying iOS controls.
+Create a polished Europe-focused weather app for Android. Style: dark ocean blues, atmospheric weather gradients, translucent glass-inspired surfaces, subtle strokes, legible type. Keep the design Android-native and accessible rather than copying iOS controls.
 
-## Current state
-Fresh Compose scaffold. Current weather figures are illustrative demo data, not live weather. Never represent them as real forecasts or observations.
+## Current implementation
+- Single Android Compose app.
+- Open-Meteo live forecast for Utrecht (fixed MVP coordinates); tap the location chip toggles Utrecht/Brussels.
+- Weather home includes current temperature, apparent temperature, WMO condition, high/low, wind, precipitation, and hourly forecast.
+- Models, Radar, Alerts, More tabs are placeholders. Model numbers must not be shown as real/live until implemented.
+- GitHub Actions builds a debug APK.
 
-## Goals
-- Current conditions, hourly and daily forecasts.
-- Model comparison and explainable consensus (ECMWF, ICON, KNMI, GFS, as available).
-- European/local radar and precipitation nowcasting.
-- Official national weather warnings.
-- Saved locations, units, theme preferences, offline cache.
-- Transparent source attribution and timestamps.
+## Product goals
+- Current, hourly and multi-day forecasts.
+- Transparent comparison of ECMWF, ICON, KNMI, GFS and other available models.
+- Radar/nowcasting and official national warnings.
+- Saved locations, preferences, offline cache, source/time metadata.
 
-## Non-goals for initial releases
-- No custom backend requirement.
-- No accounts.
-- No paid APIs required for MVP.
-- Avoid collecting location unless user opts in.
+## MVP non-goals
+No backend or accounts required. No paid provider required. Do not request location permission until location-based functionality is ready and clearly user opted-in.
 
 ## Stack
-Kotlin, Jetpack Compose, Material 3, Coroutines/Flow, Retrofit or Ktor, kotlinx.serialization, Room, DataStore, WorkManager where suitable. Fused location with permission-aware fallback and manual search.
+Kotlin, Jetpack Compose, Material 3, Coroutines/Flow, Retrofit/Gson currently, Room and DataStore later, WorkManager only when appropriate. Use ViewModels/StateFlow for UI state. Avoid networking in composables.
 
 ## Architecture
-As the project grows, separate UI/domain/data and use feature-oriented packages: core/ui, core/network, core/location, feature/weather, feature/models, feature/radar, feature/alerts, feature/locations, feature/settings. Keep API DTOs separate from domain models. Provider interfaces permit substitution and test fakes. No API logic in composables.
+Keep provider DTOs and data layer under data; domain models should be separated when feature expansion starts. Use repository abstractions and fake data for tests. Structure by feature as the code grows: core/ui, core/network, core/location, weather, models, radar, alerts, locations, settings.
 
-## Data providers
-- Start with Open-Meteo for forecasts and model-specific data. Verify latest endpoint docs, model availability, attribution and terms before implementing.
-- Investigate KNMI observations, forecasts and warnings for Netherlands.
-- Evaluate DWD, MET Norway, national warning services and ECMWF; integrate only where access, licensing, format and maintenance are practical.
-- Radar is a separate layer. Evaluate RainViewer and official radar sources, coverage, terms and update timestamps.
-- Avoid scraping when supported APIs/feeds exist.
-- Never embed secret keys in the APK. If a provider requires secrets, do not expose them in client code.
+## Provider guidance
+- Open-Meteo forecast API is the current live source. Verify docs, endpoint fields, terms, quotas, attribution and model selection before shipping.
+- Investigate KNMI observations/warnings; DWD, MET Norway, ECMWF and national sources for coverage and value.
+- Radar is a distinct provider layer; evaluate RainViewer and official radar sources for coverage and licensing.
+- Do not scrape sites if APIs/feeds are available. Never embed secrets in APK source.
 
-## UI requirements
-- Phone-first, responsive, no horizontal overflow.
-- Respect system safe areas, font scaling, accessibility labels, contrast and reduced motion.
-- Home: location, current temp, condition, feels-like, high/low, wind, precipitation, UV, hourly forecast and concise daily summary.
-- Bottom tabs: Weather, Models, Radar, Alerts, More.
-- Model screen: model selection/comparison, time selection, parameters, uncertainty. Never invent skill scores or confidence values.
-- Glass style: translucent surfaces and subtle borders. Blur optional; maintain legibility and performance.
-- Dark mode first; add light mode later.
-- Include loading, empty, offline, stale data and errors.
-
-## Forecast interpretation
-Consensus is not certainty. Only use historical verification to show skill rankings. Explain model spread as disagreement. Show source/model run times where possible. Any weighting must be documented and testable.
+## UI and data honesty
+Phone-first responsive layout; safe areas; font scaling; contrast; screen-reader labels; graceful loading/error/offline states.
+Never claim model consensus equals certainty. Never invent scores, confidence or source data. Show provider, update time, and stale-data state when possible. Label sample/demo values clearly.
 
 ## Reliability
-Cache and display data age. Handle rate limits, timeouts, partial provider failures and malformed data. Use consistent units (°C, km/h, mm). Refresh sensibly and respect provider policies. Test parsing, conversion, aggregation and UI state.
+Handle network errors/timeouts, parsing failures, missing fields and partial data. Cache with timestamps. Respect rate limits. Use metric units by default. Test API parsing, mapping, conversions, and UI states.
 
-## Workflow
-1. Inspect repository before editing.
-2. Work in small scoped changes on feature branches.
-3. Build/test before claiming success; disclose when tooling unavailable.
-4. Do not silently remove functionality or alter app IDs.
-5. Update README and this file when architecture/scope changes.
-6. Prefer reusable Compose components and previews.
-7. Avoid unnecessary dependencies and verify stable versions.
+## Agent workflow
+1. Inspect repo and branch before edits.
+2. Make focused commits on feature branches.
+3. Run builds/tests or CI; report accurately and do not claim a pass before evidence.
+4. Preserve app ID and user changes.
+5. Update README and this file as architecture changes.
+6. Keep dependencies minimal and verify compatible versions.
+7. Do not merge to main without explicit user approval.
 
 ## Milestones
-1. Scaffold and design system.
-2. Responsive Home UI with demo data.
-3. Live Open-Meteo, models, location search.
-4. Model comparison and uncertainty.
+1. Foundation + CI (first build validation).
+2. Live forecast UI.
+3. Location/search/favorites.
+4. Multi-model comparison.
 5. Radar.
 6. Official warning aggregation.
-7. Offline cache, favorites, preferences, tests, accessibility, release hardening.
+7. Offline, settings, tests, accessibility and release preparation.
