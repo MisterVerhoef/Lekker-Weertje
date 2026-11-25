@@ -1,7 +1,8 @@
 package nl.misterverhoef.lekkerweertje.ui.alerts
 
 import android.util.Xml
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -34,7 +35,7 @@ import java.io.StringReader
 import java.io.IOException
 
 data class AlertCountry(val code: String, val label: String, val slug: String)
-data class WeatherAlert(val id:String,val title:String,val event:String,val area:String,val severity:String,val certainty:String,val urgency:String,val sent:String,val effective:String,val onset:String,val expires:String,val description:String,val instruction:String,val link:String)
+data class WeatherAlert(val id:String,val title:String,val event:String,val area:String,val severity:String,val certainty:String,val urgency:String,val sent:String,val effective:String,val onset:String,val expires:String,val description:String,val instruction:String,val link:String,val countryCode:String="")
 private val countries=listOf(AlertCountry("NL","Nederland","netherlands"),AlertCountry("BE","België","belgium"),AlertCountry("DE","Duitsland","germany"))
 
 private class AlertRepository {
@@ -49,13 +50,15 @@ private class AlertRepository {
  private fun parse(xml:String):List<WeatherAlert> = AlertParsing.parseFeed(xml)
 }
 
-data class AlertsState(val country:AlertCountry=countries[0],val items:List<WeatherAlert> = emptyList(),val loading:Boolean=false,val error:String?=null,val refreshed:String?=null)
-class AlertsViewModel:ViewModel(){
+data class AlertsState(val selectedCodes:Set<String> = setOf("NL"),val items:List<WeatherAlert> = emptyList(),val loading:Boolean=false,val error:String?=null,val refreshed:String?=null)
+class AlertsViewModel(application:Application):AndroidViewModel(application){
  private val repo=AlertRepository()
- private val flow=MutableStateFlow(AlertsState())
+ private val prefs=application.getSharedPreferences("weather_settings",Application.MODE_PRIVATE)
+ private val saved=prefs.getStringSet("alert_countries",setOf("NL"))?.filter { code -> countries.any{it.code==code} }?.toSet().orEmpty().ifEmpty{setOf("NL")}
+ private val flow=MutableStateFlow(AlertsState(selectedCodes=saved))
  val state=flow.asStateFlow()
- fun select(c:AlertCountry){if(flow.value.country.code==c.code)return;flow.value=flow.value.copy(country=c,items=emptyList(),error=null);refresh()}
- fun refresh(){val c=flow.value.country;viewModelScope.launch{flow.value=flow.value.copy(loading=true,error=null);try{val items=repo.fetch(c);flow.value=flow.value.copy(items=items,loading=false,refreshed=java.time.Instant.now().toString())}catch(e:Exception){flow.value=flow.value.copy(loading=false,error=e.message?: "Feed niet bereikbaar")}}}
+ fun toggle(c:AlertCountry){val selected=flow.value.selectedCodes.toMutableSet();if(c.code in selected){if(selected.size==1)return;selected.remove(c.code)}else selected.add(c.code);flow.value=flow.value.copy(selectedCodes=selected,items=emptyList(),error=null);prefs.edit().putStringSet("alert_countries",selected).apply();refresh()}
+ fun refresh(){val selected=countries.filter{it.code in flow.value.selectedCodes};viewModelScope.launch{flow.value=flow.value.copy(loading=true,error=null);try{val all=mutableListOf<WeatherAlert>();val errors=mutableListOf<String>();selected.forEach{country->try{all+=repo.fetch(country).map{it.copy(countryCode=country.code)}}catch(e:Exception){errors+=country.label+": "+(e.message?: "Feed niet bereikbaar")}};flow.value=flow.value.copy(items=all,loading=false,error=errors.takeIf{it.isNotEmpty()}?.joinToString("\n"),refreshed=java.time.Instant.now().toString())}catch(e:Exception){flow.value=flow.value.copy(loading=false,error=e.message?: "Feeds niet bereikbaar")}}}
 }
 private val subdued=Color(0xFFD0E7F7);private val aqua=Color(0xFF83D8FF)
 @Composable fun AlertsScreen(vm:AlertsViewModel=viewModel()){
@@ -63,11 +66,11 @@ private val subdued=Color(0xFFD0E7F7);private val aqua=Color(0xFF83D8FF)
  LaunchedEffect(Unit){if(s.items.isEmpty()&&!s.loading&&s.error==null)vm.refresh()}
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
   Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("Weerwaarschuwingen",fontSize=24.sp,fontWeight=FontWeight.Bold);Text("MeteoAlarm · officiële nationale bronnen",color=subdued,fontSize=12.sp)};IconButton(onClick=vm::refresh,enabled=!s.loading){Icon(Icons.Default.Refresh,"Verversen",tint=aqua)}}
-  Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){countries.forEach{FilterChip(selected=s.country.code==it.code,onClick={vm.select(it)},label={Text(it.label)})}}
+  Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){countries.forEach{FilterChip(selected=it.code in s.selectedCodes,onClick={vm.toggle(it)},label={Text(it.label)})}}
   AlertPanel{
    if(s.loading&&s.items.isEmpty())Row(verticalAlignment=Alignment.CenterVertically){CircularProgressIndicator(Modifier.size(20.dp),strokeWidth=2.dp);Spacer(Modifier.width(8.dp));Text("Feed ophalen…",color=subdued)}
-   if(s.error!=null){Text("Waarschuwingen niet beschikbaar",fontWeight=FontWeight.Bold);Text(s.error?: "",color=subdued,fontSize=12.sp);TextButton(onClick=vm::refresh){Text("Opnieuw proberen")}}
-   if(!s.loading&&s.error==null&&s.items.isEmpty())Text("Geen actieve waarschuwingen voor "+s.country.label,color=subdued)
+   if(s.error!=null){Text(if(s.items.isEmpty())"Waarschuwingen niet beschikbaar" else "Niet alle feeds konden worden opgehaald",fontWeight=FontWeight.Bold);Text(s.error?: "",color=subdued,fontSize=12.sp);TextButton(onClick=vm::refresh){Text("Opnieuw proberen")}}
+   if(!s.loading&&s.items.isEmpty()&&s.error==null)Text("Geen actieve waarschuwingen voor de geselecteerde landen",color=subdued)
    if(s.items.isNotEmpty()){Text(s.items.size.toString()+" waarschuwing(en)",color=aqua,fontWeight=FontWeight.SemiBold);s.items.forEach{AlertCard(it)}}
    Text("Opgehaald: "+(s.refreshed?.replace("T"," ")?.take(16)?: "—"),color=subdued,fontSize=10.sp)
   }
@@ -80,7 +83,7 @@ private val subdued=Color(0xFFD0E7F7);private val aqua=Color(0xFF83D8FF)
  val c=when(a.severity.lowercase()){"extreme"->Color(0xFFFF5964);"severe"->Color(0xFFFF9952);"moderate"->Color(0xFFFFD166);"minor"->aqua;else->Color.Gray}
  Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha=.055f)).border(1.dp,c.copy(alpha=.4f),RoundedCornerShape(18.dp)).padding(12.dp)){
   Row(verticalAlignment=Alignment.CenterVertically){Box(Modifier.size(9.dp).clip(RoundedCornerShape(50)).background(c));Spacer(Modifier.width(7.dp));Text(a.severity.uppercase(),color=c,fontWeight=FontWeight.Bold,fontSize=11.sp);Spacer(Modifier.weight(1f));Text(a.expires.take(16).replace("T"," "),color=subdued,fontSize=10.sp)}
-  Text(a.title,fontWeight=FontWeight.SemiBold,fontSize=16.sp,modifier=Modifier.padding(top=5.dp));Text(a.area,color=subdued,fontSize=12.sp);Text(a.event+" · "+a.certainty,color=subdued,fontSize=11.sp)
+  Text(a.title,fontWeight=FontWeight.SemiBold,fontSize=16.sp,modifier=Modifier.padding(top=5.dp));Text((countries.firstOrNull{it.code==a.countryCode}?.label?.let{"$it · "}?: "")+a.area,color=subdued,fontSize=12.sp);Text(a.event+" · "+a.certainty,color=subdued,fontSize=11.sp)
   TextButton(onClick={open=!open}){Text(if(open)"Verberg details" else "Details",color=aqua)}
   if(open){if(a.description.isNotBlank())Text(a.description,color=subdued,fontSize=12.sp);if(a.instruction.isNotBlank()){Text("Advies",fontWeight=FontWeight.SemiBold);Text(a.instruction,color=subdued,fontSize=12.sp)};Text("Geldig: "+a.effective+" – "+a.expires,color=subdued,fontSize=10.sp);Text("Uitgegeven: "+a.sent,color=subdued,fontSize=10.sp);if(a.link.isNotBlank())Text(a.link,color=aqua,fontSize=10.sp)}
  }
