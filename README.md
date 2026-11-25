@@ -11,11 +11,11 @@ A European weather Android app: readable forecasts, multi-model comparison, rada
 - Refresh action re-fetches the forecast.
 - Forecasts are cached locally per approximate coordinates and model. If requests fail, cached values are shown with their saved timestamp and an offline label; no app backend is used.
 - The Models tab loads KNMI HARMONIE, DWD ICON-EU and ECMWF IFS separately and compares their live current conditions.
-- Interactive 5-day model comparison chart for daily maximum/minimum temperatures; tap a day and toggle model series.
+- Interactive 5-day model comparison chart for daily maximum/minimum temperatures; tap a day and toggle model series. A selected day also shows the available models' range, average and spread (not a confidence score).
 - Radar tab uses KNMI's radar pySTEPS nowcast through anonymous WMS. It discovers layer/time dimensions and displays a map and frame timeline/playback when available. No API key or backend is needed.
 - Alerts tab reads keyless MeteoAlarm Atom feeds for the Netherlands, Belgium and Germany. Users can select one or more countries; the selection is persisted locally and only selected feeds are fetched on manual refresh or country changes. Displays severity, area, validity and details, with attribution and safety disclaimer.
 - Settings: persistent Celsius/Fahrenheit and km/h, m/s or mph preferences, plus source and privacy information.
-- JVM tests cover cache serialization/keying, weather display formatting, radar metadata/frame parsing, secure MeteoAlarm CAP/Atom parsing and geocoding result mapping/validation.
+- JVM tests cover cache serialization/keying, weather display formatting, model-spread calculations, radar metadata/frame parsing, secure MeteoAlarm CAP/Atom parsing and geocoding result mapping/validation.
 - Initial accessibility pass: labeled/selected bottom navigation, screen-reader descriptions for hourly forecast cards and location action, radio semantics for chart/date and settings selectors, checkbox semantics for model visibility, and a labeled radar timeline. Manual TalkBack, contrast and large-font verification remain outstanding.
 
 ## Build and checks
@@ -42,6 +42,6 @@ See [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md). Release signing, store assets,
 
 - Completed: forecast MVP, optional device location, client-only place search and saved favorites, model comparison and interactive 5-day chart, KNMI radar/nowcast, MeteoAlarm warnings, local offline cache, parsing/formatting tests and initial accessibility semantics.
 - Completed: CI Android lint and release checklist; manual release validation, signing, privacy-policy review and store prep remain.
-- Completed: user-selectable alert countries (NL/BE/DE), persisted locally; only selected feeds are fetched and partial failures are surfaced.\n- Planned: additional models/providers and forecast validation.
+- Completed: user-selectable alert countries (NL/BE/DE), persisted locally; only selected feeds are fetched and partial failures are surfaced.\n- Completed: model spread summary for the selected chart day, including min/max range, mean, and number of available models; clearly presented as disagreement, not reliability.\n- Planned: expand model catalog with another forecast source after verifying API model identifiers and coverage.
 
 See [agent.md](agent.md) for coding-agent instructions.
