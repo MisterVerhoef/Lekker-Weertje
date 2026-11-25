@@ -71,7 +71,7 @@ fun LocationPickerDialog(
                     state.favorites.forEach { place ->
                         LocationRow(place, onSelect = { onSelect(place) }, trailing = {
                             IconButton(onClick = { onRemoveFavorite(place) }) {
-                                Icon(Icons.Default.DeleteOutline, contentDescription = "Verwijder " + place.name + " uit favorieten)
+                                Icon(Icons.Default.DeleteOutline, contentDescription = "Verwijder favoriet")
                             }
                         })
                     }
