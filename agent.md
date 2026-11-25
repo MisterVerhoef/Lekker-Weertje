@@ -65,4 +65,4 @@ Handle network errors/timeouts, parsing failures, missing fields and partial dat
 10. Release hardening (CI Android lint and release checklist implemented); manual device testing, signing, privacy-policy review and store prep remain.
 11. Location search and favorites (Open-Meteo Geocoding, manual submit, locally stored saved places, and parser tests; implemented).
 
-Next planned feature: user-selectable warning countries (NL/BE/DE), persisted locally and reflected in feed refresh/empty states. Keep it client-only and avoid background polling.
+Next planned feature: additional forecast providers/models and forecast validation. Keep client-only and avoid background polling.
