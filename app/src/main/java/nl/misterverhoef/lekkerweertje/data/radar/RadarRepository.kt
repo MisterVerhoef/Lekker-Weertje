@@ -61,7 +61,7 @@ internal data class RadarConfig(
     val initialFrame: Int
 )
 
-class RadarRepository {
+internal class RadarRepository {
     private val api = Retrofit.Builder()
         .baseUrl(KNMI_WMS_BASE)
         .build()
@@ -209,18 +209,19 @@ class RadarRepository {
         if (raw.contains(',')) return raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }
         val parts = raw.split('/')
         if (parts.size == 3) {
-            val start = parseInstant(parts[0])
-            val end = parseInstant(parts[1])
+            val start = parseInstant(parts[0]) ?: return listOf(raw)
+            val end = parseInstant(parts[1]) ?: return listOf(raw)
             val step = runCatching { Duration.parse(parts[2]) }.getOrNull()
-            if (start != null && end != null && step != null && !step.isZero && !step.isNegative) {
-                val values = mutableListOf<String>()
-                var current = start
-                while (!current.isAfter(end) && values.size < 500) {
-                    values += current.toString()
-                    current = current.plus(step)
-                }
-                if (values.isNotEmpty()) return values
+                ?: return listOf(raw)
+            if (step.isZero || step.isNegative) return listOf(raw)
+
+            val values = mutableListOf<String>()
+            var current: Instant = start
+            while (!current.isAfter(end) && values.size < 500) {
+                values += current.toString()
+                current = current.plus(step)
             }
+            if (values.isNotEmpty()) return values
         }
         return listOf(raw)
     }
