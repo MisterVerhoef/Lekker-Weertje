@@ -1,5 +1,8 @@
 package nl.misterverhoef.lekkerweertje.ui.alerts
 
+import javax.xml.parsers.DocumentBuilderFactory
+import org.w3c.dom.Element
+
 internal object AlertParsing {
     fun severityRank(severity: String): Int = when (severity.trim().lowercase()) {
         "extreme" -> 4
@@ -13,4 +16,53 @@ internal object AlertParsing {
         alerts.filter { it.title.isNotBlank() && it.severity.trim().lowercase() != "unknown" }
             .distinctBy { it.id }
             .sortedByDescending { severityRank(it.severity) }
+
+    /** Parses Atom entries containing CAP fields. External entities and DTDs are disabled. */
+    fun parseFeed(xml: String): List<WeatherAlert> {
+        val factory = DocumentBuilderFactory.newInstance().apply {
+            isNamespaceAware = true
+            setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+            setFeature("http://xml.org/sax/features/external-general-entities", false)
+            setFeature("http://xml.org/sax/features/external-parameter-entities", false)
+            setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
+            setXIncludeAware(false)
+            isExpandEntityReferences = false
+        }
+        val document = factory.newDocumentBuilder().parse(org.xml.sax.InputSource(java.io.StringReader(xml)))
+        val entries = document.getElementsByTagNameNS("*", "entry")
+        val alerts = mutableListOf<WeatherAlert>()
+        for (i in 0 until entries.length) {
+            val entry = entries.item(i) as? Element ?: continue
+            val fields = mutableMapOf<String, String>()
+            var link = ""
+            val descendants = entry.getElementsByTagName("*")
+            for (j in 0 until descendants.length) {
+                val element = descendants.item(j) as? Element ?: continue
+                val name = (element.localName ?: element.tagName.substringAfter(':')).lowercase()
+                if (name == "link") {
+                    val href = element.getAttribute("href")
+                    val type = element.getAttribute("type")
+                    if (href.isNotBlank() && (type.contains("cap+xml", ignoreCase = true) || link.isBlank())) link = href
+                } else {
+                    val text = element.textContent?.trim().orEmpty()
+                    if (text.isNotBlank() && name !in setOf("entry", "feed")) {
+                        fields[name] = (fields[name].orEmpty() + " " + text).trim()
+                    }
+                }
+            }
+            val title = fields["title"].orEmpty()
+            val severity = fields["severity"].orEmpty()
+            if (title.isNotBlank() && severity.trim().lowercase() != "unknown") {
+                alerts += WeatherAlert(
+                    fields["identifier"] ?: title, title, fields["event"].orEmpty(),
+                    fields["areadesc"].orEmpty(), severity, fields["certainty"].orEmpty(),
+                    fields["urgency"].orEmpty(), fields["sent"].orEmpty(),
+                    fields["effective"].orEmpty(), fields["onset"].orEmpty(),
+                    fields["expires"].orEmpty(), fields["description"].orEmpty(),
+                    fields["instruction"].orEmpty(), link
+                )
+            }
+        }
+        return filterAndSort(alerts)
+    }
 }
