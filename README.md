@@ -7,7 +7,7 @@ A European weather Android app: readable forecasts, multi-model comparison, rada
 - Kotlin + Jetpack Compose Android app.
 - Home screen wired to live Open-Meteo forecast data; Utrecht is the default location.
 - Hourly temperatures, precipitation probability, WMO condition icons, feels-like temperature, wind and daily highs/lows.
-- The location chip requests device location only after the user taps it; Utrecht remains the fallback. The chip also currently acts as a simple location selector.
+- Location picker searches places/postcodes through Open-Meteo Geocoding on explicit submit (no autocomplete); saved favorites are stored locally. The device location is requested only after the user taps the dedicated button; Utrecht remains the fallback.
 - Refresh action re-fetches the forecast.
 - Forecasts are cached locally per approximate coordinates and model. If requests fail, cached values are shown with their saved timestamp and an offline label; no app backend is used.
 - The Models tab loads KNMI HARMONIE, DWD ICON-EU and ECMWF IFS separately and compares their live current conditions.
@@ -15,7 +15,7 @@ A European weather Android app: readable forecasts, multi-model comparison, rada
 - Radar tab uses KNMI's radar pySTEPS nowcast through anonymous WMS. It discovers layer/time dimensions and displays a map and frame timeline/playback when available. No API key or backend is needed.
 - Alerts tab reads keyless MeteoAlarm Atom feeds for the Netherlands, Belgium and Germany; displays severity, area, validity and details, with attribution and safety disclaimer.
 - Settings: persistent Celsius/Fahrenheit and km/h, m/s or mph preferences, plus source and privacy information.
-- JVM tests cover cache serialization/keying, weather display formatting, radar metadata/frame parsing, and secure MeteoAlarm CAP/Atom parsing.
+- JVM tests cover cache serialization/keying, weather display formatting, radar metadata/frame parsing, secure MeteoAlarm CAP/Atom parsing and geocoding result mapping/validation.
 - Initial accessibility pass: labeled/selected bottom navigation, screen-reader descriptions for hourly forecast cards and location action, radio semantics for chart/date and settings selectors, checkbox semantics for model visibility, and a labeled radar timeline. Manual TalkBack, contrast and large-font verification remain outstanding.
 
 ## Build and checks
@@ -30,7 +30,7 @@ gradle assembleDebug
 
 ## Data sources and terms
 
-- **Forecast:** Open-Meteo API, no API key for this MVP. Review its terms and attribution before distributing. Forecast data is not official warning information.
+- **Forecast and geocoding:** Open-Meteo APIs, no API key for this MVP. Geocoding is global, language-aware and based on GeoNames. Searches are sent only when the user submits; favorites are stored on-device. The free API is non-commercial and has published shared limits (10,000/day, 5,000/hour, 600/minute); CC BY 4.0 attribution is required. Review current terms before distributing. Forecast data is not official warning information.
 - **Radar / nowcast:** KNMI's *Precipitation - 5 minute radar nowcast over The Netherlands up to 2 hours ahead* (pySTEPS, 1 km grid, 25 frames at 5-minute steps), CC BY 4.0. The app uses anonymous KNMI WMS; it is shared, rate-limited (1 request/second and 1,000 requests/hour shared), and best-effort. Radar extrapolation may miss new showers. KNMI attribution is shown in-app.
 - **Warnings:** MeteoAlarm feeds for NL/BE/DE. Feed delays are possible; these are not a replacement for NL-Alert or official safety channels.
 
@@ -40,8 +40,8 @@ See [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md). Release signing, store assets,
 
 ## Roadmap
 
-- Completed: forecast MVP, optional device location, model comparison and interactive 5-day chart, KNMI radar/nowcast, MeteoAlarm warnings, local offline cache, parsing/formatting tests and initial accessibility semantics.
-- In progress: release hardening (CI lint and release checklist).
-- Planned: location search and saved places; additional models/providers and forecast validation.
+- Completed: forecast MVP, optional device location, client-only place search and saved favorites, model comparison and interactive 5-day chart, KNMI radar/nowcast, MeteoAlarm warnings, local offline cache, parsing/formatting tests and initial accessibility semantics.
+- Completed: CI Android lint and release checklist; manual release validation, signing, privacy-policy review and store prep remain.
+- Planned: user-selectable alert countries; additional models/providers and forecast validation.
 
 See [agent.md](agent.md) for coding-agent instructions.

@@ -5,12 +5,13 @@ Create a polished Europe-focused weather app for Android. Style: dark ocean blue
 
 ## Current implementation
 - Single Android Compose app.
-- Open-Meteo live forecast for Utrecht (fixed MVP coordinates); device location is requested only after the user taps the location chip.
+- Open-Meteo live forecast for Utrecht by default; device location is requested only after the user taps the dedicated location button.
+- Location search uses Open-Meteo Geocoding (global city/postcode search, Dutch results where available) on explicit submit only; favorite places are stored locally in SharedPreferences and selected coordinates reuse the forecast cache.
 - Weather home includes current temperature, apparent temperature, WMO condition, high/low, wind, precipitation and hourly forecast. Current and per-model forecasts are cached locally by rounded coordinates; failed requests can fall back to timestamped cached values.
 - Models tab loads live KNMI HARMONIE, DWD ICON-EU and ECMWF IFS runs through Open-Meteo. It includes an interactive 5-day daily maximum/minimum temperature chart.
 - Radar and Alerts are implemented. Radar uses the keyless KNMI WMS pySTEPS nowcast. Alerts fetch keyless MeteoAlarm Atom feeds for NL/BE/DE and parse CAP warning fields.
 - Settings persist temperature (°C/°F) and wind speed (km/h, m/s, mph) preferences.
-- JVM unit tests cover cache behavior, weather-formatting/conversion helpers, radar metadata/frame parsing, and secure CAP/Atom parsing.
+- JVM unit tests cover cache behavior, weather-formatting/conversion helpers, radar metadata/frame parsing, secure CAP/Atom parsing, and geocoding result validation/mapping.
 - Initial accessibility pass covers navigation, location, hourly cards, chart selectors, settings radio options and radar timeline. Manual TalkBack, contrast and font-scale verification remains outstanding.
 
 ## Product goals
@@ -29,7 +30,7 @@ Kotlin, Jetpack Compose, Material 3, Coroutines/Flow, Retrofit/Gson currently, S
 Keep provider DTOs and data layer under data; domain models should be separated when feature expansion starts. Use repository abstractions and fake data for tests. Structure by feature as the code grows: core/ui, core/network, core/location, weather, models, radar, alerts, locations, settings.
 
 ## Provider guidance
-- Open-Meteo forecast API is the current live source. Verify docs, endpoint fields, terms, quotas, attribution and model selection before shipping.
+- Open-Meteo forecast and geocoding APIs are current live sources. The Geocoding endpoint is global and language-aware, searches by city/postcode (submit-only; no autocomplete), and uses GeoNames-based location data. The free API is non-commercial, subject to shared quotas (10,000/day, 5,000/hour, 600/minute), and data is CC BY 4.0 with attribution. Recheck current docs, terms, quota and attribution before distribution; commercial use needs a paid licence.
 - Investigate KNMI observations/warnings; DWD, MET Norway, ECMWF and national sources for coverage and value.
 - Radar source: KNMI *Precipitation - 5 minute radar nowcast over The Netherlands up to 2 hours ahead* (pySTEPS). CC BY 4.0, 1 km grid, 25 frames at 5-minute intervals, Netherlands and surroundings. Anonymous WMS is keyless but shared/best-effort (1 request/second, 1,000 requests/hour shared). Pace requests, attribute KNMI, and fail gracefully. Do not embed secrets.
 - RainViewer is not selected for the nowcast: its free API no longer provides future frames as of 2026 and is limited to personal/educational use.
@@ -62,5 +63,6 @@ Handle network errors/timeouts, parsing failures, missing fields and partial dat
 8. Weather-formatting, radar parsing and CAP Atom/XML tests (complete; XML external entity protections covered).
 9. Initial accessibility semantics pass (implemented); manual TalkBack, contrast and font-scale checks remain.
 10. Release hardening (CI Android lint and release checklist implemented); manual device testing, signing, privacy-policy review and store prep remain.
+11. Location search and favorites (Open-Meteo Geocoding, manual submit, locally stored saved places, and parser tests; implemented).
 
-Next planned feature after release-hardening review: client-only location search and saved places using a public geocoding provider, after checking provider terms, coverage, reliability and request limits.
+Next planned feature: user-selectable warning countries (NL/BE/DE), persisted locally and reflected in feed refresh/empty states. Keep it client-only and avoid background polling.

@@ -12,7 +12,8 @@ CI can run JVM unit tests, Android lint and build the debug APK. The following r
 
 ## Privacy, providers and attribution
 - [ ] Publish and link a privacy policy explaining optional location access, when coordinates are sent to Open-Meteo, local cache storage, and third-party radar/warning requests.
-- [ ] Review current Open-Meteo terms, attribution, quotas and model availability for the planned distribution.
+- [ ] Review current Open-Meteo forecast and Geocoding terms, attribution, quotas and model availability for the planned distribution; confirm the free API is appropriate for non-commercial use.
+- [ ] Verify that location search sends only the entered place/postcode, only on explicit submit; favorite places remain local.
 - [ ] Reconfirm KNMI radar dataset terms/CC BY 4.0 attribution and WMS shared rate limits.
 - [ ] Reconfirm MeteoAlarm terms, attribution and feed limitations.
 - [ ] Verify no secrets, debug endpoints or unnecessary permissions are included in the release package.
@@ -20,6 +21,7 @@ CI can run JVM unit tests, Android lint and build the debug APK. The following r
 ## Manual device verification
 - [ ] Fresh install: initial forecast, loading and empty/error states.
 - [ ] Location: grant approximate, grant precise, deny, deny permanently; tap-to-request behavior; null/failed location fallback is clearly communicated.
+- [ ] Location picker: search by city/postcode, no autocomplete, no results/error/loading states, select a favorite, add/remove favorites and verify persistence after restart; verify geocoding failure does not prevent forecasts for saved places.
 - [ ] Offline: cached forecast shown with its timestamp; no-cache error offers retry.
 - [ ] Models: partial provider failure and cached fallback; chart selection/series toggles.
 - [ ] Radar: WMS outage/error, timeline, playback, refresh, attribution and stale timestamp.

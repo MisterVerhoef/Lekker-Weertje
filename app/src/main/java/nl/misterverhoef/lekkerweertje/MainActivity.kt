@@ -31,6 +31,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.selection.selectable
+import nl.misterverhoef.lekkerweertje.ui.locations.LocationPickerDialog
+import nl.misterverhoef.lekkerweertje.ui.locations.LocationViewModel
 import nl.misterverhoef.lekkerweertje.ui.weather.WeatherViewModel
 import nl.misterverhoef.lekkerweertje.ui.weather.WeatherUiState
 import nl.misterverhoef.lekkerweertje.ui.weather.ModelComparisonChart
@@ -60,6 +62,9 @@ private enum class Tab(val title: String, val icon: androidx.compose.ui.graphics
 private fun WeatherApp() {
     val vm: WeatherViewModel = viewModel()
     val state by vm.state.collectAsStateWithLifecycle()
+    val locationVm: LocationViewModel = viewModel()
+    val locationState by locationVm.state.collectAsStateWithLifecycle()
+    var showLocationPicker by remember { mutableStateOf(false) }
     val context = LocalContext.current
     fun locate() {
         val client = LocationServices.getFusedLocationProviderClient(context)
@@ -67,13 +72,19 @@ private fun WeatherApp() {
             client.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, CancellationTokenSource().token)
                 .addOnSuccessListener { location ->
                     if (location != null) vm.refresh(location.latitude, location.longitude, "Mijn locatie")
-                    else vm.refresh(label = "Utrecht, NL")
+                    else vm.refresh(52.0907, 5.1214, "Utrecht, NL")
                 }
-                .addOnFailureListener { vm.refresh(label = "Utrecht, NL") }
-        } catch (_: SecurityException) { vm.refresh(label = "Utrecht, NL") }
+                .addOnFailureListener { vm.refresh(52.0907, 5.1214, "Utrecht, NL") }
+        } catch (_: SecurityException) { vm.refresh(52.0907, 5.1214, "Utrecht, NL") }
     }
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
         if (grants.values.any { it }) locate()
+    }
+    fun requestLocation() {
+        val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (fine || coarse) locate()
+        else permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
     }
     val prefs = remember { context.getSharedPreferences("weather_settings", android.content.Context.MODE_PRIVATE) }
     val initialTemperatureUnit = if (prefs.getString("temperature", "c") == "f") TemperatureUnit.Fahrenheit else TemperatureUnit.Celsius
@@ -117,14 +128,33 @@ private fun WeatherApp() {
                         Text("Lekker Weertje?", fontWeight = FontWeight.Bold, fontSize = 20.sp, modifier = Modifier.weight(1f).padding(start = 8.dp))
                         IconButton(onClick = { tab = Tab.Alerts }) { Icon(Icons.Default.Notifications, "Waarschuwingen") }
                     }
-                    Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(50)).background(glass).border(1.dp, edge, RoundedCornerShape(50)).clickable(role = Role.Button) {
-                        val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                        val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                        if (fine || coarse) locate() else permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
-                    }.semantics { contentDescription = "Locatie: $city. Tik om je huidige locatie te gebruiken." }.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.LocationOn, null, tint = tint, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(5.dp)); Text(city); Text("  · tik voor mijn locatie", color = muted, fontSize = 11.sp)
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            Modifier.weight(1f).clip(RoundedCornerShape(50)).background(glass).border(1.dp, edge, RoundedCornerShape(50))
+                                .clickable(role = Role.Button) { showLocationPicker = true }
+                                .semantics { contentDescription = "Locatie: $city. Tik om een plaats te zoeken of favorieten te kiezen." }
+                                .padding(horizontal = 14.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.LocationOn, null, tint = tint, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(5.dp)); Text(city, maxLines = 1); Text("  · zoek locatie", color = muted, fontSize = 11.sp)
+                        }
+                        IconButton(onClick = { requestLocation() }) {
+                            Icon(Icons.Default.MyLocation, contentDescription = "Gebruik mijn huidige locatie", tint = tint)
+                        }
                     }
+                    if (showLocationPicker) LocationPickerDialog(
+                        state = locationState,
+                        onSearch = locationVm::search,
+                        onSelect = { place ->
+                            showLocationPicker = false
+                            vm.refresh(place.latitude, place.longitude, place.displayLabel())
+                        },
+                        onToggleFavorite = locationVm::toggleFavorite,
+                        onRemoveFavorite = locationVm::removeFavorite,
+                        onCurrentLocation = { showLocationPicker = false; requestLocation() },
+                        onDismiss = { showLocationPicker = false }
+                    )
                     when(tab) {
                         Tab.Weather -> Home(state, city, temperatureUnit, windUnit, onRefresh = { vm.refresh(label = city) })
                         Tab.Models -> ModelsPage(state.models, state.modelsLoading, temperatureUnit == TemperatureUnit.Fahrenheit)
@@ -274,7 +304,7 @@ private fun SettingsPage(
         }
         Glass {
             Text("Over Lekker Weertje", fontWeight = FontWeight.SemiBold)
-            Text("Weergegevens via Open-Meteo. Radar en waarschuwingen gebruiken externe openbare bronnen. Locatie wordt alleen gebruikt om weer voor jouw gekozen locatie op te halen.", color = muted, fontSize = 13.sp)
+            Text("Weergegevens en plaatszoekopdrachten via Open-Meteo. Zoektermen worden naar de geocoder gestuurd; favoriete plaatsen worden lokaal opgeslagen. Je apparaatlocatie wordt alleen op verzoek gebruikt. Radar en waarschuwingen gebruiken externe openbare bronnen.", color = muted, fontSize = 13.sp)
         }
     }
 }
