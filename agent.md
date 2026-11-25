@@ -9,6 +9,7 @@ Create a polished Europe-focused weather app for Android. Style: dark ocean blue
 - Weather home includes current temperature, apparent temperature, WMO condition, high/low, wind, precipitation, and hourly forecast. Current and per-model forecasts are cached locally by rounded coordinates; failed requests can fall back to timestamped cached values.
 - Models tab loads live KNMI HARMONIE, DWD ICON-EU and ECMWF IFS runs through Open-Meteo. It includes a selectable 5-day daily maximum/minimum temperature chart. Radar and Alerts are implemented; More remains a placeholder.
 - Alerts fetches keyless MeteoAlarm Atom feeds for NL/BE/DE and parses CAP warning fields.
+- Settings persist temperature (°C/°F) and wind speed (km/h, m/s, mph) preferences; units apply across home and model comparison, including the chart.
 - GitHub Actions builds a debug APK.
 
 ## Product goals

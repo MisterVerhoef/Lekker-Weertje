@@ -55,7 +55,7 @@ private data class TemperatureSeries(
 )
 
 @Composable
-fun ModelComparisonChart(models: List<ModelForecast>) {
+fun ModelComparisonChart(models: List<ModelForecast>, fahrenheit: Boolean = false) {
     val usableModels = models.filter { it.forecast?.daily?.time?.isNotEmpty() == true }
     val dayCount = usableModels.mapNotNull { it.forecast?.daily?.time?.size }.maxOrNull() ?: 0
     if (dayCount == 0) {
@@ -72,7 +72,7 @@ fun ModelComparisonChart(models: List<ModelForecast>) {
     val safeSelectedDay = selectedDay.coerceIn(0, dayCount - 1)
     val series = usableModels.mapNotNull { model ->
         val daily = model.forecast?.daily ?: return@mapNotNull null
-        val values = if (showMaximum) daily.maxTemperature.orEmpty() else daily.minTemperature.orEmpty()
+        val values = (if (showMaximum) daily.maxTemperature.orEmpty() else daily.minTemperature.orEmpty()).map { value -> value?.let { if (fahrenheit) it * 9 / 5 + 32 else it } }
         val color = when (model.id) {
             "knmi_harmonie_arome_netherlands" -> chartBlue
             "icon_eu" -> chartOrange
@@ -108,9 +108,9 @@ fun ModelComparisonChart(models: List<ModelForecast>) {
                     modifier = Modifier.width(34.dp).height(184.dp),
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("${upper}°", color = chartMuted, fontSize = 10.sp)
-                    Text("${((upper + lower) / 2)}°", color = chartMuted, fontSize = 10.sp)
-                    Text("${lower}°", color = chartMuted, fontSize = 10.sp)
+                    Text("${upper}${if (fahrenheit) "°F" else "°C"}", color = chartMuted, fontSize = 10.sp)
+                    Text("${((upper + lower) / 2)}${if (fahrenheit) "°F" else "°C"}", color = chartMuted, fontSize = 10.sp)
+                    Text("${lower}${if (fahrenheit) "°F" else "°C"}", color = chartMuted, fontSize = 10.sp)
                 }
                 Canvas(
                     modifier = Modifier.weight(1f).height(184.dp)
@@ -202,7 +202,7 @@ fun ModelComparisonChart(models: List<ModelForecast>) {
         Text(dateLabel.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale("nl", "NL")) else it.toString() }, color = chartMuted, fontSize = 12.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             visibleSeries.forEach { line ->
-                val temp = line.values.getOrNull(safeSelectedDay)?.let { "${it.roundToInt()}°" } ?: "—"
+                val temp = line.values.getOrNull(safeSelectedDay)?.let { "${it.roundToInt()}${if (fahrenheit) "°F" else "°C"}" } ?: "—"
                 Column(
                     modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = .05f)).padding(9.dp)
                 ) {
