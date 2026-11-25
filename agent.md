@@ -6,7 +6,7 @@ Create a polished Europe-focused weather app for Android. Style: dark ocean blue
 ## Current implementation
 - Single Android Compose app.
 - Open-Meteo live forecast for Utrecht (fixed MVP coordinates); tap the location chip toggles Utrecht/Brussels.
-- Weather home includes current temperature, apparent temperature, WMO condition, high/low, wind, precipitation, and hourly forecast.
+- Weather home includes current temperature, apparent temperature, WMO condition, high/low, wind, precipitation, and hourly forecast. Current and per-model forecasts are cached locally by rounded coordinates; failed requests can fall back to timestamped cached values.
 - Models tab loads live KNMI HARMONIE, DWD ICON-EU and ECMWF IFS runs through Open-Meteo. It includes a selectable 5-day daily maximum/minimum temperature chart. Radar and Alerts are implemented; More remains a placeholder.
 - Alerts fetches keyless MeteoAlarm Atom feeds for NL/BE/DE and parses CAP warning fields.
 - GitHub Actions builds a debug APK.
@@ -38,7 +38,7 @@ Phone-first responsive layout; safe areas; font scaling; contrast; screen-reader
 Never claim model consensus equals certainty. Never invent scores, confidence or source data. Show provider, update time, and stale-data state when possible. Label sample/demo values clearly.
 
 ## Reliability
-Handle network errors/timeouts, parsing failures, missing fields and partial data. Cache with timestamps. Respect rate limits. Use metric units by default. Test API parsing, mapping, conversions, and UI states.
+Handle network errors/timeouts, parsing failures, missing fields and partial data. Cache forecast results on-device with timestamps and clearly mark fallback data. Respect rate limits. Use metric units by default. Test API parsing, mapping, conversions, cache serialization and UI states.
 
 ## Agent workflow
 1. Inspect repo and branch before edits.
@@ -56,4 +56,4 @@ Handle network errors/timeouts, parsing failures, missing fields and partial dat
 4. Multi-model comparison (live model cards and interactive 5-day daily max/min chart implemented).
 5. Radar/nowcasting MVP (KNMI WMS implemented).
 6. Official warning aggregation.
-7. Offline, settings, tests, accessibility and release preparation.
+7. Offline forecast cache and cache tests (complete). Remaining: settings, broader tests, accessibility and release preparation.

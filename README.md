@@ -8,6 +8,7 @@ A European weather Android app: readable forecast UI, multi-model comparison, ra
 - Hourly temperatures, precipitation chance, WMO condition icons, feels-like temperature, wind and daily high/low.
 - Tap the location chip to switch between Utrecht and Brussels (temporary demo selector).
 - Refresh action re-fetches weather.
+- Current and individual model forecasts are cached locally per approximate location. If a request fails, the last saved result is shown with its saved time and an offline label; no backend is used.
 - The Models tab loads KNMI HARMONIE, DWD ICON-EU and ECMWF IFS separately and compares their live current conditions.
 - Interactive 5-day model comparison chart for daily maximum/minimum temperatures; tap a day and toggle model lines.
 - Radar tab uses KNMI's radar pySTEPS nowcast through its anonymous WMS. It discovers layer/time dimensions, displays the map and timeline playback when frames are provided. No API key or backend is needed.
@@ -27,6 +28,6 @@ Android Studio with JDK 17 and Gradle 8.13+ (Android Gradle Plugin 8.13.x). The 
 4. Separate live model comparison, including an interactive 5-day temperature chart (implemented).
 5. Radar and nowcasting MVP (KNMI pySTEPS WMS integration implemented).
 6. Official warning feeds.
-7. Offline cache, settings, tests, accessibility and release hardening.
+7. Local forecast cache with offline fallback and basic serialization/key tests (implemented). Next: settings, broader test coverage, accessibility and release hardening.
 
 See [agent.md](agent.md) for coding-agent instructions.

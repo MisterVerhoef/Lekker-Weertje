@@ -1,0 +1,40 @@
+package nl.misterverhoef.lekkerweertje.data.weather
+
+import com.google.gson.Gson
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Test
+
+class ForecastCacheTest {
+    @Test
+    fun cachedForecastJsonRoundTripsForecastAndTimestamp() {
+        val response = ForecastResponse(
+            current = CurrentWeather("2026-11-25T16:00", 12.4, 11.1, 0.2, 3, 14.0, 210),
+            hourly = null,
+            daily = null,
+            currentUnits = null,
+            hourlyUnits = null,
+            dailyUnits = null,
+            timezone = "Europe/Amsterdam"
+        )
+        val original = CachedForecast(response, 1_795_620_000_000L)
+        val restored = Gson().fromJson(Gson().toJson(original), CachedForecast::class.java)
+
+        assertEquals(original.savedAtMillis, restored.savedAtMillis)
+        assertEquals(original.forecast.current?.time, restored.forecast.current?.time)
+        assertEquals(12.4, restored.forecast.current?.temperature ?: 0.0, 0.001)
+        assertEquals("Europe/Amsterdam", restored.forecast.timezone)
+    }
+
+    @Test
+    fun cacheKeySeparatesLocationsAndModelRuns() {
+        val main = forecastCacheKey(52.0907, 5.1214, null)
+        val sameRoundedLocation = forecastCacheKey(52.09071, 5.12141, null)
+        val icon = forecastCacheKey(52.0907, 5.1214, "icon_eu")
+        val brussels = forecastCacheKey(50.8503, 4.3517, null)
+
+        assertEquals(main, sameRoundedLocation)
+        assertNotEquals(main, icon)
+        assertNotEquals(main, brussels)
+    }
+}

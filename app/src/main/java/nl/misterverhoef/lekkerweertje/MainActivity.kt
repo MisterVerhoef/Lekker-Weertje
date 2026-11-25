@@ -129,7 +129,15 @@ private fun Home(state: WeatherUiState, city: String, onRefresh: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if(state.loading && state.forecast == null) Glass { Text("Actueel weer ophalen…", color = muted); LinearProgressIndicator(Modifier.fillMaxWidth()) }
         if(state.error != null && state.forecast == null) Glass { Text("Geen weerdata beschikbaar", fontWeight = FontWeight.Bold); Text(state.error ?: "", color = muted); TextButton(onClick = onRefresh) { Text("Opnieuw proberen") } }
-        if(state.forecast != null) Text("Open-Meteo · bijgewerkt ${c?.time ?: "—"}", color = muted, fontSize = 11.sp)
+        if(state.forecast != null) Text(
+            if (state.usingCache) "Open-Meteo · opgeslagen ${formatSavedAt(state.lastUpdatedMillis)}"
+            else "Open-Meteo · live ${formatSavedAt(state.lastUpdatedMillis)}",
+            color = muted, fontSize = 11.sp
+        )
+        if (state.usingCache && state.error != null) Glass {
+            Text("Geen verbinding · toont laatst opgeslagen weer", fontWeight = FontWeight.SemiBold)
+            Text(state.error ?: "", color = muted, fontSize = 11.sp)
+        }
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(temp, fontSize = 82.sp, fontWeight = FontWeight.Light)
@@ -145,7 +153,7 @@ private fun Home(state: WeatherUiState, city: String, onRefresh: () -> Unit) {
                 DividerGlass()
                 Metric(Icons.Default.WaterDrop, "Neerslagkans", rain, c?.precipitation?.let { "%.1f mm".format(it) } ?: "—")
                 DividerGlass()
-                Metric(Icons.Default.Refresh, "Data", if(state.loading) "…" else "Live", " ")
+                Metric(Icons.Default.Refresh, "Data", if(state.loading) "…" else if(state.usingCache) "Cache" else "Live", " ")
             }
         }
         Glass {
@@ -176,7 +184,7 @@ private fun Home(state: WeatherUiState, city: String, onRefresh: () -> Unit) {
 @Composable private fun ModelsPage(models: List<nl.misterverhoef.lekkerweertje.ui.weather.ModelForecast>, loading: Boolean) {
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
   Text("Modelvergelijking",fontSize=24.sp,fontWeight=FontWeight.Bold)
-  Text("Live runs voor dezelfde locatie. Verschillen zijn scenario's, geen zekerheid.",color=muted,fontSize=13.sp)
+  Text("Afzonderlijke runs voor dezelfde locatie. Verschillen zijn scenario's, geen zekerheid; offline tonen we opgeslagen data.",color=muted,fontSize=13.sp)
   if(loading) Glass { Text("Modeldata ophalen…",color=muted); LinearProgressIndicator(Modifier.fillMaxWidth()) }
   ModelComparisonChart(models)
   models.forEach { model ->
@@ -186,8 +194,9 @@ private fun Home(state: WeatherUiState, city: String, onRefresh: () -> Unit) {
    val rain=model.forecast?.daily?.precipitationProbabilityMax?.firstOrNull()?.let { "$it%" } ?: "—"
    Glass {
     Text(model.title,fontSize=17.sp,fontWeight=FontWeight.SemiBold); Text(model.description,color=muted,fontSize=12.sp)
-    if(model.error!=null) Text("Niet beschikbaar: ${model.error}",color=muted,fontSize=12.sp)
-    else Row(Modifier.fillMaxWidth().padding(top=8.dp),horizontalArrangement=Arrangement.SpaceBetween) {
+    Text(if(model.usingCache) "Opgeslagen · ${formatSavedAt(model.updatedAtMillis)}" else if(model.forecast != null) "Live · ${formatSavedAt(model.updatedAtMillis)}" else "—",color=muted,fontSize=10.sp)
+    if(model.error!=null) Text(if(model.forecast != null && model.usingCache) "Live ophalen mislukt; opgeslagen waarden worden getoond." else "Niet beschikbaar: ${model.error}",color=muted,fontSize=11.sp)
+    if(model.forecast!=null) Row(Modifier.fillMaxWidth().padding(top=8.dp),horizontalArrangement=Arrangement.SpaceBetween) {
      Column { Text("Nu",color=muted,fontSize=11.sp); Text(current,fontSize=22.sp,fontWeight=FontWeight.Bold) }
      Column { Text("Max / min",color=muted,fontSize=11.sp); Text("$high / $low",fontSize=18.sp,fontWeight=FontWeight.Medium) }
      Column { Text("Neerslag",color=muted,fontSize=11.sp); Text(rain,fontSize=18.sp,fontWeight=FontWeight.Medium) }
@@ -221,4 +230,8 @@ private fun wmoEmoji(code: Int?): String = when(code) {
     0 -> "☀️"; 1,2 -> "🌤️"; 3 -> "☁️"; 45,48 -> "🌫️"; 51,53,55,56,57 -> "🌦️"
     61,63,65,66,67,80,81,82 -> "🌧️"; 71,73,75,77,85,86 -> "🌨️"; 95,96,99 -> "⛈️"; else -> "🌡️"
 }
+private fun formatSavedAt(millis: Long?): String = millis?.let {
+    java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault())
+        .format(java.time.format.DateTimeFormatter.ofPattern("d MMM · HH:mm", java.util.Locale.getDefault()))
+} ?: "—"
 private fun windDir(deg:Int):String = listOf("N","NO","O","ZO","Z","ZW","W","NW")[((deg+22.5)/45).toInt()%8]
