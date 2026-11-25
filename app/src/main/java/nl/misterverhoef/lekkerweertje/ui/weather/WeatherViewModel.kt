@@ -8,6 +8,7 @@ import nl.misterverhoef.lekkerweertje.data.weather.WeatherRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,7 +21,8 @@ data class ModelForecast(
     val forecast: ForecastResponse? = null,
     val error: String? = null,
     val usingCache: Boolean = false,
-    val updatedAtMillis: Long? = null
+    val updatedAtMillis: Long? = null,
+    val selected: Boolean = true
 )
 
 data class WeatherUiState(
@@ -36,10 +38,12 @@ data class WeatherUiState(
 
 class WeatherViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = WeatherRepository(application)
+    private val modelPreferences = application.getSharedPreferences("weather_model_preferences", Application.MODE_PRIVATE)
     private val _state = MutableStateFlow(WeatherUiState())
     val state: StateFlow<WeatherUiState> = _state.asStateFlow()
     private var latitude = 52.0907
     private var longitude = 5.1214
+    private var modelRefreshJob: Job? = null
 
     private val modelCatalog = listOf(
         Triple("knmi_harmonie_arome_netherlands", "KNMI HARMONIE", "Nederland · hoge resolutie"),
@@ -48,6 +52,21 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
         Triple("ncep_gfs_global", "NOAA GFS", "Wereldwijd model · circa 13 km · 6-uurlijkse runs")
     )
 
+    private fun selectedModelIds(): Set<String> = modelCatalog.map { it.first }
+        .filter { modelPreferences.getBoolean(it, true) }.toSet()
+
+    fun setModelEnabled(id: String, enabled: Boolean) {
+        val selected = updateSelectedModelIds(
+            current = _state.value.models.filter { it.selected }.map { it.id }.toSet().ifEmpty { selectedModelIds() },
+            modelId = id,
+            enabled = enabled,
+            availableModelIds = modelCatalog.map { it.first }.toSet()
+        )
+        modelCatalog.forEach { (modelId, _, _) -> modelPreferences.edit().putBoolean(modelId, modelId in selected).apply() }
+        _state.value = _state.value.copy(models = _state.value.models.map { it.copy(selected = it.id in selected) })
+        refreshModels()
+    }
+
     fun refresh(latitude: Double = this.latitude, longitude: Double = this.longitude, label: String = _state.value.locationLabel) {
         this.latitude = latitude
         this.longitude = longitude
@@ -55,7 +74,7 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
             val cachedMain = repository.cached(latitude, longitude)
             val cachedModels = modelCatalog.map { (id, title, description) ->
                 val cached = repository.cached(latitude, longitude, id)
-                ModelForecast(id, title, description, cached?.forecast, usingCache = cached != null, updatedAtMillis = cached?.savedAtMillis)
+                ModelForecast(id, title, description, cached?.forecast, usingCache = cached != null, updatedAtMillis = cached?.savedAtMillis, selected = id in selectedModelIds())
             }
             _state.value = WeatherUiState(
                 loading = true,
@@ -66,24 +85,7 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
                 usingCache = cachedMain != null,
                 lastUpdatedMillis = cachedMain?.savedAtMillis
             )
-
-            val modelJobs = modelCatalog.map { (id, title, description) -> async {
-                try {
-                    val result = repository.loadModel(latitude, longitude, id)
-                    ModelForecast(id, title, description, result, updatedAtMillis = System.currentTimeMillis())
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    val cached = repository.cached(latitude, longitude, id)
-                    ModelForecast(
-                        id, title, description, cached?.forecast,
-                        error = e.localizedMessage ?: "Model niet beschikbaar",
-                        usingCache = cached != null,
-                        updatedAtMillis = cached?.savedAtMillis
-                    )
-                }
-            } }
-
+            refreshModels()
             try {
                 val result = repository.load(latitude, longitude)
                 _state.value = _state.value.copy(
@@ -103,8 +105,38 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
                     lastUpdatedMillis = cachedMain?.savedAtMillis
                 )
             }
+        }
+    }
 
-            _state.value = _state.value.copy(modelsLoading = false, models = modelJobs.awaitAll())
+    private fun refreshModels() {
+        modelRefreshJob?.cancel()
+        modelRefreshJob = viewModelScope.launch {
+            val selectedIds = selectedModelIds()
+            val cachedModels = modelCatalog.map { (id, title, description) ->
+                val cached = repository.cached(latitude, longitude, id)
+                ModelForecast(id, title, description, cached?.forecast, usingCache = cached != null, updatedAtMillis = cached?.savedAtMillis, selected = id in selectedIds)
+            }
+            _state.value = _state.value.copy(modelsLoading = true, models = cachedModels)
+            val jobs = modelCatalog.map { (id, title, description) ->
+                async {
+                    val cached = cachedModels.first { it.id == id }
+                    if (id !in selectedIds) return@async cached
+                    try {
+                        val result = repository.loadModel(latitude, longitude, id)
+                        ModelForecast(id, title, description, result, updatedAtMillis = System.currentTimeMillis(), selected = true)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        cached.copy(error = e.localizedMessage ?: "Model niet beschikbaar", selected = true)
+                    }
+                }
+            }
+            try {
+                val updated = jobs.awaitAll()
+                _state.value = _state.value.copy(modelsLoading = false, models = updated)
+            } catch (e: CancellationException) {
+                throw e
+            }
         }
     }
 }
