@@ -188,77 +188,11 @@ internal class RadarRepository {
         val dimensions = parentDimensions.toMutableMap()
     }
 
-    private fun layerScore(layer: RadarLayer): Int {
-        val text = "${layer.name} ${layer.title}".lowercase()
-        var score = 0
-        if ("precip" in text || "rain" in text || "neerslag" in text) score += 4
-        if ("radar" in text) score += 3
-        if ("forecast" in text || "nowcast" in text || "verwach" in text) score += 5
-        if ("archive" in text || "histor" in text) score -= 8
-        return score
-    }
+    private fun layerScore(layer: RadarLayer) = RadarParsing.layerScore(layer)
+    private fun dimensionPriority(name: String) = RadarParsing.dimensionPriority(name)
+    private fun expandDimension(raw: String) = RadarParsing.expandDimension(raw)
+    private fun initialFrameIndex(dimension: RadarDimension) = RadarParsing.initialFrameIndex(dimension)
+    private fun frameLabel(dimension: RadarDimension, value: String, index: Int) = RadarParsing.frameLabel(dimension, value, index)
+    private fun parseInstant(value: String) = RadarParsing.parseInstant(value)
 
-    private fun dimensionPriority(name: String): Int = when (name.lowercase()) {
-        "time" -> 5
-        "leadtime", "lead_time", "forecast_time", "step", "forecast_period" -> 4
-        else -> 1
-    }
-
-    private fun expandDimension(raw: String): List<String> {
-        if (raw.isBlank()) return emptyList()
-        if (raw.contains(',')) return raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }
-        val parts = raw.split('/')
-        if (parts.size == 3) {
-            val start = parseInstant(parts[0]) ?: return listOf(raw)
-            val end = parseInstant(parts[1]) ?: return listOf(raw)
-            val step = runCatching { Duration.parse(parts[2]) }.getOrNull()
-                ?: return listOf(raw)
-            if (step.isZero || step.isNegative) return listOf(raw)
-
-            val values = mutableListOf<String>()
-            var current: Instant = start
-            while (!current.isAfter(end) && values.size < 500) {
-                values += current.toString()
-                current = current.plus(step)
-            }
-            if (values.isNotEmpty()) return values
-        }
-        return listOf(raw)
-    }
-
-    private fun initialFrameIndex(dimension: RadarDimension): Int {
-        dimension.defaultValue?.let { default ->
-            dimension.values.indexOf(default).takeIf { it >= 0 }?.let { return it }
-        }
-        if (dimension.name.equals("time", ignoreCase = true)) {
-            val now = Instant.now()
-            val parsed = dimension.values.mapIndexedNotNull { index, value -> parseInstant(value)?.let { index to it } }
-            if (parsed.isNotEmpty()) return parsed.minBy { (_, instant) -> kotlin.math.abs(Duration.between(now, instant).toMillis()) }.first
-        }
-        return 0
-    }
-
-    private fun frameLabel(dimension: RadarDimension, value: String, index: Int): String {
-        val instant = parseInstant(value)
-        if (instant != null) {
-            val minutes = Duration.between(Instant.now(), instant).toMinutes()
-            return when {
-                kotlin.math.abs(minutes) <= 2 -> "Nu"
-                minutes > 0 -> "+$minutes min"
-                else -> instant.atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
-            }
-        }
-        val duration = runCatching { Duration.parse(value) }.getOrNull()
-        if (duration != null) return if (duration.toMinutes() == 0L) "Nu" else "+${duration.toMinutes()} min"
-        val numeric = value.toLongOrNull()
-        if (numeric != null) return if (numeric == 0L) "Nu" else "+$numeric min"
-        if (dimension.values.size == 25) return if (index == 0) "Nu" else "+${index * 5} min"
-        return "Stap ${index + 1}"
-    }
-
-    private fun parseInstant(value: String): Instant? {
-        return runCatching { Instant.parse(value) }.getOrNull()
-            ?: runCatching { java.time.OffsetDateTime.parse(value).toInstant() }.getOrNull()
-            ?: runCatching { LocalDateTime.parse(value).toInstant(ZoneOffset.UTC) }.getOrNull()
-    }
 }
