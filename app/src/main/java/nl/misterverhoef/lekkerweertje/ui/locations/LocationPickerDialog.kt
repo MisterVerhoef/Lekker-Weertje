@@ -88,7 +88,7 @@ fun LocationPickerDialog(
                             IconButton(onClick = { onToggleFavorite(place) }) {
                                 val saved = state.favorites.any { it.favoriteKey() == place.favoriteKey() }
                                 Icon(if (saved) Icons.Default.Star else Icons.Default.StarBorder,
-                                    contentDescription = if (saved) "Verwijder " + place.name + " uit favorieten" else "Bewaar " + place.name + " als favoriet,
+                                    contentDescription = if (saved) "Verwijder ${place.name} uit favorieten" else "Bewaar ${place.name} als favoriet",
                                     tint = pickerTint)
                             }
                         })
