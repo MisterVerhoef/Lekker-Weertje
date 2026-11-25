@@ -1,0 +1,193 @@
+package nl.misterverhoef.lekkerweertje.ui.radar
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.delay
+
+private val radarTint = Color(0xFF83D8FF)
+private val radarMuted = Color(0xFFD0E7F7)
+private val radarBorder = Color.White.copy(alpha = .18f)
+
+@Composable
+fun RadarScreen(viewModel: RadarViewModel = viewModel()) {
+    val state by viewModel.state.collectAsState()
+    var playing by remember { mutableStateOf(false) }
+    var sliderValue by remember(state.frameIndex) { mutableFloatStateOf(state.frameIndex.toFloat()) }
+
+    LaunchedEffect(Unit) { viewModel.refresh() }
+    LaunchedEffect(playing, state.frames.size, state.frameIndex) {
+        if (playing && state.frames.size > 1) {
+            delay(1_500)
+            viewModel.nextFrame()
+        }
+    }
+    LaunchedEffect(state.error) {
+        if (state.error != null) playing = false
+    }
+
+    Column(
+        Modifier.fillMaxSize().background(Color.Transparent).padding(horizontal = 16.dp)
+            .verticalScroll(androidx.compose.foundation.rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("Radar & nowcast", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text("Neerslag en de korte-termijnverwachting op basis van radar.", color = radarMuted, fontSize = 13.sp)
+
+        RadarCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("KNMI pySTEPS", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+                    Text("Nederland en omgeving · 1 km", color = radarMuted, fontSize = 12.sp)
+                }
+                TextButton(onClick = { viewModel.refresh() }, enabled = !state.loading) {
+                    Icon(Icons.Default.Refresh, contentDescription = "Radar verversen", tint = radarTint)
+                    Text(" Ververs", color = radarTint)
+                }
+            }
+
+            if (state.loading && state.image == null) {
+                Box(Modifier.fillMaxWidth().height(240.dp), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        CircularProgressIndicator(color = radarTint)
+                        Text("Radar ophalen…", color = radarMuted)
+                    }
+                }
+            }
+
+            if (state.image != null) {
+                Box(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                        .background(Color(0xFF061B2B)).border(1.dp, radarBorder, RoundedCornerShape(18.dp))
+                ) {
+                    RadarImage(state.image!!)
+                    if (state.loading) {
+                        LinearProgressIndicator(
+                            Modifier.align(Alignment.TopCenter).fillMaxWidth(),
+                            color = radarTint,
+                            trackColor = Color.White.copy(alpha = .12f)
+                        )
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Frame: ${state.frames.getOrNull(state.frameIndex) ?: "Actueel"}", color = radarTint, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.weight(1f))
+                    Text("Ophalen: ${state.updatedAt ?: "—"}", color = radarMuted, fontSize = 11.sp)
+                }
+            }
+
+            if (state.error != null) {
+                Text(state.error ?: "", color = Color(0xFFFFC5B5), fontSize = 12.sp)
+                if (state.image == null) TextButton(onClick = { viewModel.refresh() }) { Text("Opnieuw proberen", color = radarTint) }
+            }
+
+            if (state.frames.size > 1) {
+                Text("Tijdlijn", fontWeight = FontWeight.SemiBold)
+                Slider(
+                    value = sliderValue.coerceIn(0f, (state.frames.size - 1).toFloat()),
+                    onValueChange = { sliderValue = it },
+                    onValueChangeFinished = { viewModel.selectFrame(sliderValue.toInt()) },
+                    valueRange = 0f..(state.frames.size - 1).toFloat(),
+                    steps = (state.frames.size - 2).coerceAtLeast(0),
+                    enabled = !state.loading
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(state.frames.firstOrNull() ?: "Start", color = radarMuted, fontSize = 10.sp)
+                    Text(state.frames.getOrNull(state.frames.size / 2) ?: "", color = radarMuted, fontSize = 10.sp)
+                    Text(state.frames.lastOrNull() ?: "Einde", color = radarMuted, fontSize = 10.sp)
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                    Button(onClick = { playing = !playing }, enabled = !state.loading) {
+                        Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = if (playing) "Pauze" else "Afspelen")
+                        Text(if (playing) "Pauze" else "Afspelen")
+                    }
+                    Spacer(Modifier.size(8.dp))
+                    TextButton(onClick = { viewModel.selectFrame(0); sliderValue = 0f; playing = false }, enabled = !state.loading) {
+                        Text("Terug naar start", color = radarTint)
+                    }
+                }
+            } else {
+                Text("De WMS biedt momenteel geen tijdreeks voor deze laag; het laatst beschikbare kaartbeeld wordt getoond.", color = radarMuted, fontSize = 12.sp)
+            }
+        }
+
+        RadarCard {
+            Text("Wat zie je?", fontWeight = FontWeight.SemiBold)
+            Text(
+                "Het KNMI-nowcast extrapoleert actuele neerslag op basis van radar. Nieuwe buien die nog niet op radar zichtbaar zijn, kunnen ontbreken. Dit is geen officiële waarschuwing.",
+                color = radarMuted,
+                fontSize = 12.sp
+            )
+            Text("Bron: KNMI · Radar forecast (pySTEPS) · CC BY 4.0", color = radarMuted, fontSize = 11.sp)
+            Text(
+                "Data wordt via de anonieme WMS opgehaald. Die is gedeeld en kan tijdelijk beperkt of onbeschikbaar zijn.",
+                color = radarMuted.copy(alpha = .8f),
+                fontSize = 10.sp
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun RadarImage(bitmap: ImageBitmap) {
+    Image(
+        bitmap = bitmap,
+        contentDescription = "KNMI neerslagradar en korte-termijnverwachting",
+        modifier = Modifier.fillMaxWidth().aspectRatio(1.32f),
+        contentScale = ContentScale.Fit
+    )
+}
+
+@Composable
+private fun RadarCard(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = .14f), Color.White.copy(alpha = .06f))))
+            .border(1.dp, radarBorder, RoundedCornerShape(24.dp)).padding(15.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp),
+        content = content
+    )
+}

@@ -28,7 +28,8 @@ Keep provider DTOs and data layer under data; domain models should be separated 
 ## Provider guidance
 - Open-Meteo forecast API is the current live source. Verify docs, endpoint fields, terms, quotas, attribution and model selection before shipping.
 - Investigate KNMI observations/warnings; DWD, MET Norway, ECMWF and national sources for coverage and value.
-- Radar is a distinct provider layer; evaluate RainViewer and official radar sources for coverage and licensing.
+- Radar source: KNMI *Precipitation - 5 minute radar nowcast over The Netherlands up to 2 hours ahead* (pySTEPS). CC BY 4.0, 1 km grid, 25 frames at 5-minute intervals, Netherlands and surroundings. Anonymous WMS is keyless but shared/best-effort (1 request/second, 1,000 requests/hour shared). Pace requests, attribute KNMI, and fail gracefully. Do not embed secrets.
+- RainViewer is not selected for the nowcast: its free API no longer provides future frames as of 2026 and is limited to personal/educational use.
 - Do not scrape sites if APIs/feeds are available. Never embed secrets in APK source.
 
 ## UI and data honesty
@@ -52,6 +53,6 @@ Handle network errors/timeouts, parsing failures, missing fields and partial dat
 2. Live forecast UI (complete MVP).
 3. Device location (implemented); search/favorites remain planned.
 4. Multi-model comparison (live model cards and interactive 5-day daily max/min chart implemented).
-5. Radar/nowcasting.
+5. Radar/nowcasting MVP (KNMI WMS implemented).
 6. Official warning aggregation.
 7. Offline, settings, tests, accessibility and release preparation.

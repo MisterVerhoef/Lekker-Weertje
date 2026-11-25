@@ -10,19 +10,21 @@ A European weather Android app: readable forecast UI, multi-model comparison, ra
 - Refresh action re-fetches weather.
 - The Models tab loads KNMI HARMONIE, DWD ICON-EU and ECMWF IFS separately and compares their live current conditions.
 - Interactive 5-day model comparison chart for daily maximum/minimum temperatures; tap a day and toggle model lines.
+- Radar tab uses KNMI's radar pySTEPS nowcast through its anonymous WMS. It discovers layer/time dimensions, displays the map and timeline playback when frames are provided. No API key or backend is needed.
 
 ## Build
 Android Studio with JDK 17 and Gradle 8.13+ (Android Gradle Plugin 8.13.x). The GitHub Actions workflow runs `gradle assembleDebug`.
 
-## Data source
-Open-Meteo forecast API, without an API key for this MVP. Check its terms and attribution requirements before distributing builds. Data should not be treated as official warning information.
+## Data sources and terms
+- **Forecast:** Open-Meteo API, without an API key for this MVP. Check its terms and attribution requirements before distributing builds. Data is not official warning information.
+- **Radar / nowcast:** KNMI's *Precipitation - 5 minute radar nowcast over The Netherlands up to 2 hours ahead* (pySTEPS, 1 km grid, 25 frames at 5-minute steps), CC BY 4.0. The app uses the anonymous KNMI WMS, which is shared, rate-limited (1 request/second and 1,000 requests/hour shared), and best-effort. Radar extrapolation may miss new showers. KNMI attribution is shown in-app. WMS layer names/time dimensions are discovered at runtime.
 
 ## Roadmap
 1. Build and validate scaffold / design system.
 2. Live forecast MVP and UI state.
 3. Location permission and live location (implemented; saved places/search still planned).
 4. Separate live model comparison, including an interactive 5-day temperature chart (implemented).
-5. Radar and nowcasting.
+5. Radar and nowcasting MVP (KNMI pySTEPS WMS integration implemented).
 6. Official warning feeds.
 7. Offline cache, settings, tests, accessibility and release hardening.
 

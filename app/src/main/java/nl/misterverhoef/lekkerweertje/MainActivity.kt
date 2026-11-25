@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalContext
 import nl.misterverhoef.lekkerweertje.ui.weather.WeatherViewModel
 import nl.misterverhoef.lekkerweertje.ui.weather.WeatherUiState
 import nl.misterverhoef.lekkerweertje.ui.weather.ModelComparisonChart
+import nl.misterverhoef.lekkerweertje.ui.radar.RadarScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -102,7 +103,7 @@ private fun WeatherApp() {
                     when(tab) {
                         Tab.Weather -> Home(state, city, onRefresh = { vm.refresh(label = city) })
                         Tab.Models -> ModelsPage(state.models, state.modelsLoading)
-                        Tab.Radar -> SimplePage("Radar", "Radarbeelden en neerslagtijdlijn volgen in een volgende release.")
+                        Tab.Radar -> RadarScreen()
                         Tab.Alerts -> SimplePage("Waarschuwingen", "Integratie van officiële Europese waarschuwingen is gepland.")
                         Tab.More -> SimplePage("Meer", "Locaties · Instellingen · Databronnen · Over de app")
                     }
