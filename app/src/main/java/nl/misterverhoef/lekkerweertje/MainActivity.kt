@@ -75,7 +75,8 @@ private fun WeatherApp() {
         if (grants.values.any { it }) locate()
     }
     val prefs = remember { context.getSharedPreferences("weather_settings", android.content.Context.MODE_PRIVATE) }
-    var temperatureUnit by remember { mutableStateOf(if (prefs.getString("temperature", "c") == "f") TemperatureUnit.Fahrenheit else TemperatureUnit.Celsius) }
+    val initialTemperatureUnit = if (prefs.getString("temperature", "c") == "f") TemperatureUnit.Fahrenheit else TemperatureUnit.Celsius
+    var temperatureUnit by remember { mutableStateOf(initialTemperatureUnit) }
     var windUnit by remember { mutableStateOf(WindUnit.valueOf(prefs.getString("wind", "Kmh") ?: "Kmh")) }
     var tab by remember { mutableStateOf(Tab.Weather) }
     val city = state.locationLabel
