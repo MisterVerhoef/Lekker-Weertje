@@ -68,7 +68,7 @@ private fun WeatherApp() {
         if (grants.values.any { it }) locate()
     }
     var tab by remember { mutableStateOf(Tab.Weather) }
-    var city by remember { mutableStateOf("Utrecht, NL") }
+    val city = state.locationLabel
     LaunchedEffect(Unit) { vm.refresh() }
     MaterialTheme(colorScheme = darkColorScheme(primary = tint, background = ocean.last(), surface = ocean[1])) {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(ocean))) {
@@ -100,7 +100,7 @@ private fun WeatherApp() {
                     }
                     when(tab) {
                         Tab.Weather -> Home(state, city, onRefresh = { vm.refresh(label = city) })
-                        Tab.Models -> SimplePage("Weermodellen", "Modelvergelijking volgt. De getoonde waarden zijn nog geen live modelruns.")
+                        Tab.Models -> ModelsPage(state.models, state.modelsLoading)
                         Tab.Radar -> SimplePage("Radar", "Radarbeelden en neerslagtijdlijn volgen in een volgende release.")
                         Tab.Alerts -> SimplePage("Waarschuwingen", "Integratie van officiële Europese waarschuwingen is gepland.")
                         Tab.More -> SimplePage("Meer", "Locaties · Instellingen · Databronnen · Over de app")
@@ -170,6 +170,29 @@ private fun Home(state: WeatherUiState, city: String, onRefresh: () -> Unit) {
     }
 }
 
+@Composable private fun ModelsPage(models: List<nl.misterverhoef.lekkerweertje.ui.weather.ModelForecast>, loading: Boolean) {
+ Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+  Text("Modelvergelijking",fontSize=24.sp,fontWeight=FontWeight.Bold)
+  Text("Live runs voor dezelfde locatie. Verschillen zijn scenario's, geen zekerheid.",color=muted,fontSize=13.sp)
+  if(loading) Glass { Text("Modeldata ophalen…",color=muted); LinearProgressIndicator(Modifier.fillMaxWidth()) }
+  models.forEach { model ->
+   val current=model.forecast?.current?.temperature?.toInt()?.let { "$it°" } ?: "—"
+   val high=model.forecast?.daily?.maxTemperature?.firstOrNull()?.toInt()?.let { "$it°" } ?: "—"
+   val low=model.forecast?.daily?.minTemperature?.firstOrNull()?.toInt()?.let { "$it°" } ?: "—"
+   val rain=model.forecast?.daily?.precipitationProbabilityMax?.firstOrNull()?.let { "$it%" } ?: "—"
+   Glass {
+    Text(model.title,fontSize=17.sp,fontWeight=FontWeight.SemiBold); Text(model.description,color=muted,fontSize=12.sp)
+    if(model.error!=null) Text("Niet beschikbaar: ${model.error}",color=muted,fontSize=12.sp)
+    else Row(Modifier.fillMaxWidth().padding(top=8.dp),horizontalArrangement=Arrangement.SpaceBetween) {
+     Column { Text("Nu",color=muted,fontSize=11.sp); Text(current,fontSize=22.sp,fontWeight=FontWeight.Bold) }
+     Column { Text("Max / min",color=muted,fontSize=11.sp); Text("$high / $low",fontSize=18.sp,fontWeight=FontWeight.Medium) }
+     Column { Text("Neerslag",color=muted,fontSize=11.sp); Text(rain,fontSize=18.sp,fontWeight=FontWeight.Medium) }
+    }
+   }
+  }
+  Glass { Text("Bron: Open-Meteo · modellen worden afzonderlijk opgevraagd. Modelnamen en beschikbaarheid kunnen wijzigen.",color=muted,fontSize=12.sp) }
+ }
+}
 @Composable private fun SimplePage(title: String, body: String) {
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(title, fontSize = 24.sp, fontWeight = FontWeight.Bold)
