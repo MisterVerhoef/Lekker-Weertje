@@ -7,7 +7,7 @@ Create a polished Europe-focused weather app for Android. Style: dark ocean blue
 - Single Android Compose app.
 - Open-Meteo live forecast for Utrecht (fixed MVP coordinates); tap the location chip toggles Utrecht/Brussels.
 - Weather home includes current temperature, apparent temperature, WMO condition, high/low, wind, precipitation, and hourly forecast.
-- Models, Radar, Alerts, More tabs are placeholders. Model numbers must not be shown as real/live until implemented.
+- Models tab loads live KNMI HARMONIE, DWD ICON-EU and ECMWF IFS runs through Open-Meteo. It includes a selectable 5-day daily maximum/minimum temperature chart. Radar, Alerts and More are still placeholders.
 - GitHub Actions builds a debug APK.
 
 ## Product goals
@@ -48,10 +48,10 @@ Handle network errors/timeouts, parsing failures, missing fields and partial dat
 7. Do not merge to main without explicit user approval.
 
 ## Milestones
-1. Foundation + CI (first build validation).
-2. Live forecast UI.
-3. Location/search/favorites.
-4. Multi-model comparison.
-5. Radar.
+1. Foundation + CI (complete).
+2. Live forecast UI (complete MVP).
+3. Device location (implemented); search/favorites remain planned.
+4. Multi-model comparison (live model cards and interactive 5-day daily max/min chart implemented).
+5. Radar/nowcasting.
 6. Official warning aggregation.
 7. Offline, settings, tests, accessibility and release preparation.

@@ -1,0 +1,247 @@
+package nl.misterverhoef.lekkerweertje.ui.weather
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.roundToInt
+
+private val chartBlue = Color(0xFF70D9FF)
+private val chartOrange = Color(0xFFFFC46D)
+private val chartGreen = Color(0xFF83E5A8)
+private val chartMuted = Color(0xFFD0E7F7)
+
+private data class TemperatureSeries(
+    val model: ModelForecast,
+    val color: Color,
+    val values: List<Double?>
+)
+
+@Composable
+fun ModelComparisonChart(models: List<ModelForecast>) {
+    val usableModels = models.filter { it.forecast?.daily?.time?.isNotEmpty() == true }
+    val dayCount = usableModels.mapNotNull { it.forecast?.daily?.time?.size }.maxOrNull() ?: 0
+    if (dayCount == 0) {
+        ChartSurface {
+            Text("De 5-daagse vergelijking verschijnt zodra modeldata beschikbaar is.", color = chartMuted, fontSize = 13.sp)
+        }
+        return
+    }
+
+    var showMaximum by remember { mutableStateOf(true) }
+    var selectedDay by remember { mutableIntStateOf(0) }
+    val modelIds = usableModels.map { it.id }
+    var visibleIds by remember(modelIds) { mutableStateOf(modelIds.toSet()) }
+    val safeSelectedDay = selectedDay.coerceIn(0, dayCount - 1)
+    val series = usableModels.mapNotNull { model ->
+        val daily = model.forecast?.daily ?: return@mapNotNull null
+        val values = if (showMaximum) daily.maxTemperature.orEmpty() else daily.minTemperature.orEmpty()
+        val color = when (model.id) {
+            "knmi_harmonie_arome_netherlands" -> chartBlue
+            "icon_eu" -> chartOrange
+            "ecmwf_ifs025" -> chartGreen
+            else -> chartMuted
+        }
+        TemperatureSeries(model, color, values)
+    }
+    val visibleSeries = series.filter { it.model.id in visibleIds }
+    val values = visibleSeries.flatMap { it.values.filterNotNull() }
+    val lower = floor((values.minOrNull() ?: 0.0) - 1.0).toInt()
+    val upper = ceil((values.maxOrNull() ?: 1.0) + 1.0).toInt()
+    val selectedDate = usableModels.firstNotNullOfOrNull { it.forecast?.daily?.time?.getOrNull(safeSelectedDay) }
+    val dateLabel = selectedDate?.let { formatDate(it, "EEEE d MMMM") } ?: "Dag ${safeSelectedDay + 1}"
+
+    ChartSurface {
+        Text("5-daagse temperatuur", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+        Text("Vergelijk de dagelijkse verwachting per weermodel", color = chartMuted, fontSize = 12.sp)
+        Spacer(Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = .06f)).padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            MetricOption("Maximum", showMaximum) { showMaximum = true }
+            MetricOption("Minimum", !showMaximum) { showMaximum = false }
+        }
+
+        if (visibleSeries.isEmpty() || values.isEmpty()) {
+            Text("Selecteer minstens één model met beschikbare temperaturen.", color = chartMuted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 24.dp))
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(
+                    modifier = Modifier.width(34.dp).height(184.dp),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("${upper}°", color = chartMuted, fontSize = 10.sp)
+                    Text("${((upper + lower) / 2)}°", color = chartMuted, fontSize = 10.sp)
+                    Text("${lower}°", color = chartMuted, fontSize = 10.sp)
+                }
+                Canvas(
+                    modifier = Modifier.weight(1f).height(184.dp)
+                        .pointerInput(dayCount) {
+                            detectTapGestures { tap ->
+                                val fraction = (tap.x / size.width).coerceIn(0f, 1f)
+                                selectedDay = (fraction * (dayCount - 1)).roundToInt()
+                            }
+                        }
+                        .semantics {
+                            contentDescription = "Interactieve temperatuurvergelijking. Tik op de grafiek om een dag te kiezen."
+                        }
+                ) {
+                    val left = 8.dp.toPx()
+                    val right = size.width - 8.dp.toPx()
+                    val top = 12.dp.toPx()
+                    val bottom = size.height - 12.dp.toPx()
+                    val usableHeight = bottom - top
+                    val range = (upper - lower).coerceAtLeast(1)
+                    fun x(index: Int): Float = if (dayCount <= 1) (left + right) / 2f else left + (right - left) * index / (dayCount - 1)
+                    fun y(value: Double): Float = bottom - ((value - lower) / range).toFloat() * usableHeight
+
+                    for (tick in 0..2) {
+                        val tickY = top + usableHeight * tick / 2f
+                        drawLine(Color.White.copy(alpha = .12f), androidx.compose.ui.geometry.Offset(left, tickY), androidx.compose.ui.geometry.Offset(right, tickY), strokeWidth = 1.dp.toPx())
+                    }
+                    val selectedX = x(safeSelectedDay)
+                    drawLine(Color.White.copy(alpha = .28f), androidx.compose.ui.geometry.Offset(selectedX, top), androidx.compose.ui.geometry.Offset(selectedX, bottom), strokeWidth = 1.dp.toPx())
+
+                    visibleSeries.forEach { line ->
+                        val points = line.values.mapIndexedNotNull { index, value ->
+                            if (index < dayCount && value != null) androidx.compose.ui.geometry.Offset(x(index), y(value)) else null
+                        }
+                        if (points.size >= 2) {
+                            val path = Path().apply {
+                                moveTo(points.first().x, points.first().y)
+                                points.drop(1).forEach { lineTo(it.x, it.y) }
+                            }
+                            drawPath(path, line.color, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
+                        }
+                        line.values.forEachIndexed { index, value ->
+                            if (index < dayCount && value != null) {
+                                val point = androidx.compose.ui.geometry.Offset(x(index), y(value))
+                                val isSelected = index == safeSelectedDay
+                                drawCircle(Color(0xFF082844), radius = (if (isSelected) 7.dp else 5.dp).toPx(), center = point)
+                                drawCircle(line.color, radius = (if (isSelected) 5.dp else 3.5.dp).toPx(), center = point)
+                            }
+                        }
+                    }
+                }
+            }
+
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                (0 until dayCount).forEach { day ->
+                    val label = usableModels.firstNotNullOfOrNull { it.forecast?.daily?.time?.getOrNull(day) }
+                        ?.let { formatDate(it, "EEE d") } ?: "Dag ${day + 1}"
+                    Box(
+                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                            .background(if (day == safeSelectedDay) chartBlue.copy(alpha = .18f) else Color.Transparent)
+                            .clickable { selectedDay = day }.padding(vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(label, color = if (day == safeSelectedDay) chartBlue else chartMuted, fontSize = 10.sp, fontWeight = if (day == safeSelectedDay) FontWeight.SemiBold else FontWeight.Normal)
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            series.forEach { line ->
+                val active = line.model.id in visibleIds
+                Row(
+                    modifier = Modifier.clip(RoundedCornerShape(50))
+                        .background(if (active) line.color.copy(alpha = .12f) else Color.Transparent)
+                        .clickable {
+                            visibleIds = if (active) visibleIds - line.model.id else visibleIds + line.model.id
+                        }.padding(horizontal = 6.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(if (active) line.color else line.color.copy(alpha = .3f)))
+                    Spacer(Modifier.width(4.dp))
+                    Text(line.model.title.replace(" HARMONIE", "").replace(" ICON-EU", "").replace(" IFS", ""), color = if (active) Color.White else chartMuted, fontSize = 10.sp)
+                }
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
+        Text(dateLabel.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale("nl", "NL")) else it.toString() }, color = chartMuted, fontSize = 12.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            visibleSeries.forEach { line ->
+                val temp = line.values.getOrNull(safeSelectedDay)?.let { "${it.roundToInt()}°" } ?: "—"
+                Column(
+                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = .05f)).padding(9.dp)
+                ) {
+                    Text(line.model.title.substringBefore(" "), color = line.color, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                    Text(temp, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        Text(
+            "Bron: Open-Meteo · modelruns afzonderlijk opgevraagd. Dit zijn scenario's, geen zekerheid.",
+            color = chartMuted.copy(alpha = .8f),
+            fontSize = 10.sp
+        )
+    }
+}
+
+@Composable
+private fun MetricOption(label: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier.clip(RoundedCornerShape(50))
+            .background(if (selected) chartBlue.copy(alpha = .16f) else Color.Transparent)
+            .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(label, color = if (selected) chartBlue else chartMuted, fontSize = 12.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+    }
+}
+
+@Composable
+private fun ChartSurface(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+            .background(Color.White.copy(alpha = .07f))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        content = content
+    )
+}
+
+private fun formatDate(date: String, pattern: String): String = runCatching {
+    LocalDate.parse(date).format(DateTimeFormatter.ofPattern(pattern, Locale("nl", "NL")))
+}.getOrDefault(date)

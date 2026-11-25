@@ -8,7 +8,8 @@ A European weather Android app: readable forecast UI, multi-model comparison, ra
 - Hourly temperatures, precipitation chance, WMO condition icons, feels-like temperature, wind and daily high/low.
 - Tap the location chip to switch between Utrecht and Brussels (temporary demo selector).
 - Refresh action re-fetches weather.
-- Other tabs are UI placeholders; model values are not live.
+- The Models tab loads KNMI HARMONIE, DWD ICON-EU and ECMWF IFS separately and compares their live current conditions.
+- Interactive 5-day model comparison chart for daily maximum/minimum temperatures; tap a day and toggle model lines.
 
 ## Build
 Android Studio with JDK 17 and Gradle 8.13+ (Android Gradle Plugin 8.13.x). The GitHub Actions workflow runs `gradle assembleDebug`.
@@ -18,9 +19,9 @@ Open-Meteo forecast API, without an API key for this MVP. Check its terms and at
 
 ## Roadmap
 1. Build and validate scaffold / design system.
-2. Live forecast MVP and UI state (in progress).
-3. Location permission + search and saved places.
-4. Separate live model comparison and confidence/spread explanations.
+2. Live forecast MVP and UI state.
+3. Location permission and live location (implemented; saved places/search still planned).
+4. Separate live model comparison, including an interactive 5-day temperature chart (implemented).
 5. Radar and nowcasting.
 6. Official warning feeds.
 7. Offline cache, settings, tests, accessibility and release hardening.

@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.*
 import androidx.compose.ui.platform.LocalContext
 import nl.misterverhoef.lekkerweertje.ui.weather.WeatherViewModel
 import nl.misterverhoef.lekkerweertje.ui.weather.WeatherUiState
+import nl.misterverhoef.lekkerweertje.ui.weather.ModelComparisonChart
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -175,6 +176,7 @@ private fun Home(state: WeatherUiState, city: String, onRefresh: () -> Unit) {
   Text("Modelvergelijking",fontSize=24.sp,fontWeight=FontWeight.Bold)
   Text("Live runs voor dezelfde locatie. Verschillen zijn scenario's, geen zekerheid.",color=muted,fontSize=13.sp)
   if(loading) Glass { Text("Modeldata ophalen…",color=muted); LinearProgressIndicator(Modifier.fillMaxWidth()) }
+  ModelComparisonChart(models)
   models.forEach { model ->
    val current=model.forecast?.current?.temperature?.toInt()?.let { "$it°" } ?: "—"
    val high=model.forecast?.daily?.maxTemperature?.firstOrNull()?.toInt()?.let { "$it°" } ?: "—"
