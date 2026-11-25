@@ -245,7 +245,7 @@ private fun MoreScreen() {
 }
 
 @Composable
-private fun Metric(icon: ImageVector, title: String, value: String, detail: String) {
+private fun RowScope.Metric(icon: ImageVector, title: String, value: String, detail: String) {
     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(icon, null, tint = Accent, modifier = Modifier.size(21.dp))
         Text(title, color = Muted, fontSize = 11.sp)
