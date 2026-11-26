@@ -2,6 +2,7 @@ package nl.misterverhoef.lekkerweertje.ui.weather
 
 import nl.misterverhoef.lekkerweertje.data.weather.HourlyWeather
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class HourlyChartDataTest {
@@ -20,5 +21,14 @@ class HourlyChartDataTest {
         val hourly = HourlyWeather(listOf("2026-11-26T09:00", "2026-11-26T10:00", "invalid"), listOf(0.0, Double.NaN, 4.0), null, null, null)
         assertEquals(listOf(32.0, null, null), alignHourlyTemperatureValues(hourly, listOf("2026-11-26T09:00", "2026-11-26T10:00", "2026-11-26T11:00"), fahrenheit = true))
         assertEquals(listOf(null, null), alignHourlyTemperatureValues(null, listOf("2026-11-26T09:00", "2026-11-26T10:00")))
+    }
+
+    @Test fun calculatesSpreadForRequestedHourAndIgnoresMissingOrNonFiniteValues() {
+        val spread = calculateHourlyModelSpread(listOf(listOf(10.0, 11.0), listOf(14.0, 12.0), listOf(null, 13.0), listOf(Double.NaN)), 0)
+        assertEquals(3, spread?.modelCount)
+        assertEquals(10.0, spread?.minimum ?: Double.NaN, 0.0)
+        assertEquals(14.0, spread?.maximum ?: Double.NaN, 0.0)
+        assertEquals(12.0, spread?.average ?: Double.NaN, 0.0)
+        assertNull(calculateHourlyModelSpread(listOf(listOf(null)), 0))
     }
 }
