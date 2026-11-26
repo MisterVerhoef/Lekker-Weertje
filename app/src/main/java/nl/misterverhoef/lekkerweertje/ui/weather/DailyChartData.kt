@@ -23,7 +23,7 @@ fun dailyChartValues(daily: DailyWeather?, metric: DailyChartMetric, fahrenheit:
             value == null || !value.isFinite() -> null
             metric == DailyChartMetric.Precipitation && value < 0.0 -> null
             metric == DailyChartMetric.PrecipitationProbability && (value < 0.0 || value > 100.0) -> null
-            metric != DailyChartMetric.Precipitation && metric != DailyChartMetric.PrecipitationProbability && fahrenheit -> value * 9.0 / 5.0 + 32.0
+            metric != DailyChartMetric.Precipitation && metric != DailyChartMetric.PrecipitationProbability && fahrenheit -> (value * 9.0 / 5.0 + 32.0).takeIf { it.isFinite() }
             else -> value
         }
     }
@@ -55,7 +55,7 @@ fun alignDailyChartValues(
     val byDate = linkedMapOf<String, Double?>()
     dates.forEachIndexed { index, date ->
         if (runCatching { LocalDate.parse(date) }.isSuccess && date !in byDate && index < values.size) {
-            byDate[date] = values[index]
+            values[index]?.let { value -> byDate[date] = value }
         }
     }
     return targetDates.map { byDate[it] }

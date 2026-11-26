@@ -56,6 +56,19 @@ class DailyChartDataTest {
         assertEquals(listOf(11.0, 99.0, null), alignDailyChartValues(second, DailyChartMetric.MaximumTemperature, listOf("2026-11-26", "2026-11-27", "2026-11-28")))
     }
 
+    @Test fun duplicateDatesPreferFirstValidValueInsteadOfMissingOrInvalid() {
+        val model = daily(maximum = listOf(null, 12.0, Double.NaN, 14.0), minimum = listOf(Double.NEGATIVE_INFINITY, 3.0, 1.0, 2.0))
+            .copy(time = listOf("2026-11-26", "2026-11-26", "2026-11-27", "2026-11-27"))
+        val dates = listOf("2026-11-26", "2026-11-27")
+        assertEquals(listOf(12.0, null), alignDailyChartValues(model, DailyChartMetric.MaximumTemperature, dates))
+        assertEquals(listOf(3.0, 1.0), alignDailyChartValues(model, DailyChartMetric.MinimumTemperature, dates))
+    }
+
+    @Test fun fahrenheitConversionOverflowIsFiltered() {
+        val model = daily(maximum = listOf(Double.MAX_VALUE, -Double.MAX_VALUE))
+        assertEquals(listOf(null, null), dailyChartValues(model, DailyChartMetric.MaximumTemperature, fahrenheit = true))
+    }
+
     @Test fun dailyProbabilityAlignmentMatchesCalendarDates() {
         val model = daily(probability = listOf(40, 90)).copy(time = listOf("2026-11-27", "2026-11-26"))
         assertEquals(listOf(90.0, 40.0, null), alignDailyChartValues(model, DailyChartMetric.PrecipitationProbability, listOf("2026-11-26", "2026-11-27", "2026-11-28")))
