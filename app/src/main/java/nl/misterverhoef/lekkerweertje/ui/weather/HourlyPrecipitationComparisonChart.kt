@@ -1,6 +1,7 @@
 package nl.misterverhoef.lekkerweertje.ui.weather
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,11 +11,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -22,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import kotlin.math.roundToInt
 
 private data class PrecipitationProbabilitySeries(val model: ModelForecast, val color: Color, val values: List<Double?>)
 
@@ -38,6 +45,14 @@ fun HourlyPrecipitationComparisonChart(models: List<ModelForecast>) {
         if (times.isEmpty() || series.isEmpty()) {
             Text("Neerslagkans verschijnt zodra een geselecteerd model deze gegevens levert.", color = hourlyPrecipMuted, fontSize = 12.sp, modifier = Modifier.padding(vertical = 16.dp))
         } else {
+            var selectedHour by remember(times) { mutableIntStateOf(0) }
+            val selectedIndex = selectedHour.coerceIn(0, times.lastIndex)
+            val selectedTime = runCatching { LocalDateTime.parse(times[selectedIndex]).format(DateTimeFormatter.ofPattern("HH:mm")) }.getOrDefault("--:--")
+            val selectedValues = series.mapNotNull { item -> item.values.getOrNull(selectedIndex)?.takeIf { it.isFinite() } }
+            val selectedMin = selectedValues.minOrNull()
+            val selectedMax = selectedValues.maxOrNull()
+            val selectedAverage = selectedValues.takeIf { it.isNotEmpty() }?.average()
+
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 series.forEach { item ->
                     Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -50,7 +65,18 @@ fun HourlyPrecipitationComparisonChart(models: List<ModelForecast>) {
                 Column(Modifier.width(34.dp).height(180.dp), verticalArrangement = Arrangement.SpaceBetween) {
                     listOf(100, 75, 50, 25, 0).forEach { Text("$it%", color = hourlyPrecipMuted, fontSize = 9.sp) }
                 }
-                Canvas(Modifier.weight(1f).height(180.dp).semantics { contentDescription = "Uurlijkse neerslagkans tussen 0 en 100 procent, uitgelijnd op lokale tijden." }) {
+                Canvas(
+                    Modifier.weight(1f).height(180.dp)
+                        .pointerInput(times) {
+                            detectTapGestures { tap ->
+                                val fraction = (tap.x / size.width).coerceIn(0f, 1f)
+                                selectedHour = (fraction * times.lastIndex).roundToInt()
+                            }
+                        }
+                        .semantics {
+                            contentDescription = "Uurlijkse neerslagkans 0 tot 100 procent. Tik om een uur te kiezen. Geselecteerd: $selectedTime."
+                        }
+                ) {
                     val left = 4.dp.toPx()
                     val right = size.width - 4.dp.toPx()
                     val top = 8.dp.toPx()
@@ -61,6 +87,8 @@ fun HourlyPrecipitationComparisonChart(models: List<ModelForecast>) {
                         val y = top + chartH * tick / 4f
                         drawLine(Color.White.copy(alpha = .12f), androidx.compose.ui.geometry.Offset(left, y), androidx.compose.ui.geometry.Offset(right, y), 1.dp.toPx())
                     }
+                    val selectedX = left + chartW * selectedIndex / (times.size - 1).coerceAtLeast(1)
+                    drawLine(Color.White.copy(alpha = .38f), androidx.compose.ui.geometry.Offset(selectedX, top), androidx.compose.ui.geometry.Offset(selectedX, bottom), 1.dp.toPx())
                     series.forEach { item ->
                         val path = Path()
                         var started = false
@@ -72,6 +100,11 @@ fun HourlyPrecipitationComparisonChart(models: List<ModelForecast>) {
                             } else started = false
                         }
                         drawPath(path, item.color, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round))
+                        item.values.getOrNull(selectedIndex)?.takeIf { it.isFinite() }?.let { value ->
+                            val pointY = bottom - chartH * value.coerceIn(0.0, 100.0).toFloat() / 100f
+                            drawCircle(Color(0xFF082844), 6.dp.toPx(), androidx.compose.ui.geometry.Offset(selectedX, pointY))
+                            drawCircle(item.color, 4.dp.toPx(), androidx.compose.ui.geometry.Offset(selectedX, pointY))
+                        }
                     }
                 }
             }
@@ -79,6 +112,19 @@ fun HourlyPrecipitationComparisonChart(models: List<ModelForecast>) {
                 listOf(0, 6, 12, 18, times.lastIndex).distinct().forEach { index ->
                     Text(runCatching { LocalDateTime.parse(times[index]).format(DateTimeFormatter.ofPattern("HH:mm")) }.getOrDefault("--:--"), color = hourlyPrecipMuted, fontSize = 10.sp)
                 }
+            }
+            Text("Geselecteerd uur: $selectedTime", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+            series.forEach { item ->
+                val value = item.values.getOrNull(selectedIndex)?.takeIf { it.isFinite() }
+                    ?.let { "%.0f".format(java.util.Locale.getDefault(), it) + "%" } ?: "—"
+                Text("${precipModelLabel(item.model.title)}: $value", color = item.color, fontSize = 11.sp)
+            }
+            if (selectedMin != null && selectedMax != null && selectedAverage != null) {
+                Text(
+                    "Modelspreiding om $selectedTime: ${"%.0f".format(java.util.Locale.getDefault(), selectedMin)}–${"%.0f".format(java.util.Locale.getDefault(), selectedMax)}% · gemiddeld ${"%.0f".format(java.util.Locale.getDefault(), selectedAverage)}% · ${selectedValues.size} modellen",
+                    color = hourlyPrecipMuted, fontSize = 11.sp
+                )
+                Text("Dit is verschil tussen modellen, geen betrouwbaarheidsmarge.", color = hourlyPrecipMuted, fontSize = 10.sp)
             }
         }
         Text("Bron: Open-Meteo · ensemble-afgeleide kans, niet de zekerheid van één deterministisch model.", color = hourlyPrecipMuted.copy(alpha = .8f), fontSize = 10.sp)
