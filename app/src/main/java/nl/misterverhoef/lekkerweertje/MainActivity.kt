@@ -157,7 +157,7 @@ private fun WeatherApp() {
                     )
                     when(tab) {
                         Tab.Weather -> Home(state, city, temperatureUnit, windUnit, onRefresh = { vm.refresh(label = city) })
-                        Tab.Models -> ModelsPage(state.models, state.modelsLoading, temperatureUnit == TemperatureUnit.Fahrenheit, vm::setModelEnabled, vm::refreshSelectedModels)
+                        Tab.Models -> ModelsPage(state.models, state.modelsLoading, temperatureUnit == TemperatureUnit.Fahrenheit, windUnit, vm::setModelEnabled, vm::refreshSelectedModels)
                         Tab.Radar -> RadarScreen()
                         Tab.Alerts -> AlertsScreen()
                         Tab.More -> SettingsPage(
@@ -246,6 +246,7 @@ private fun Home(state: WeatherUiState, city: String, temperatureUnit: Temperatu
     models: List<nl.misterverhoef.lekkerweertje.ui.weather.ModelForecast>,
     loading: Boolean,
     fahrenheit: Boolean,
+    windUnit: WindUnit,
     onModelEnabled: (String, Boolean) -> Unit,
     onRefreshModels: () -> Unit
 ) {
@@ -282,10 +283,22 @@ private fun Home(state: WeatherUiState, city: String, temperatureUnit: Temperatu
     Text(model.title,fontSize=17.sp,fontWeight=FontWeight.SemiBold); Text(model.description,color=muted,fontSize=12.sp)
     Text(if(model.usingCache) "Opgeslagen · ${formatSavedAt(model.updatedAtMillis)}" else if(model.forecast!=null) "Live · ${formatSavedAt(model.updatedAtMillis)}" else if(model.error!=null) "Niet beschikbaar" else "Data ophalen…",color=muted,fontSize=10.sp)
     if(model.error!=null) Text(if(model.forecast != null && model.usingCache) "Live ophalen mislukt; opgeslagen waarden worden getoond." else "Niet beschikbaar: ${model.error}",color=muted,fontSize=11.sp)
-    if(model.forecast!=null) Row(Modifier.fillMaxWidth().padding(top=8.dp),horizontalArrangement=Arrangement.SpaceBetween) {
-     Column { Text("Nu",color=muted,fontSize=11.sp); Text(current,fontSize=22.sp,fontWeight=FontWeight.Bold) }
-     Column { Text("Max / min",color=muted,fontSize=11.sp); Text("${high} / ${low}",fontSize=18.sp,fontWeight=FontWeight.Medium) }
-     Column { Text("Neerslag",color=muted,fontSize=11.sp); Text(rain,fontSize=18.sp,fontWeight=FontWeight.Medium) }
+    if(model.forecast!=null) {
+     Row(Modifier.fillMaxWidth().padding(top=8.dp),horizontalArrangement=Arrangement.SpaceBetween) {
+      Column { Text("Nu",color=muted,fontSize=11.sp); Text(current,fontSize=22.sp,fontWeight=FontWeight.Bold) }
+      Column { Text("Max / min",color=muted,fontSize=11.sp); Text("${high} / ${low}",fontSize=18.sp,fontWeight=FontWeight.Medium) }
+      Column { Text("Neerslag",color=muted,fontSize=11.sp); Text(rain,fontSize=18.sp,fontWeight=FontWeight.Medium) }
+     }
+     Row(Modifier.fillMaxWidth().padding(top=8.dp),horizontalArrangement=Arrangement.SpaceBetween) {
+      Column {
+       Text("Wind",color=muted,fontSize=11.sp)
+       Text(formatModelWind(model.forecast.current?.windSpeed, model.forecast.current?.windDirection, windUnit) ?: "—",fontSize=16.sp,fontWeight=FontWeight.Medium)
+      }
+      Column {
+       Text("Windrichting",color=muted,fontSize=11.sp)
+       Text(model.forecast.current?.windDirection?.let(::windDir) ?: "—",fontSize=16.sp,fontWeight=FontWeight.Medium)
+      }
+     }
     }
    }
   }
