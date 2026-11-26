@@ -23,6 +23,24 @@ class HourlyChartDataTest {
         assertEquals(listOf(null, null), alignHourlyTemperatureValues(null, listOf("2026-11-26T09:00", "2026-11-26T10:00")))
     }
 
+
+    @Test fun alignsPrecipitationProbabilityByTimeAndKeepsMissingHours() {
+        val hourly = HourlyWeather(
+            listOf("2026-11-26T11:00", "2026-11-26T09:00", "2026-11-26T10:00"),
+            null, listOf(65, 20, null), null, null
+        )
+        assertEquals(listOf(20.0, null, 65.0), alignHourlyPrecipitationProbability(hourly, listOf("2026-11-26T09:00", "2026-11-26T10:00", "2026-11-26T11:00")))
+    }
+
+    @Test fun ignoresInvalidPrecipitationProbabilityValuesAndTimes() {
+        val hourly = HourlyWeather(
+            listOf("2026-11-26T09:00", "2026-11-26T10:00", "invalid", "2026-11-26T11:00"),
+            null, listOf(-1, 101, 80, 0), null, null
+        )
+        assertEquals(listOf(null, null, 0.0), alignHourlyPrecipitationProbability(hourly, listOf("2026-11-26T09:00", "2026-11-26T10:00", "2026-11-26T11:00")))
+        assertEquals(listOf(null, null), alignHourlyPrecipitationProbability(null, listOf("2026-11-26T09:00", "2026-11-26T10:00")))
+    }
+
     @Test fun calculatesSpreadForRequestedHourAndIgnoresMissingOrNonFiniteValues() {
         val spread = calculateHourlyModelSpread(listOf(listOf(10.0, 11.0), listOf(14.0, 12.0), listOf(null, 13.0), listOf(Double.NaN)), 0)
         assertEquals(2, spread?.modelCount)

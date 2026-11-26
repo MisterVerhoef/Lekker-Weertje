@@ -37,6 +37,7 @@ import nl.misterverhoef.lekkerweertje.ui.weather.WeatherViewModel
 import nl.misterverhoef.lekkerweertje.ui.weather.WeatherUiState
 import nl.misterverhoef.lekkerweertje.ui.weather.ModelComparisonChart
 import nl.misterverhoef.lekkerweertje.ui.weather.HourlyModelComparisonChart
+import nl.misterverhoef.lekkerweertje.ui.weather.HourlyPrecipitationComparisonChart
 import nl.misterverhoef.lekkerweertje.ui.radar.RadarScreen
 import nl.misterverhoef.lekkerweertje.ui.alerts.AlertsScreen
 
@@ -275,6 +276,7 @@ private fun Home(state: WeatherUiState, city: String, temperatureUnit: Temperatu
   if(loading) Glass { Text("Modeldata ophalen…",color=muted); LinearProgressIndicator(Modifier.fillMaxWidth()) }
   val activeModels=models.filter { it.selected }
   Glass { HourlyModelComparisonChart(activeModels, fahrenheit) }
+  Glass { HourlyPrecipitationComparisonChart(activeModels) }
   ModelComparisonChart(activeModels, fahrenheit)
   activeModels.forEach { model ->
    val current=model.forecast?.current?.temperature?.let { if (fahrenheit) formatTemp(it, TemperatureUnit.Fahrenheit) else formatTemp(it, TemperatureUnit.Celsius) } ?: "—"
