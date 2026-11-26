@@ -63,7 +63,7 @@ fun HourlyModelComparisonChart(models: List<ModelForecast>, fahrenheit: Boolean)
                 }
             }
         }
-        Canvas(Modifier.fillMaxWidth().height(180.dp).pointerInput(times) { detectTapGestures { tap -> val plotLeft = 8.dp.toPx()\n            val plotRight = size.width - 8.dp.toPx()\n            val fraction = ((tap.x - plotLeft) / (plotRight - plotLeft)).coerceIn(0f, 1f)\n            selectedHour = (fraction * (times.size - 1)).toInt() } }.semantics { contentDescription = "Uurlijkse modeltemperaturen, van $min tot $max $unit. Tik op de grafiek om een uur te selecteren. Geselecteerd: $selectedTime." }) {
+        Canvas(Modifier.fillMaxWidth().height(180.dp).pointerInput(times) { detectTapGestures { tap ->\n                val plotLeft = 8.dp.toPx()\n                val plotRight = size.width - 8.dp.toPx()\n                val fraction = ((tap.x - plotLeft) / (plotRight - plotLeft)).coerceIn(0f, 1f)\n                selectedHour = (fraction * (times.size - 1)).toInt()\n            } }.semantics { contentDescription = "Uurlijkse modeltemperaturen, van $min tot $max $unit. Tik op de grafiek om een uur te selecteren. Geselecteerd: $selectedTime." }) {
             val left = 8.dp.toPx()
             val right = 8.dp.toPx()
             val top = 8.dp.toPx()
