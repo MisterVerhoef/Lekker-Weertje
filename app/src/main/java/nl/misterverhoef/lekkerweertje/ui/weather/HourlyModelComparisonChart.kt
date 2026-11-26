@@ -1,6 +1,7 @@
 package nl.misterverhoef.lekkerweertje.ui.weather
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,7 +9,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -42,8 +48,10 @@ fun HourlyModelComparisonChart(models: List<ModelForecast>, fahrenheit: Boolean)
     val min = kotlin.math.floor((valid.minOrNull() ?: 0.0) - 1).toInt()
     val max = kotlin.math.ceil((valid.maxOrNull() ?: 1.0) + 1).toInt().coerceAtLeast(min + 2)
     val unit = if (fahrenheit) "°F" else "°C"
-    val spread = calculateHourlyModelSpread(series.map { it.values }, 0)
-    val firstTime = runCatching { LocalDateTime.parse(times.first()).format(DateTimeFormatter.ofPattern("HH:mm")) }.getOrDefault("--:--")
+    var selectedHour by remember(times) { mutableIntStateOf(0) }
+    val selectedIndex = selectedHour.coerceIn(0, times.lastIndex)
+    val spread = calculateHourlyModelSpread(series.map { it.values }, selectedIndex)
+    val selectedTime = runCatching { LocalDateTime.parse(times[selectedIndex]).format(DateTimeFormatter.ofPattern("HH:mm")) }.getOrDefault("--:--")
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Uurlijkse temperatuur · komende 24 uur", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
         Text("Per uur uitgelijnd op lokale tijd; ontbrekende waarden blijven leeg.", color = hourlyMuted, fontSize = 12.sp)
@@ -55,7 +63,7 @@ fun HourlyModelComparisonChart(models: List<ModelForecast>, fahrenheit: Boolean)
                 }
             }
         }
-        Canvas(Modifier.fillMaxWidth().height(180.dp).semantics { contentDescription = "Uurlijkse modeltemperaturen, van $min tot $max $unit" }) {
+        Canvas(Modifier.fillMaxWidth().height(180.dp).pointerInput(times) { detectTapGestures { tap -> selectedHour = (tap.x / size.width).coerceIn(0f, 1f).let { (it * (times.size - 1)).toInt() } } }.semantics { contentDescription = "Uurlijkse modeltemperaturen, van $min tot $max $unit. Tik op de grafiek om een uur te selecteren. Geselecteerd: $selectedTime." }) {
             val left = 8.dp.toPx()
             val right = 8.dp.toPx()
             val top = 8.dp.toPx()
@@ -67,6 +75,8 @@ fun HourlyModelComparisonChart(models: List<ModelForecast>, fahrenheit: Boolean)
                 val y = top + chartH * i / 3f
                 drawLine(Color.White.copy(alpha = .12f), androidx.compose.ui.geometry.Offset(left, y), androidx.compose.ui.geometry.Offset(size.width-right, y), 1.dp.toPx())
             }
+            val selectedX = left + chartW * selectedIndex / (times.size - 1).coerceAtLeast(1)
+            drawLine(Color.White.copy(alpha = .35f), androidx.compose.ui.geometry.Offset(selectedX, top), androidx.compose.ui.geometry.Offset(selectedX, top + chartH), 1.dp.toPx())
             series.forEach { item ->
                 val path = Path()
                 var started = false
@@ -78,6 +88,11 @@ fun HourlyModelComparisonChart(models: List<ModelForecast>, fahrenheit: Boolean)
                     } else started = false
                 }
                 drawPath(path, item.color, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round))
+                item.values.getOrNull(selectedIndex)?.takeIf { it.isFinite() }?.let { value ->
+                    val pointY = top + chartH * (max - value).toFloat() / range
+                    drawCircle(Color(0xFF082844), 6.dp.toPx(), androidx.compose.ui.geometry.Offset(selectedX, pointY))
+                    drawCircle(item.color, 4.dp.toPx(), androidx.compose.ui.geometry.Offset(selectedX, pointY))
+                }
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -87,8 +102,13 @@ fun HourlyModelComparisonChart(models: List<ModelForecast>, fahrenheit: Boolean)
             }
         }
         Text("Schaal: ${min}${unit} – ${max}${unit}", color = hourlyMuted, fontSize = 10.sp)
+        Text("Geselecteerd uur: $selectedTime", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+        series.forEach { item ->
+            val value = item.values.getOrNull(selectedIndex)?.takeIf { it.isFinite() }?.let { "%.1f".format(java.util.Locale.getDefault(), it) + unit } ?: "—"
+            Text("${item.model.title.substringBefore(" ")}: $value", color = item.color, fontSize = 11.sp)
+        }
         spread?.let {
-            Text("Modelspreiding om $firstTime: ${"%.1f".format(java.util.Locale.getDefault(), it.minimum)}–${"%.1f".format(java.util.Locale.getDefault(), it.maximum)}$unit · gemiddeld ${"%.1f".format(java.util.Locale.getDefault(), it.average)}$unit · ${it.modelCount} modellen", color = hourlyMuted, fontSize = 11.sp)
+            Text("Modelspreiding om $selectedTime: ${"%.1f".format(java.util.Locale.getDefault(), it.minimum)}–${"%.1f".format(java.util.Locale.getDefault(), it.maximum)}$unit · gemiddeld ${"%.1f".format(java.util.Locale.getDefault(), it.average)}$unit · ${it.modelCount} modellen", color = hourlyMuted, fontSize = 11.sp)
             Text("Dit is verschil tussen modellen, geen betrouwbaarheidsmarge.", color = hourlyMuted, fontSize = 10.sp)
         }
     }
