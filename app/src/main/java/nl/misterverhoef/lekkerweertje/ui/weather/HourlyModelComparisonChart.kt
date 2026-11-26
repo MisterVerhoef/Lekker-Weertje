@@ -19,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 
 private data class HourlySeries(val model: ModelForecast, val color: Color, val values: List<Double?>)
 
@@ -41,6 +42,8 @@ fun HourlyModelComparisonChart(models: List<ModelForecast>, fahrenheit: Boolean)
     val min = kotlin.math.floor((valid.minOrNull() ?: 0.0) - 1).toInt()
     val max = kotlin.math.ceil((valid.maxOrNull() ?: 1.0) + 1).toInt().coerceAtLeast(min + 2)
     val unit = if (fahrenheit) "°F" else "°C"
+    val spread = calculateHourlyModelSpread(series.map { it.values }, 0)
+    val firstTime = runCatching { LocalDateTime.parse(times.first()).format(DateTimeFormatter.ofPattern("HH:mm")) }.getOrDefault("--:--")
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Uurlijkse temperatuur · komende 24 uur", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
         Text("Per uur uitgelijnd op lokale tijd; ontbrekende waarden blijven leeg.", color = hourlyMuted, fontSize = 12.sp)
@@ -84,6 +87,10 @@ fun HourlyModelComparisonChart(models: List<ModelForecast>, fahrenheit: Boolean)
             }
         }
         Text("Schaal: ${min}${unit} – ${max}${unit}", color = hourlyMuted, fontSize = 10.sp)
+        spread?.let {
+            Text("Modelspreiding om $firstTime: ${"%.1f".format(java.util.Locale.getDefault(), it.minimum)}–${"%.1f".format(java.util.Locale.getDefault(), it.maximum)}$unit · gemiddeld ${"%.1f".format(java.util.Locale.getDefault(), it.average)}$unit · ${it.modelCount} modellen", color = hourlyMuted, fontSize = 11.sp)
+            Text("Dit is verschil tussen modellen, geen betrouwbaarheidsmarge.", color = hourlyMuted, fontSize = 10.sp)
+        }
     }
 }
 
