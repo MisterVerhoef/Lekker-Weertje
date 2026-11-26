@@ -37,9 +37,7 @@ class DailyChartDataTest {
         assertEquals("°F", dailyChartUnit(null, DailyChartMetric.MaximumTemperature, fahrenheit = true))
         assertEquals("°C", dailyChartUnit(null, DailyChartMetric.MinimumTemperature))
     }
-}
 
-    
     @Test fun mergesModelDatesChronologicallyAndIgnoresInvalidDates() {
         val first = daily().copy(time = listOf("2026-11-27", "2026-11-26", "bad"))
         val second = daily().copy(time = listOf("2026-11-28", "2026-11-26"))
