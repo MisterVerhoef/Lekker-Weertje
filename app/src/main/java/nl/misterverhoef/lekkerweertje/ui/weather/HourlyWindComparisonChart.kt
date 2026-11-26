@@ -112,12 +112,14 @@ internal fun HourlyWindComparisonChart(models: List<ModelForecast>, windUnit: Wi
             series.forEach { item ->
                 val path = Path()
                 var started = false
+                var previousY = 0f
                 item.speeds.forEachIndexed { index, raw ->
                     if (raw != null && raw.isFinite()) {
                         val value = convertWindSpeed(raw, windUnit)
                         val x = left + (size.width - left - right) * index / times.lastIndex.coerceAtLeast(1)
                         val y = bottom - (value - minimum).toFloat() / range * chartH
-                        if (!started) { path.moveTo(x, y); started = true } else path.lineTo(x, y)
+                        if (!started) { path.moveTo(x, y); started = true } else if (windUnit == WindUnit.Beaufort) { path.lineTo(x, previousY); path.lineTo(x, y) } else path.lineTo(x, y)
+                        previousY = y
                     } else started = false
                 }
                 drawPath(path, item.color, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round))
@@ -137,7 +139,7 @@ internal fun HourlyWindComparisonChart(models: List<ModelForecast>, windUnit: Wi
         Text("Geselecteerd uur: $timeLabel", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
         series.forEach { item ->
             val raw = item.speeds.getOrNull(selectedIndex)?.takeIf { it.isFinite() }
-            val speed = raw?.let { "%.1f".format(Locale.getDefault(), convertWindSpeed(it, windUnit)) + " $unit" } ?: "—"
+            val speed = raw?.let { if (windUnit == WindUnit.Beaufort) "Bft ${convertWindSpeed(it, windUnit).toInt()}" else "%.1f".format(Locale.getDefault(), convertWindSpeed(it, windUnit)) + " $unit" } ?: "—"
             val direction = item.directions.getOrNull(selectedIndex)?.let(::windDir) ?: "richting onbekend"
             Text("${item.model.title.substringBefore(" ")}: $speed · $direction", color = item.color, fontSize = 11.sp)
         }
