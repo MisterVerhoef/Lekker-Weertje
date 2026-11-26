@@ -49,4 +49,22 @@ class HourlyChartDataTest {
         assertEquals(12.0, spread?.average ?: Double.NaN, 0.0)
         assertNull(calculateHourlyModelSpread(listOf(listOf(null)), 0))
     }
+
+    @Test fun alignsWindByTimestampAndRejectsInvalidReadings() {
+        val hourly = HourlyWeather(
+            listOf("2026-11-26T09:00", "invalid", "2026-11-26T10:00", "2026-11-26T10:00", "2026-11-26T11:00", "2026-11-26T12:00"),
+            null, null, null, null,
+            listOf(5.0, 99.0, -1.0, 7.0, Double.NaN, Double.POSITIVE_INFINITY),
+            listOf(360, 100, 361, 90, -1, null)
+        )
+        val targets = listOf("2026-11-26T09:00", "2026-11-26T10:00", "2026-11-26T11:00", "2026-11-26T12:00", "2026-11-26T13:00")
+        assertEquals(listOf(5.0, 7.0, null, null, null), alignHourlyWindSpeed(hourly, targets))
+        assertEquals(listOf(0, 90, null, null, null), alignHourlyWindDirection(hourly, targets))
+    }
+
+    @Test fun windAlignmentReturnsMissingValuesForNullForecast() {
+        val targets = listOf("2026-11-26T09:00", "2026-11-26T10:00")
+        assertEquals(listOf(null, null), alignHourlyWindSpeed(null, targets))
+        assertEquals(listOf(null, null), alignHourlyWindDirection(null, targets))
+    }
 }
