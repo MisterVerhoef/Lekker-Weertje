@@ -7,7 +7,8 @@ import java.time.LocalDate
 enum class DailyChartMetric {
     MaximumTemperature,
     MinimumTemperature,
-    Precipitation
+    Precipitation,
+    PrecipitationProbability
 }
 
 fun dailyChartValues(daily: DailyWeather?, metric: DailyChartMetric, fahrenheit: Boolean = false): List<Double?> {
@@ -15,12 +16,14 @@ fun dailyChartValues(daily: DailyWeather?, metric: DailyChartMetric, fahrenheit:
         DailyChartMetric.MaximumTemperature -> daily?.maxTemperature
         DailyChartMetric.MinimumTemperature -> daily?.minTemperature
         DailyChartMetric.Precipitation -> daily?.precipitationSum
+        DailyChartMetric.PrecipitationProbability -> daily?.precipitationProbabilityMax?.map { it?.toDouble() }
     }.orEmpty()
     return source.map { value ->
         when {
             value == null || !value.isFinite() -> null
             metric == DailyChartMetric.Precipitation && value < 0.0 -> null
-            metric != DailyChartMetric.Precipitation && fahrenheit -> value * 9.0 / 5.0 + 32.0
+            metric == DailyChartMetric.PrecipitationProbability && (value < 0.0 || value > 100.0) -> null
+            metric != DailyChartMetric.Precipitation && metric != DailyChartMetric.PrecipitationProbability && fahrenheit -> value * 9.0 / 5.0 + 32.0
             else -> value
         }
     }
@@ -29,6 +32,7 @@ fun dailyChartValues(daily: DailyWeather?, metric: DailyChartMetric, fahrenheit:
 fun dailyChartUnit(units: DailyUnits?, metric: DailyChartMetric, fahrenheit: Boolean = false): String = when (metric) {
     DailyChartMetric.MaximumTemperature, DailyChartMetric.MinimumTemperature -> if (fahrenheit) "°F" else "°C"
     DailyChartMetric.Precipitation -> units?.precipitationSum?.takeIf { it.isNotBlank() } ?: "mm"
+    DailyChartMetric.PrecipitationProbability -> "%"
 }
 
 

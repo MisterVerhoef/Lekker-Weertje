@@ -90,10 +90,12 @@ fun ModelComparisonChart(models: List<ModelForecast>, fahrenheit: Boolean = fals
     }
     val visibleSeries = series.filter { it.model.id in visibleIds }
     val values = visibleSeries.flatMap { it.values.filterNotNull().filter { value -> value.isFinite() } }
-    val lower = if (selectedMetric == DailyChartMetric.Precipitation) 0 else floor((values.minOrNull() ?: 0.0) - 1.0).toInt()
-    val upper = if (selectedMetric == DailyChartMetric.Precipitation) {
-        ceil((values.maxOrNull() ?: 0.0) * 1.15).toInt().coerceAtLeast(1)
-    } else ceil((values.maxOrNull() ?: 1.0) + 1.0).toInt()
+    val lower = if (selectedMetric == DailyChartMetric.Precipitation || selectedMetric == DailyChartMetric.PrecipitationProbability) 0 else floor((values.minOrNull() ?: 0.0) - 1.0).toInt()
+    val upper = when (selectedMetric) {
+        DailyChartMetric.PrecipitationProbability -> 100
+        DailyChartMetric.Precipitation -> ceil((values.maxOrNull() ?: 0.0) * 1.15).toInt().coerceAtLeast(1)
+        else -> ceil((values.maxOrNull() ?: 1.0) + 1.0).toInt()
+    }
     val unit = dailyChartUnit(visibleSeries.firstOrNull()?.model?.forecast?.dailyUnits, selectedMetric, fahrenheit)
     val selectedDate = chartDates.getOrNull(safeSelectedDay)
     val dateLabel = selectedDate?.let { formatDate(it, "EEEE d MMMM") } ?: "Dag ${safeSelectedDay + 1}"
@@ -101,7 +103,7 @@ fun ModelComparisonChart(models: List<ModelForecast>, fahrenheit: Boolean = fals
 
     ChartSurface {
         Text("5-daagse vergelijking", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
-        Text("Kalenderdagen worden op datum uitgelijnd tussen modellen; temperatuur en neerslag per weermodel.", color = chartMuted, fontSize = 12.sp)
+        Text("Kalenderdagen worden op datum uitgelijnd tussen modellen. Vergelijk temperatuur, neerslagsom en maximale neerslagkans.", color = chartMuted, fontSize = 12.sp)
         Spacer(Modifier.height(8.dp))
         Row(
             modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = .06f)).padding(3.dp),
@@ -110,6 +112,7 @@ fun ModelComparisonChart(models: List<ModelForecast>, fahrenheit: Boolean = fals
             MetricOption("Max", selectedMetric == DailyChartMetric.MaximumTemperature) { selectedMetric = DailyChartMetric.MaximumTemperature }
             MetricOption("Min", selectedMetric == DailyChartMetric.MinimumTemperature) { selectedMetric = DailyChartMetric.MinimumTemperature }
             MetricOption("Neerslag", selectedMetric == DailyChartMetric.Precipitation) { selectedMetric = DailyChartMetric.Precipitation }
+            MetricOption("Kans", selectedMetric == DailyChartMetric.PrecipitationProbability) { selectedMetric = DailyChartMetric.PrecipitationProbability }
         }
 
         if (visibleSeries.isEmpty() || values.isEmpty()) {
@@ -121,7 +124,7 @@ fun ModelComparisonChart(models: List<ModelForecast>, fahrenheit: Boolean = fals
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text("${upper}${unit}", color = chartMuted, fontSize = 9.sp)
-                    Text("${(upper + lower) / 2}", color = chartMuted, fontSize = 9.sp)
+                    Text("${(upper + lower) / 2}${if (selectedMetric == DailyChartMetric.PrecipitationProbability) "%" else ""}", color = chartMuted, fontSize = 9.sp)
                     Text("${lower}", color = chartMuted, fontSize = 9.sp)
                 }
                 Canvas(
@@ -152,7 +155,7 @@ fun ModelComparisonChart(models: List<ModelForecast>, fahrenheit: Boolean = fals
                     val selectedX = x(safeSelectedDay)
                     drawLine(Color.White.copy(alpha = .28f), androidx.compose.ui.geometry.Offset(selectedX, top), androidx.compose.ui.geometry.Offset(selectedX, bottom), strokeWidth = 1.dp.toPx())
 
-                    if (selectedMetric == DailyChartMetric.Precipitation) {
+                    if (selectedMetric == DailyChartMetric.Precipitation || selectedMetric == DailyChartMetric.PrecipitationProbability) {
                         val cellWidth = (right - left) / dayCount.coerceAtLeast(1)
                         val maxGroupWidth = cellWidth * .72f
                         val barWidth = min(maxGroupWidth / visibleSeries.size.coerceAtLeast(1), 12.dp.toPx()).coerceAtLeast(1f)
@@ -235,7 +238,8 @@ fun ModelComparisonChart(models: List<ModelForecast>, fahrenheit: Boolean = fals
         spread?.let { summary ->
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = .05f)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("Modelrange voor deze dag", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                Text("${chartSummaryValue(summary.minimum, selectedMetric)}–${chartSummaryValue(summary.maximum, selectedMetric)}${unit} · verschil ${chartSummaryValue(summary.range, selectedMetric)}${unit}", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                val differenceUnit = if (selectedMetric == DailyChartMetric.PrecipitationProbability) " pp" else unit
+                Text("${chartSummaryValue(summary.minimum, selectedMetric)}–${chartSummaryValue(summary.maximum, selectedMetric)}${unit} · verschil ${chartSummaryValue(summary.range, selectedMetric)}${differenceUnit}", fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 Text("Gemiddelde ${chartSummaryValue(summary.average, selectedMetric)}${unit} van ${summary.modelCount} ${if (summary.modelCount == 1) "model" else "modellen"}", color = chartMuted, fontSize = 11.sp)
                 Text("De spreiding toont modelverschillen, geen betrouwbaarheidsscore.", color = chartMuted, fontSize = 10.sp)
             }
@@ -252,7 +256,7 @@ fun ModelComparisonChart(models: List<ModelForecast>, fahrenheit: Boolean = fals
             }
         }
         Text(
-            "Bron: Open-Meteo · neerslag is de dagelijkse som; temperatuur is dagmaximum/-minimum. Scenario's, geen zekerheid.",
+            "Bron: Open-Meteo · neerslagsom is per dag; kans is de dagelijkse maximumkans. Modelverschil is geen zekerheid.",
             color = chartMuted.copy(alpha = .8f),
             fontSize = 10.sp
         )
@@ -287,6 +291,7 @@ private fun chartMetricDescription(metric: DailyChartMetric): String = when (met
     DailyChartMetric.MaximumTemperature -> "Dagmaximumtemperatuur"
     DailyChartMetric.MinimumTemperature -> "Dagminimumtemperatuur"
     DailyChartMetric.Precipitation -> "Dagelijkse neerslagsom"
+    DailyChartMetric.PrecipitationProbability -> "Dagelijkse maximale neerslagkans"
 }
 
 private fun shortModelName(name: String): String = when {
