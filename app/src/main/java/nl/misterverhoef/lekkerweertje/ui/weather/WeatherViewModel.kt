@@ -108,6 +108,8 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun refreshSelectedModels() = refreshModels()
+
     private fun refreshModels() {
         modelRefreshJob?.cancel()
         modelRefreshJob = viewModelScope.launch {
