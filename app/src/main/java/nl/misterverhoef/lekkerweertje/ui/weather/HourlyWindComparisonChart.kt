@@ -138,7 +138,7 @@ fun HourlyWindComparisonChart(models: List<ModelForecast>, windUnit: WindUnit) {
         series.forEach { item ->
             val raw = item.speeds.getOrNull(selectedIndex)?.takeIf { it.isFinite() }
             val speed = raw?.let { "%.1f".format(Locale.getDefault(), convertWindSpeed(it, windUnit)) + " $unit" } ?: "—"
-            val direction = item.directions.getOrNull(selectedIndex)?.let(::windDir ?: "richting onbekend"
+            val direction = item.directions.getOrNull(selectedIndex)?.let(::windDir) ?: "richting onbekend"
             Text("\${item.model.title.substringBefore(" ")}: $speed · $direction", color = item.color, fontSize = 11.sp)
         }
         Text("Windrichting is de richting waaruit de wind waait. Modelverschillen zijn geen betrouwbaarheidsmarge.", color = windChartMuted, fontSize = 10.sp)
