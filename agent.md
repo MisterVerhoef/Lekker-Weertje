@@ -12,7 +12,7 @@ Create a polished Europe-focused weather app for Android. Style: dark ocean blue
 - Radar and Alerts are implemented. Radar uses the keyless KNMI WMS pySTEPS nowcast. Alerts fetch keyless MeteoAlarm Atom feeds for NL/BE/DE and parse CAP warning fields.
 - Settings persist temperature (°C/°F) and wind speed (km/h, m/s, mph) preferences.
 - JVM unit tests cover cache behavior, weather-formatting/conversion helpers (including locale-aware precipitation formatting with normalized units and wind-direction normalization), forecast-spread calculations, radar metadata/frame parsing, secure CAP/Atom parsing, and geocoding result validation/mapping.
-- Accessibility: the two hourly comparison charts expose TalkBack custom actions to move the selected hour backward/forward in addition to touch selection; selected hour/value summaries remain readable. Manual device verification is still required.
+- Accessibility: the two hourly comparison charts expose TalkBack custom actions to move the selected hour backward/forward in addition to touch selection; selected hour/value summaries remain readable. Manual device verification is still required. The 5-day comparison chart also exposes TalkBack actions for previous/next day.
 - Initial accessibility pass covers navigation, location, hourly cards, chart selectors, settings radio options and radar timeline. Manual TalkBack, contrast and font-scale verification remains outstanding.
 
 ## Product goals
