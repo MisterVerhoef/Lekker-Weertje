@@ -295,8 +295,8 @@ private fun Home(state: WeatherUiState, city: String, temperatureUnit: Temperatu
        Text(formatModelWind(model.forecast.current?.windSpeed, model.forecast.current?.windDirection, windUnit) ?: "—",fontSize=16.sp,fontWeight=FontWeight.Medium)
       }
       Column {
-       Text("Windrichting",color=muted,fontSize=11.sp)
-       Text(model.forecast.current?.windDirection?.let(::windDir) ?: "—",fontSize=16.sp,fontWeight=FontWeight.Medium)
+       Text("Voelt als",color=muted,fontSize=11.sp)
+       Text(model.forecast.current?.apparentTemperature?.let { if (fahrenheit) formatTemp(it, TemperatureUnit.Fahrenheit) else formatTemp(it, TemperatureUnit.Celsius) } ?: "—",fontSize=16.sp,fontWeight=FontWeight.Medium)
       }
      }
     }
