@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import nl.misterverhoef.lekkerweertje.WindUnit
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -62,7 +63,7 @@ fun HourlyWindComparisonChart(models: List<ModelForecast>, windUnit: WindUnit) {
     val converted = series.flatMap { it.speeds.filterNotNull().filter(Double::isFinite) }.map { convertWindSpeed(it, windUnit) }
     val minimum = floor((converted.minOrNull() ?: 0.0)).toInt().coerceAtLeast(0)
     val maximum = ceil((converted.maxOrNull() ?: 1.0) + 1.0).toInt().coerceAtLeast(minimum + 1)
-    val unit = windUnit.label
+    val unit = when (windUnit) { WindUnit.Kmh -> "km/u"; WindUnit.Ms -> "m/s"; WindUnit.Mph -> "mph" }
     var selectedHour by remember(times) { mutableIntStateOf(0) }
     val selectedIndex = selectedHour.coerceIn(0, times.lastIndex)
     val timeLabel = runCatching { LocalDateTime.parse(times[selectedIndex]).format(DateTimeFormatter.ofPattern("HH:mm")) }.getOrDefault("--:--")
