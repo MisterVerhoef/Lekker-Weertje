@@ -2,12 +2,33 @@ package nl.misterverhoef.lekkerweertje.ui.weather
 
 import nl.misterverhoef.lekkerweertje.data.weather.HourlyWeather
 import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 
 fun mergeHourlyChartTimes(hourlies: Iterable<HourlyWeather?>): List<String> =
     hourlies.flatMap { it?.time.orEmpty() }
         .filter { time -> runCatching { LocalDateTime.parse(time) }.isSuccess }
         .distinct()
         .sorted()
+
+
+/** Returns the next forecast hours from the current hour in the forecast's local timezone. */
+fun mergeNextHourlyChartTimes(
+    hourlies: Iterable<HourlyWeather?>,
+    currentLocalTime: LocalDateTime,
+    limit: Int = 24
+): List<String> {
+    val start = currentLocalTime.truncatedTo(ChronoUnit.HOURS)
+    return mergeHourlyChartTimes(hourlies)
+        .filter { time -> runCatching { !LocalDateTime.parse(time).isBefore(start) }.getOrDefault(false) }
+        .take(limit.coerceAtLeast(0))
+}
+
+/** Uses the forecast location's timezone; falls back to the device's local time if unavailable. */
+fun forecastLocalNow(timezone: String?, fallback: LocalDateTime = LocalDateTime.now()): LocalDateTime =
+    timezone?.takeIf { it.isNotBlank() }
+        ?.let { zone -> runCatching { LocalDateTime.now(ZoneId.of(zone)) }.getOrNull() }
+        ?: fallback
 
 fun alignHourlyTemperatureValues(
     hourly: HourlyWeather?,

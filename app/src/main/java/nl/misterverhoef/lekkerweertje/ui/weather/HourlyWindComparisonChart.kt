@@ -39,7 +39,8 @@ private data class WindSeries(val model: ModelForecast, val color: Color, val sp
 @Composable
 internal fun HourlyWindComparisonChart(models: List<ModelForecast>, windUnit: WindUnit) {
     val selectedModels = models.filter { it.selected && it.forecast?.hourly?.time?.isNotEmpty() == true }
-    val times = mergeHourlyChartTimes(selectedModels.map { it.forecast?.hourly }).take(24)
+    val forecastTimezone = selectedModels.firstNotNullOfOrNull { it.forecast?.timezone }
+    val times = mergeNextHourlyChartTimes(selectedModels.map { it.forecast?.hourly }, forecastLocalNow(forecastTimezone))
     if (times.isEmpty()) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("24-uurs windvergelijking", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)

@@ -37,7 +37,8 @@ private data class PrecipitationProbabilitySeries(val model: ModelForecast, val 
 @Composable
 fun HourlyPrecipitationComparisonChart(models: List<ModelForecast>) {
     val available = models.filter { it.selected && it.forecast?.hourly?.time?.isNotEmpty() == true }
-    val times = mergeHourlyChartTimes(available.map { it.forecast?.hourly }).take(24)
+    val forecastTimezone = available.firstNotNullOfOrNull { it.forecast?.timezone }
+    val times = mergeNextHourlyChartTimes(available.map { it.forecast?.hourly }, forecastLocalNow(forecastTimezone))
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Uurlijkse neerslagkans · komende 24 uur", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
         Text("Kans op meer dan 0,1 mm in het voorafgaande uur; ontbrekende waarden blijven leeg.", color = hourlyPrecipMuted, fontSize = 12.sp)

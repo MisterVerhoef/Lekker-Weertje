@@ -4,8 +4,34 @@ import nl.misterverhoef.lekkerweertje.data.weather.HourlyWeather
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.time.LocalDateTime
 
 class HourlyChartDataTest {
+
+    @Test fun nextHourlyWindowExcludesPastHoursStartsAtCurrentHourAndCapsLength() {
+        val hourly = HourlyWeather(
+            listOf("2026-11-26T08:00", "2026-11-26T10:00", "2026-11-26T09:00", "invalid", "2026-11-26T11:00", "2026-11-27T09:00"),
+            null, null, null, null, null, null
+        )
+        assertEquals(
+            listOf("2026-11-26T10:00", "2026-11-26T11:00", "2026-11-27T09:00"),
+            mergeNextHourlyChartTimes(listOf(hourly), LocalDateTime.parse("2026-11-26T10:37"), limit = 3)
+        )
+        assertEquals(emptyList<String>(), mergeNextHourlyChartTimes(listOf(hourly), LocalDateTime.parse("2026-11-27T10:00")))
+    }
+
+    @Test fun nextHourlyWindowAcceptsCurrentHourAndLimitCannotBeNegative() {
+        val hourly = HourlyWeather(listOf("2026-11-26T10:00", "2026-11-26T11:00"), null, null, null, null, null, null)
+        assertEquals(listOf("2026-11-26T10:00"), mergeNextHourlyChartTimes(listOf(hourly), LocalDateTime.parse("2026-11-26T10:00"), 1))
+        assertEquals(emptyList<String>(), mergeNextHourlyChartTimes(listOf(hourly), LocalDateTime.parse("2026-11-26T09:00"), -1))
+    }
+
+    @Test fun forecastLocalNowUsesFallbackForInvalidOrMissingTimezone() {
+        val fallback = LocalDateTime.parse("2026-11-26T12:00")
+        assertEquals(fallback, forecastLocalNow("not/a_timezone", fallback))
+        assertEquals(fallback, forecastLocalNow(null, fallback))
+    }
+
     @Test fun mergesTimesChronologicallyAndIgnoresInvalidEntries() {
         val a = HourlyWeather(listOf("2026-11-26T12:00", "bad", "2026-11-26T10:00"), listOf(12.0, 99.0, 10.0), null, null, null, null, null)
         val b = HourlyWeather(listOf("2026-11-26T11:00", "2026-11-26T10:00"), listOf(11.0, 8.0), null, null, null, null, null)

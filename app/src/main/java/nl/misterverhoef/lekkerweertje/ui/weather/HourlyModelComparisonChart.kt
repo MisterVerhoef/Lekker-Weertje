@@ -34,7 +34,8 @@ private data class HourlySeries(val model: ModelForecast, val color: Color, val 
 @Composable
 fun HourlyModelComparisonChart(models: List<ModelForecast>, fahrenheit: Boolean) {
     val available = models.filter { it.selected && it.forecast?.hourly?.time?.isNotEmpty() == true }
-    val times = mergeHourlyChartTimes(available.map { it.forecast?.hourly }).take(24)
+    val forecastTimezone = available.firstNotNullOfOrNull { it.forecast?.timezone }
+    val times = mergeNextHourlyChartTimes(available.map { it.forecast?.hourly }, forecastLocalNow(forecastTimezone))
     if (times.isEmpty()) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("24-uurs temperatuurvergelijking", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
