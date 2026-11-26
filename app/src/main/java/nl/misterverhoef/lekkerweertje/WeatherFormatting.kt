@@ -9,7 +9,10 @@ internal fun formatWind(kmh: Double, unit: WindUnit): String = when (unit) {
  WindUnit.Ms -> String.format(Locale.getDefault(), "%.1f m/s", kmh / 3.6)
  WindUnit.Mph -> String.format(Locale.getDefault(), "%.1f mph", kmh / 1.609344)
 }
-internal fun windDir(deg: Int): String = listOf("N","NO","O","ZO","Z","ZW","W","NW")[((deg+22.5)/45).toInt()%8]
+internal fun windDir(deg: Int): String {
+    val normalized = ((deg % 360) + 360) % 360
+    return listOf("N", "NO", "O", "ZO", "Z", "ZW", "W", "NW")[((normalized + 22.5) / 45).toInt() % 8]
+}
 internal fun wmoText(code:Int?):String = when(code) {
  0->"Helder";1->"Overwegend helder";2->"Half bewolkt";3->"Bewolkt";45,48->"Mist"
  51,53,55->"Motregen";56,57->"IJzelmotregen";61,63,65->"Regen";66,67->"IJzel"

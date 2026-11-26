@@ -23,7 +23,7 @@ class WeatherFormattingTest {
   assertEquals("36 km/u",formatWind(36.0,WindUnit.Kmh));assertEquals("10.0 m/s",formatWind(36.0,WindUnit.Ms));assertEquals("22.4 mph",formatWind(36.0,WindUnit.Mph))
  }
  @Test fun compassDirectionRoundsToEightPoints() {
-  assertEquals("N",windDir(0));assertEquals("NO",windDir(45));assertEquals("O",windDir(90));assertEquals("Z",windDir(180));assertEquals("W",windDir(270));assertEquals("N",windDir(359))
+  assertEquals("N",windDir(0));assertEquals("NO",windDir(45));assertEquals("O",windDir(90));assertEquals("Z",windDir(180));assertEquals("W",windDir(270));assertEquals("N",windDir(359));assertEquals("N",windDir(360));assertEquals("NO",windDir(405));assertEquals("NW",windDir(-23));assertEquals("N",windDir(-1))
  }
  @Test fun modelWindFormattingIncludesDirectionAndHandlesMissingValues() {
   assertEquals("36 km/u · NO",formatModelWind(36.0,45,WindUnit.Kmh))
