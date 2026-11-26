@@ -38,3 +38,23 @@ class DailyChartDataTest {
         assertEquals("°C", dailyChartUnit(null, DailyChartMetric.MinimumTemperature))
     }
 }
+
+    
+    @Test fun mergesModelDatesChronologicallyAndIgnoresInvalidDates() {
+        val first = daily().copy(time = listOf("2026-11-27", "2026-11-26", "bad"))
+        val second = daily().copy(time = listOf("2026-11-28", "2026-11-26"))
+        assertEquals(listOf("2026-11-26", "2026-11-27", "2026-11-28"), mergeDailyChartDates(listOf(first, second)))
+    }
+
+    @Test fun alignsValuesByDateAcrossDifferentOffsetsAndMissingDays() {
+        val first = daily(maximum = listOf(10.0, 20.0, 30.0)).copy(time = listOf("2026-11-26", "2026-11-27", "2026-11-28"))
+        val second = daily(maximum = listOf(99.0, 11.0)).copy(time = listOf("2026-11-27", "2026-11-26"))
+        assertEquals(listOf(10.0, 20.0, 30.0), alignDailyChartValues(first, DailyChartMetric.MaximumTemperature, listOf("2026-11-26", "2026-11-27", "2026-11-28")))
+        assertEquals(listOf(11.0, 99.0, null), alignDailyChartValues(second, DailyChartMetric.MaximumTemperature, listOf("2026-11-26", "2026-11-27", "2026-11-28")))
+    }
+
+    @Test fun alignmentHandlesNullsInvalidDatesAndUnitConversion() {
+        val model = daily(maximum = listOf(5.0, null, Double.NaN)).copy(time = listOf("2026-11-26", "invalid", "2026-11-28"))
+        assertEquals(listOf(41.0, null, null), alignDailyChartValues(model, DailyChartMetric.MaximumTemperature, listOf("2026-11-26", "2026-11-27", "2026-11-28"), fahrenheit = true))
+        assertEquals(listOf(null, null), alignDailyChartValues(null, DailyChartMetric.Precipitation, listOf("2026-11-26", "2026-11-27")))
+    }
