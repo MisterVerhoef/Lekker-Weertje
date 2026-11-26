@@ -6,7 +6,7 @@ CI can run JVM unit tests, Android lint and build the debug APK. The following r
 - [ ] Confirm application ID and intended version name/code.
 - [ ] Build and install a release variant; verify shrinking/obfuscation if enabled.
 - [ ] Configure signing through protected CI secrets or a secure local keystore. Never commit keystore files, passwords or signing keys.
-- [ ] Review Android backup behavior for location-keyed forecast cache and settings; choose and document the intended policy.
+- [x] Android backups preserve general settings, but exclude saved favorite locations (`saved_locations.xml`) and coordinate-keyed forecast cache (`forecast_cache_v1.xml`) from cloud backups and device transfers.
 - [ ] Confirm target API requirements for the intended distribution channel.
 - [ ] Create production app icon, screenshots, listing text and store assets.
 
