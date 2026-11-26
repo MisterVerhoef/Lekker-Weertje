@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Preserve app preferences, but not cached weather keyed by coordinates or saved places. -->
+    <exclude domain="sharedpref" path="forecast_cache_v1.xml" />
+    <exclude domain="sharedpref" path="saved_locations.xml" />
+</full-backup-content>
