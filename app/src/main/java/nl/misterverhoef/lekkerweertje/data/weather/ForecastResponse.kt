@@ -35,7 +35,8 @@ data class DailyWeather(
     @SerializedName("weather_code") val weatherCode: List<Int?>?,
     @SerializedName("temperature_2m_max") val maxTemperature: List<Double?>?,
     @SerializedName("temperature_2m_min") val minTemperature: List<Double?>?,
-    @SerializedName("precipitation_probability_max") val precipitationProbabilityMax: List<Int?>?
+    @SerializedName("precipitation_probability_max") val precipitationProbabilityMax: List<Int?>?,
+    @SerializedName("precipitation_sum") val precipitationSum: List<Double?>?
 )
 
 data class CurrentUnits(
@@ -45,5 +46,6 @@ data class CurrentUnits(
 data class HourlyUnits(val temperature: String?)
 data class DailyUnits(
     @SerializedName("temperature_2m_max") val maxTemperature: String?,
-    @SerializedName("temperature_2m_min") val minTemperature: String?
+    @SerializedName("temperature_2m_min") val minTemperature: String?,
+    @SerializedName("precipitation_sum") val precipitationSum: String?
 )
