@@ -63,7 +63,8 @@ private data class ChartSeries(
 fun ModelComparisonChart(models: List<ModelForecast>, fahrenheit: Boolean = false) {
     // Do not let disabled models' cached values silently remain part of the comparison.
     val usableModels = models.filter { it.selected && it.forecast?.daily?.time?.isNotEmpty() == true }
-    val dayCount = usableModels.mapNotNull { it.forecast?.daily?.time?.size }.maxOrNull() ?: 0
+    val chartDates = mergeDailyChartDates(usableModels.map { it.forecast?.daily })
+    val dayCount = chartDates.size
     if (dayCount == 0) {
         ChartSurface {
             Text("De 5-daagse vergelijking verschijnt zodra data van een geselecteerd model beschikbaar is.", color = chartMuted, fontSize = 13.sp)
@@ -85,7 +86,7 @@ fun ModelComparisonChart(models: List<ModelForecast>, fahrenheit: Boolean = fals
             "ncep_gfs_global" -> chartPurple
             else -> chartMuted
         }
-        ChartSeries(model, color, dailyChartValues(daily, selectedMetric, fahrenheit))
+        ChartSeries(model, color, alignDailyChartValues(daily, selectedMetric, chartDates, fahrenheit))
     }
     val visibleSeries = series.filter { it.model.id in visibleIds }
     val values = visibleSeries.flatMap { it.values.filterNotNull().filter { value -> value.isFinite() } }
@@ -94,13 +95,13 @@ fun ModelComparisonChart(models: List<ModelForecast>, fahrenheit: Boolean = fals
         ceil((values.maxOrNull() ?: 0.0) * 1.15).toInt().coerceAtLeast(1)
     } else ceil((values.maxOrNull() ?: 1.0) + 1.0).toInt()
     val unit = dailyChartUnit(visibleSeries.firstOrNull()?.model?.forecast?.dailyUnits, selectedMetric, fahrenheit)
-    val selectedDate = usableModels.firstNotNullOfOrNull { it.forecast?.daily?.time?.getOrNull(safeSelectedDay) }
+    val selectedDate = chartDates.getOrNull(safeSelectedDay)
     val dateLabel = selectedDate?.let { formatDate(it, "EEEE d MMMM") } ?: "Dag ${safeSelectedDay + 1}"
     val spread = calculateForecastSpread(visibleSeries.map { it.values.getOrNull(safeSelectedDay) })
 
     ChartSurface {
         Text("5-daagse vergelijking", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
-        Text("Temperatuur en neerslag per weermodel", color = chartMuted, fontSize = 12.sp)
+        Text("Kalenderdagen worden op datum uitgelijnd tussen modellen; temperatuur en neerslag per weermodel.", color = chartMuted, fontSize = 12.sp)
         Spacer(Modifier.height(8.dp))
         Row(
             modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = .06f)).padding(3.dp),
@@ -196,8 +197,7 @@ fun ModelComparisonChart(models: List<ModelForecast>, fahrenheit: Boolean = fals
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 (0 until dayCount).forEach { day ->
-                    val label = usableModels.firstNotNullOfOrNull { it.forecast?.daily?.time?.getOrNull(day) }
-                        ?.let { formatDate(it, "EEE d") } ?: "Dag ${day + 1}"
+                    val label = chartDates.getOrNull(day)?.let { formatDate(it, "EEE d") } ?: "Dag ${day + 1}"
                     Box(
                         modifier = Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
                             .background(if (day == safeSelectedDay) chartBlue.copy(alpha = .18f) else Color.Transparent)
