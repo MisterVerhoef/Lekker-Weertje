@@ -210,7 +210,7 @@ private fun Home(state: WeatherUiState, city: String, temperatureUnit: Temperatu
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 Metric(Icons.Default.Air, "Wind", wind, c?.windDirection?.let(::windDir) ?: "—")
                 DividerGlass()
-                Metric(Icons.Default.WaterDrop, "Neerslagkans", rain, c?.precipitation?.let { "%.1f mm".format(it) } ?: "—")
+                Metric(Icons.Default.WaterDrop, "Neerslagkans", rain, c?.precipitation?.let { "Nu %.1f mm".format(it) } ?: " ")
                 DividerGlass()
                 Metric(Icons.Default.Refresh, "Data", if(state.loading) "…" else if(state.usingCache) "Cache" else "Live", " ")
             }
@@ -279,6 +279,7 @@ private fun Home(state: WeatherUiState, city: String, temperatureUnit: Temperatu
    val high=model.forecast?.daily?.maxTemperature?.firstOrNull()?.let { if (fahrenheit) formatTemp(it, TemperatureUnit.Fahrenheit) else formatTemp(it, TemperatureUnit.Celsius) } ?: "—"
    val low=model.forecast?.daily?.minTemperature?.firstOrNull()?.let { if (fahrenheit) formatTemp(it, TemperatureUnit.Fahrenheit) else formatTemp(it, TemperatureUnit.Celsius) } ?: "—"
    val rain=model.forecast?.daily?.precipitationProbabilityMax?.firstOrNull()?.let { "${it}%" } ?: "—"
+   val dailyPrecipitation=model.forecast?.daily?.precipitationSum?.firstOrNull()?.let { nl.misterverhoef.lekkerweertje.ui.weather.formatDailyPrecipitation(it, model.forecast.dailyUnits?.precipitationSum) } ?: "—"
    Glass {
     Text(model.title,fontSize=17.sp,fontWeight=FontWeight.SemiBold); Text(model.description,color=muted,fontSize=12.sp)
     Text(if(model.usingCache) "Opgeslagen · ${formatSavedAt(model.updatedAtMillis)}" else if(model.forecast!=null) "Live · ${formatSavedAt(model.updatedAtMillis)}" else if(model.error!=null) "Niet beschikbaar" else "Data ophalen…",color=muted,fontSize=10.sp)
@@ -297,6 +298,10 @@ private fun Home(state: WeatherUiState, city: String, temperatureUnit: Temperatu
       Column {
        Text("Voelt als",color=muted,fontSize=11.sp)
        Text(model.forecast.current?.apparentTemperature?.let { if (fahrenheit) formatTemp(it, TemperatureUnit.Fahrenheit) else formatTemp(it, TemperatureUnit.Celsius) } ?: "—",fontSize=16.sp,fontWeight=FontWeight.Medium)
+      }
+      Column {
+       Text("Neerslag vandaag",color=muted,fontSize=11.sp)
+       Text(dailyPrecipitation,fontSize=16.sp,fontWeight=FontWeight.Medium)
       }
      }
     }
