@@ -92,7 +92,7 @@ private fun WeatherApp() {
     val prefs = remember { context.getSharedPreferences("weather_settings", android.content.Context.MODE_PRIVATE) }
     val initialTemperatureUnit = if (prefs.getString("temperature", "c") == "f") TemperatureUnit.Fahrenheit else TemperatureUnit.Celsius
     var temperatureUnit by remember { mutableStateOf(initialTemperatureUnit) }
-    var windUnit by remember { mutableStateOf(WindUnit.valueOf(prefs.getString("wind", "Kmh") ?: "Kmh")) }
+    var windUnit by remember { mutableStateOf(WindUnit.valueOf(prefs.getString("wind", "Beaufort") ?: "Beaufort")) }
     var tab by remember { mutableStateOf(Tab.Weather) }
     val city = state.locationLabel
     LaunchedEffect(Unit) { vm.refresh() }
@@ -369,7 +369,7 @@ private fun SettingsPage(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         RadioButton(selected = windUnit == unit, onClick = null)
-                        Text(when(unit) { WindUnit.Kmh -> "Kilometer per uur (km/u)"; WindUnit.Ms -> "Meter per seconde (m/s)"; WindUnit.Mph -> "Mijl per uur (mph)" }, modifier = Modifier.padding(start = 8.dp))
+                        Text(when(unit) { WindUnit.Beaufort -> "Beaufort (Bft)"; WindUnit.Kmh -> "Kilometer per uur (km/u)"; WindUnit.Ms -> "Meter per seconde (m/s)"; WindUnit.Mph -> "Mijl per uur (mph)" }, modifier = Modifier.padding(start = 8.dp))
                     }
                 }
             }
