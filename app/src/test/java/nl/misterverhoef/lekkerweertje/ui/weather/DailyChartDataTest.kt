@@ -56,3 +56,4 @@ class DailyChartDataTest {
         assertEquals(listOf(41.0, null, null), alignDailyChartValues(model, DailyChartMetric.MaximumTemperature, listOf("2026-11-26", "2026-11-27", "2026-11-28"), fahrenheit = true))
         assertEquals(listOf(null, null), alignDailyChartValues(null, DailyChartMetric.Precipitation, listOf("2026-11-26", "2026-11-27")))
     }
+}
