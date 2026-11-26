@@ -67,6 +67,18 @@ class HourlyChartDataTest {
         assertEquals(listOf(null, null), alignHourlyPrecipitationProbability(null, listOf("2026-11-26T09:00", "2026-11-26T10:00")))
     }
 
+    @Test fun duplicateHourlyTimestampsPreferFirstValidValue() {
+        val hourly = HourlyWeather(
+            listOf("2026-11-26T10:00", "2026-11-26T10:00", "2026-11-26T11:00", "2026-11-26T11:00"),
+            listOf(null, 12.0, Double.NaN, 14.0),
+            listOf(null, 60, 101, 70),
+            null, null, null, null
+        )
+        val targets = listOf("2026-11-26T10:00", "2026-11-26T11:00")
+        assertEquals(listOf(12.0, 14.0), alignHourlyTemperatureValues(hourly, targets))
+        assertEquals(listOf(60.0, 70.0), alignHourlyPrecipitationProbability(hourly, targets))
+    }
+
     @Test fun calculatesSpreadForRequestedHourAndIgnoresMissingOrNonFiniteValues() {
         val spread = calculateHourlyModelSpread(listOf(listOf(10.0, 11.0), listOf(14.0, 12.0), listOf(null, 13.0), listOf(Double.NaN)), 0)
         assertEquals(2, spread?.modelCount)

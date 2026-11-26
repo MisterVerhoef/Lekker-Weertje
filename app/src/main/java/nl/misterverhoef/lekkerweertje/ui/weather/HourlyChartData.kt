@@ -39,14 +39,14 @@ fun alignHourlyTemperatureValues(
     val values = hourly?.temperature.orEmpty().map { value ->
         when {
             value == null || !value.isFinite() -> null
-            fahrenheit -> value * 9.0 / 5.0 + 32.0
+            fahrenheit -> (value * 9.0 / 5.0 + 32.0).takeIf { it.isFinite() }
             else -> value
         }
     }
     val byTime = linkedMapOf<String, Double?>()
     times.forEachIndexed { index, time ->
-        if (runCatching { LocalDateTime.parse(time) }.isSuccess && time !in byTime && index < values.size) {
-            byTime[time] = values[index]
+        if (runCatching { LocalDateTime.parse(time) }.isSuccess && time !in byTime) {
+            values.getOrNull(index)?.let { value -> byTime[time] = value }
         }
     }
     return targetTimes.map { byTime[it] }
@@ -59,8 +59,8 @@ fun alignHourlyPrecipitationProbability(hourly: HourlyWeather?, targetTimes: Lis
     val values = hourly?.precipitationProbability.orEmpty().map { value -> value?.takeIf { it in 0..100 }?.toDouble() }
     val byTime = linkedMapOf<String, Double?>()
     times.forEachIndexed { index, time ->
-        if (runCatching { LocalDateTime.parse(time) }.isSuccess && time !in byTime && index < values.size) {
-            byTime[time] = values[index]
+        if (runCatching { LocalDateTime.parse(time) }.isSuccess && time !in byTime) {
+            values.getOrNull(index)?.let { value -> byTime[time] = value }
         }
     }
     return targetTimes.map { byTime[it] }
