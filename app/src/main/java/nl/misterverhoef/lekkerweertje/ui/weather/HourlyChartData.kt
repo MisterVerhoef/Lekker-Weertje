@@ -47,3 +47,27 @@ fun alignHourlyPrecipitationProbability(hourly: HourlyWeather?, targetTimes: Lis
 
 fun calculateHourlyModelSpread(series: List<List<Double?>>, hourIndex: Int): ForecastSpread? =
     calculateForecastSpread(series.map { it.getOrNull(hourIndex) })
+
+/** Aligns hourly wind speeds by timestamp and rejects negative or non-finite readings. */
+fun alignHourlyWindSpeed(hourly: HourlyWeather?, targetTimes: List<String>): List<Double?> {
+    val byTime = linkedMapOf<String, Double?>()
+    hourly?.time.orEmpty().forEachIndexed { index, time ->
+        if (runCatching { LocalDateTime.parse(time) }.isSuccess && time !in byTime) {
+            val speed = hourly?.windSpeed?.getOrNull(index)?.takeIf { it.isFinite() && it >= 0.0 }
+            if (speed != null) byTime[time] = speed
+        }
+    }
+    return targetTimes.map { byTime[it] }
+}
+
+/** Aligns wind directions by timestamp and accepts only the API's 0–360 degree range. */
+fun alignHourlyWindDirection(hourly: HourlyWeather?, targetTimes: List<String>): List<Int?> {
+    val byTime = linkedMapOf<String, Int?>()
+    hourly?.time.orEmpty().forEachIndexed { index, time ->
+        if (runCatching { LocalDateTime.parse(time) }.isSuccess && time !in byTime) {
+            val direction = hourly?.windDirection?.getOrNull(index)?.takeIf { it in 0..360 }
+            if (direction != null) byTime[time] = direction % 360
+        }
+    }
+    return targetTimes.map { byTime[it] }
+}
