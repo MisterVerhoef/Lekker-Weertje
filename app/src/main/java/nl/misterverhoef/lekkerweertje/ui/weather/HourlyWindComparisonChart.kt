@@ -37,7 +37,7 @@ import kotlin.math.floor
 private data class WindSeries(val model: ModelForecast, val color: Color, val speeds: List<Double?>, val directions: List<Int?>)
 
 @Composable
-fun HourlyWindComparisonChart(models: List<ModelForecast>, windUnit: WindUnit) {
+internal fun HourlyWindComparisonChart(models: List<ModelForecast>, windUnit: WindUnit) {
     val selectedModels = models.filter { it.selected && it.forecast?.hourly?.time?.isNotEmpty() == true }
     val times = mergeHourlyChartTimes(selectedModels.map { it.forecast?.hourly }).take(24)
     if (times.isEmpty()) {
@@ -139,7 +139,7 @@ fun HourlyWindComparisonChart(models: List<ModelForecast>, windUnit: WindUnit) {
             val raw = item.speeds.getOrNull(selectedIndex)?.takeIf { it.isFinite() }
             val speed = raw?.let { "%.1f".format(Locale.getDefault(), convertWindSpeed(it, windUnit)) + " $unit" } ?: "—"
             val direction = item.directions.getOrNull(selectedIndex)?.let(::windDir) ?: "richting onbekend"
-            Text("\${item.model.title.substringBefore(" ")}: $speed · $direction", color = item.color, fontSize = 11.sp)
+            Text("${item.model.title.substringBefore(" ")}: $speed · $direction", color = item.color, fontSize = 11.sp)
         }
         Text("Windrichting is de richting waaruit de wind waait. Modelverschillen zijn geen betrouwbaarheidsmarge.", color = windChartMuted, fontSize = 10.sp)
     }
