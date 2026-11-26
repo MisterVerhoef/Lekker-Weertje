@@ -191,8 +191,8 @@ private fun Home(state: WeatherUiState, city: String, temperatureUnit: Temperatu
         if(state.loading && state.forecast == null) Glass { Text("Actueel weer ophalen…", color = muted); LinearProgressIndicator(Modifier.fillMaxWidth()) }
         if(state.error != null && state.forecast == null) Glass { Text("Geen weerdata beschikbaar", fontWeight = FontWeight.Bold); Text(state.error ?: "", color = muted); TextButton(onClick = onRefresh) { Text("Opnieuw proberen") } }
         if(state.forecast != null) Text(
-            if (state.usingCache) "Open-Meteo · opgeslagen ${formatSavedAt(state.lastUpdatedMillis)}"
-            else "Open-Meteo · live ${formatSavedAt(state.lastUpdatedMillis)}",
+            if (state.usingCache) "Open-Meteo · opgeslagen ${formatSavedAt(state.lastUpdatedMillis)} (${formatDataAge(state.lastUpdatedMillis)})"
+            else "Open-Meteo · live ${formatSavedAt(state.lastUpdatedMillis)} (${formatDataAge(state.lastUpdatedMillis)})",
             color = muted, fontSize = 11.sp
         )
         if (state.usingCache && state.error != null) Glass {
@@ -305,7 +305,7 @@ private fun Home(state: WeatherUiState, city: String, temperatureUnit: Temperatu
    val dailyPrecipitation=model.forecast?.daily?.precipitationSum?.firstOrNull()?.let { nl.misterverhoef.lekkerweertje.ui.weather.formatDailyPrecipitation(it, model.forecast.dailyUnits?.precipitationSum) } ?: "—"
    Glass {
     Text(model.title,fontSize=17.sp,fontWeight=FontWeight.SemiBold); Text(model.description,color=muted,fontSize=12.sp)
-    Text(if(model.usingCache) "Opgeslagen · ${formatSavedAt(model.updatedAtMillis)}" else if(model.forecast!=null) "Live · ${formatSavedAt(model.updatedAtMillis)}" else if(model.error!=null) "Niet beschikbaar" else "Data ophalen…",color=muted,fontSize=10.sp)
+    Text(if(model.usingCache) "Opgeslagen · ${formatSavedAt(model.updatedAtMillis)} (${formatDataAge(model.updatedAtMillis)})" else if(model.forecast!=null) "Live · ${formatSavedAt(model.updatedAtMillis)} (${formatDataAge(model.updatedAtMillis)})" else if(model.error!=null) "Niet beschikbaar" else "Data ophalen…",color=muted,fontSize=10.sp)
     if(model.error!=null) Text(if(model.forecast != null && model.usingCache) "Live ophalen mislukt; opgeslagen waarden worden getoond." else "Niet beschikbaar: ${model.error}",color=muted,fontSize=11.sp)
     if(model.forecast!=null) {
      Row(Modifier.fillMaxWidth().padding(top=8.dp), verticalAlignment=Alignment.CenterVertically) {
@@ -393,7 +393,7 @@ private fun SettingsPage(
     }
 }
 @Composable private fun DividerGlass() { Box(Modifier.width(1.dp).height(42.dp).background(edge)) }
-private fun formatSavedAt(millis: Long?): String = millis?.let {
+private fun formatDataAge(millis: Long?): String = millis?.let {\n    val elapsed = (System.currentTimeMillis() - it).coerceAtLeast(0L)\n    when { elapsed < 60_000L -> "zojuist"\n        elapsed < 3_600_000L -> "${elapsed / 60_000L} min geleden"\n        elapsed < 86_400_000L -> "${elapsed / 3_600_000L} uur geleden"\n        else -> "${elapsed / 86_400_000L} dagen geleden"\n    }\n} ?: "leeftijd onbekend"\n\nprivate fun formatSavedAt(millis: Long?): String = millis?.let {
     java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault())
         .format(java.time.format.DateTimeFormatter.ofPattern("d MMM · HH:mm", java.util.Locale.getDefault()))
 } ?: "—"
