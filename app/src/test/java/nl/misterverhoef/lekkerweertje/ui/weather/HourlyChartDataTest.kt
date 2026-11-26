@@ -27,7 +27,7 @@ class HourlyChartDataTest {
     @Test fun alignsPrecipitationProbabilityByTimeAndKeepsMissingHours() {
         val hourly = HourlyWeather(
             listOf("2026-11-26T11:00", "2026-11-26T09:00", "2026-11-26T10:00"),
-            null, listOf(65, 20, null), null, null
+            null, listOf(65, 20, null), null, null, null, null
         )
         assertEquals(listOf(20.0, null, 65.0), alignHourlyPrecipitationProbability(hourly, listOf("2026-11-26T09:00", "2026-11-26T10:00", "2026-11-26T11:00")))
     }
@@ -35,7 +35,7 @@ class HourlyChartDataTest {
     @Test fun ignoresInvalidPrecipitationProbabilityValuesAndTimes() {
         val hourly = HourlyWeather(
             listOf("2026-11-26T09:00", "2026-11-26T10:00", "invalid", "2026-11-26T11:00"),
-            null, listOf(-1, 101, 80, 0), null, null
+            null, listOf(-1, 101, 80, 0), null, null, null, null
         )
         assertEquals(listOf(null, null, 0.0), alignHourlyPrecipitationProbability(hourly, listOf("2026-11-26T09:00", "2026-11-26T10:00", "2026-11-26T11:00")))
         assertEquals(listOf(null, null), alignHourlyPrecipitationProbability(null, listOf("2026-11-26T09:00", "2026-11-26T10:00")))
