@@ -157,7 +157,7 @@ private fun WeatherApp() {
                     )
                     when(tab) {
                         Tab.Weather -> Home(state, city, temperatureUnit, windUnit, onRefresh = { vm.refresh(label = city) })
-                        Tab.Models -> ModelsPage(state.models, state.modelsLoading, temperatureUnit == TemperatureUnit.Fahrenheit, vm::setModelEnabled)
+                        Tab.Models -> ModelsPage(state.models, state.modelsLoading, temperatureUnit == TemperatureUnit.Fahrenheit, vm::setModelEnabled, vm::refreshSelectedModels)
                         Tab.Radar -> RadarScreen()
                         Tab.Alerts -> AlertsScreen()
                         Tab.More -> SettingsPage(
@@ -246,10 +246,14 @@ private fun Home(state: WeatherUiState, city: String, temperatureUnit: Temperatu
     models: List<nl.misterverhoef.lekkerweertje.ui.weather.ModelForecast>,
     loading: Boolean,
     fahrenheit: Boolean,
-    onModelEnabled: (String, Boolean) -> Unit
+    onModelEnabled: (String, Boolean) -> Unit,
+    onRefreshModels: () -> Unit
 ) {
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-  Text("Modelvergelijking",fontSize=24.sp,fontWeight=FontWeight.Bold)
+  Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) {
+   Text("Modelvergelijking",fontSize=24.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
+   IconButton(onClick=onRefreshModels, enabled=!loading) { Icon(Icons.Default.Refresh, contentDescription="Ververs geselecteerde modellen") }
+  }
   Text("Vergelijk de runs die je nodig hebt. Uitgeschakelde modellen worden niet opgevraagd, wat dataverkeer en API-gebruik bespaart.",color=muted,fontSize=13.sp)
   Glass {
    Text("Actieve modellen",fontWeight=FontWeight.SemiBold)
