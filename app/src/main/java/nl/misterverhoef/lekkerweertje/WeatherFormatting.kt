@@ -2,9 +2,26 @@ package nl.misterverhoef.lekkerweertje
 import java.util.Locale
 import kotlin.math.roundToInt
 internal enum class TemperatureUnit { Celsius, Fahrenheit }
-internal enum class WindUnit { Kmh, Mph, Ms }
+internal enum class WindUnit { Beaufort, Kmh, Mph, Ms }
 internal fun formatTemp(celsius: Double, unit: TemperatureUnit): String = if (unit == TemperatureUnit.Fahrenheit) "${((celsius * 9 / 5) + 32).roundToInt()}°F" else "${celsius.roundToInt()}°C"
+internal fun beaufort(kmh: Double): Int = when {
+ !kmh.isFinite() || kmh < 0.0 -> 0
+ kmh < 1.0 -> 0
+ kmh < 5.0 -> 1
+ kmh < 11.0 -> 2
+ kmh < 19.0 -> 3
+ kmh < 28.0 -> 4
+ kmh < 38.0 -> 5
+ kmh < 49.0 -> 6
+ kmh < 61.0 -> 7
+ kmh < 74.0 -> 8
+ kmh < 88.0 -> 9
+ kmh < 102.0 -> 10
+ kmh < 117.0 -> 11
+ else -> 12
+}
 internal fun formatWind(kmh: Double, unit: WindUnit): String = when (unit) {
+ WindUnit.Beaufort -> "Bft ${beaufort(kmh)}"
  WindUnit.Kmh -> "${kmh.roundToInt()} km/u"
  WindUnit.Ms -> String.format(Locale.getDefault(), "%.1f m/s", kmh / 3.6)
  WindUnit.Mph -> String.format(Locale.getDefault(), "%.1f mph", kmh / 1.609344)
