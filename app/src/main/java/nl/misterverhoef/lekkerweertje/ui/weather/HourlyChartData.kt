@@ -30,3 +30,6 @@ fun alignHourlyTemperatureValues(
     }
     return targetTimes.map { byTime[it] }
 }
+
+fun calculateHourlyModelSpread(series: List<List<Double?>>, hourIndex: Int): ForecastSpread? =
+    calculateForecastSpread(series.map { it.getOrNull(hourIndex) })
