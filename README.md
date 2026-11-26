@@ -11,7 +11,7 @@ A European weather Android app: readable forecasts, multi-model comparison, rada
 - Refresh action re-fetches the forecast.
 - Forecasts are cached locally per approximate coordinates and model. If requests fail, cached values are shown with their saved timestamp and an offline label; no app backend is used.
 - The Models tab loads KNMI HARMONIE, DWD ICON-EU, ECMWF IFS and NOAA GFS separately and compares their live current conditions. Model selection is customizable and persisted locally; only enabled models are fetched. A dedicated refresh control reloads enabled model runs without refreshing the main forecast. Each model card also compares current wind speed/direction, feels-like temperature and daily precipitation total, with temperature/wind units and precipitation unit supplied by the API.
-- Interactive 5-day model comparison chart for daily maximum/minimum temperatures; tap a day and toggle model series. A selected day also shows the available models' range, average and spread (not a confidence score).
+- Interactive 5-day model comparison chart for daily maximum/minimum temperatures and daily precipitation totals; tap a day and toggle model series. Rainfall is displayed as grouped bars with unit from the API; temperature series remain lines. A selected day also shows the available models' range, average and spread (not a confidence score).
 - Radar tab uses KNMI's radar pySTEPS nowcast through anonymous WMS. It discovers layer/time dimensions and displays a map and frame timeline/playback when available. No API key or backend is needed.
 - Alerts tab reads keyless MeteoAlarm Atom feeds for the Netherlands, Belgium and Germany. Users can select one or more countries; the selection is persisted locally and only selected feeds are fetched on manual refresh or country changes. Displays severity, area, validity and details, with attribution and safety disclaimer.
 - Settings: persistent Celsius/Fahrenheit and km/h, m/s or mph preferences, plus source and privacy information.
@@ -45,6 +45,8 @@ See [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md). Release signing, store assets,
 - Completed: user-selectable alert countries (NL/BE/DE), persisted locally; only selected feeds are fetched and partial failures are surfaced.
 - Completed: model spread summary for the selected chart day, including min/max range, mean, and number of available models; clearly presented as disagreement, not reliability.
 - Completed: added NOAA GFS (`ncep_gfs_global`) as a global model alongside the European/regional models.
-- Completed: model selection is persisted on-device, at least one model must remain enabled, and disabled models are skipped to reduce unnecessary requests.\n- Completed: selected model runs can be refreshed separately from the home forecast, and model cards compare wind and apparent temperature in the selected units.
+- Completed: model selection is persisted on-device, at least one model must remain enabled, and disabled models are skipped to reduce unnecessary requests.
+- Completed: selected model runs can be refreshed separately from the home forecast, and model cards compare wind and apparent temperature in the selected units.
+- Completed: the 5-day chart also compares daily precipitation sums, shown as grouped bars in API-provided units.
 
 See [agent.md](agent.md) for coding-agent instructions.
