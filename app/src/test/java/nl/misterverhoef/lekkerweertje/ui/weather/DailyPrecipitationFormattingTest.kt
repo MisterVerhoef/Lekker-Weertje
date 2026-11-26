@@ -13,6 +13,7 @@ class DailyPrecipitationFormattingTest {
             assertEquals("0.0 mm", formatDailyPrecipitation(0.0))
             assertEquals("1.3 mm", formatDailyPrecipitation(1.26))
             assertEquals("12.5 inch", formatDailyPrecipitation(12.5, "inch"))
+            assertEquals("12.5 mm", formatDailyPrecipitation(12.5, " mm "))
         } finally {
             Locale.setDefault(previous)
         }
@@ -24,6 +25,16 @@ class DailyPrecipitationFormattingTest {
             Locale.setDefault(Locale.US)
             assertEquals("2.0 mm", formatDailyPrecipitation(2.0, null))
             assertEquals("2.0 mm", formatDailyPrecipitation(2.0, "  "))
+        } finally {
+            Locale.setDefault(previous)
+        }
+    }
+
+    @Test fun respectsLocaleDecimalSeparator() {
+        val previous = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.GERMANY)
+            assertEquals("1,3 mm", formatDailyPrecipitation(1.26))
         } finally {
             Locale.setDefault(previous)
         }
