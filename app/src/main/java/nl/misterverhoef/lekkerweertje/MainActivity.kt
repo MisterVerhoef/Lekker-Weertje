@@ -393,7 +393,17 @@ private fun SettingsPage(
     }
 }
 @Composable private fun DividerGlass() { Box(Modifier.width(1.dp).height(42.dp).background(edge)) }
-private fun formatDataAge(millis: Long?): String = millis?.let {\n    val elapsed = (System.currentTimeMillis() - it).coerceAtLeast(0L)\n    when { elapsed < 60_000L -> "zojuist"\n        elapsed < 3_600_000L -> "${elapsed / 60_000L} min geleden"\n        elapsed < 86_400_000L -> "${elapsed / 3_600_000L} uur geleden"\n        else -> "${elapsed / 86_400_000L} dagen geleden"\n    }\n} ?: "leeftijd onbekend"\n\nprivate fun formatSavedAt(millis: Long?): String = millis?.let {
+private fun formatDataAge(millis: Long?): String = millis?.let {
+    val elapsed = (System.currentTimeMillis() - it).coerceAtLeast(0L)
+    when {
+        elapsed < 60_000L -> "zojuist"
+        elapsed < 3_600_000L -> "${elapsed / 60_000L} min geleden"
+        elapsed < 86_400_000L -> "${elapsed / 3_600_000L} uur geleden"
+        else -> "${elapsed / 86_400_000L} dagen geleden"
+    }
+} ?: "leeftijd onbekend"
+
+private fun formatSavedAt(millis: Long?): String = millis?.let {
     java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault())
         .format(java.time.format.DateTimeFormatter.ofPattern("d MMM · HH:mm", java.util.Locale.getDefault()))
 } ?: "—"
