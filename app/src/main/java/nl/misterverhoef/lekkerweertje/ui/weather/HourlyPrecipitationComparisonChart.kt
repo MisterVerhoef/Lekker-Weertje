@@ -21,6 +21,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -77,6 +79,14 @@ fun HourlyPrecipitationComparisonChart(models: List<ModelForecast>) {
                         }
                         .semantics {
                             contentDescription = "Uurlijkse neerslagkans 0 tot 100 procent. Tik om een uur te kiezen. Geselecteerd: $selectedTime."
+                            customActions = listOf(
+                                CustomAccessibilityAction("Vorig uur") {
+                                    if (selectedHour <= 0) false else { selectedHour -= 1; true }
+                                },
+                                CustomAccessibilityAction("Volgend uur") {
+                                    if (selectedHour >= times.lastIndex) false else { selectedHour += 1; true }
+                                }
+                            )
                         }
                 ) {
                     val left = 4.dp.toPx()

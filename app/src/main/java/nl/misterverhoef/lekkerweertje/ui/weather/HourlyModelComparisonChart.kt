@@ -19,6 +19,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -68,7 +70,17 @@ fun HourlyModelComparisonChart(models: List<ModelForecast>, fahrenheit: Boolean)
                 val plotRight = size.width - 8.dp.toPx()
                 val fraction = ((tap.x - plotLeft) / (plotRight - plotLeft)).coerceIn(0f, 1f)
                 selectedHour = (fraction * (times.size - 1)).toInt()
-            } }.semantics { contentDescription = "Uurlijkse modeltemperaturen, van $min tot $max $unit. Tik op de grafiek om een uur te selecteren. Geselecteerd: $selectedTime." }) {
+            } }.semantics {
+            contentDescription = "Uurlijkse modeltemperaturen, van $min tot $max $unit. Tik op de grafiek om een uur te selecteren. Geselecteerd: $selectedTime."
+            customActions = listOf(
+                CustomAccessibilityAction("Vorig uur") {
+                    if (selectedHour <= 0) false else { selectedHour -= 1; true }
+                },
+                CustomAccessibilityAction("Volgend uur") {
+                    if (selectedHour >= times.lastIndex) false else { selectedHour += 1; true }
+                }
+            )
+        }) {
             val left = 8.dp.toPx()
             val right = 8.dp.toPx()
             val top = 8.dp.toPx()
