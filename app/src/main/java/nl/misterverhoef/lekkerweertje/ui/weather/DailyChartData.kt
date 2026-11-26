@@ -2,6 +2,7 @@ package nl.misterverhoef.lekkerweertje.ui.weather
 
 import nl.misterverhoef.lekkerweertje.data.weather.DailyWeather
 import nl.misterverhoef.lekkerweertje.data.weather.DailyUnits
+import java.time.LocalDate
 
 enum class DailyChartMetric {
     MaximumTemperature,
@@ -28,4 +29,30 @@ fun dailyChartValues(daily: DailyWeather?, metric: DailyChartMetric, fahrenheit:
 fun dailyChartUnit(units: DailyUnits?, metric: DailyChartMetric, fahrenheit: Boolean = false): String = when (metric) {
     DailyChartMetric.MaximumTemperature, DailyChartMetric.MinimumTemperature -> if (fahrenheit) "°F" else "°C"
     DailyChartMetric.Precipitation -> units?.precipitationSum?.takeIf { it.isNotBlank() } ?: "mm"
+}
+
+
+/** ISO calendar dates shared by all model series, sorted chronologically. */
+fun mergeDailyChartDates(dailies: Iterable<DailyWeather?>): List<String> =
+    dailies.flatMap { daily -> daily?.time.orEmpty() }
+        .filter { date -> runCatching { LocalDate.parse(date) }.isSuccess }
+        .distinct()
+        .sorted()
+
+/** Aligns a model's values by calendar date instead of assuming all APIs share index offsets. */
+fun alignDailyChartValues(
+    daily: DailyWeather?,
+    metric: DailyChartMetric,
+    targetDates: List<String>,
+    fahrenheit: Boolean = false
+): List<Double?> {
+    val dates = daily?.time.orEmpty()
+    val values = dailyChartValues(daily, metric, fahrenheit)
+    val byDate = linkedMapOf<String, Double?>()
+    dates.forEachIndexed { index, date ->
+        if (runCatching { LocalDate.parse(date) }.isSuccess && date !in byDate && index < values.size) {
+            byDate[date] = values[index]
+        }
+    }
+    return targetDates.map { byDate[it] }
 }
