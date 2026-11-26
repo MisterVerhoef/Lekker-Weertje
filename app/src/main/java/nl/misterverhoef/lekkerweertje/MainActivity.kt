@@ -280,6 +280,8 @@ private fun Home(state: WeatherUiState, city: String, temperatureUnit: Temperatu
   ModelComparisonChart(activeModels, fahrenheit)
   activeModels.forEach { model ->
    val current=model.forecast?.current?.temperature?.let { if (fahrenheit) formatTemp(it, TemperatureUnit.Fahrenheit) else formatTemp(it, TemperatureUnit.Celsius) } ?: "—"
+   val currentConditionCode=model.forecast?.current?.weatherCode
+   val currentCondition=wmoText(currentConditionCode)
    val high=model.forecast?.daily?.maxTemperature?.firstOrNull()?.let { if (fahrenheit) formatTemp(it, TemperatureUnit.Fahrenheit) else formatTemp(it, TemperatureUnit.Celsius) } ?: "—"
    val low=model.forecast?.daily?.minTemperature?.firstOrNull()?.let { if (fahrenheit) formatTemp(it, TemperatureUnit.Fahrenheit) else formatTemp(it, TemperatureUnit.Celsius) } ?: "—"
    val rain=model.forecast?.daily?.precipitationProbabilityMax?.firstOrNull()?.let { "${it}%" } ?: "—"
@@ -289,6 +291,10 @@ private fun Home(state: WeatherUiState, city: String, temperatureUnit: Temperatu
     Text(if(model.usingCache) "Opgeslagen · ${formatSavedAt(model.updatedAtMillis)}" else if(model.forecast!=null) "Live · ${formatSavedAt(model.updatedAtMillis)}" else if(model.error!=null) "Niet beschikbaar" else "Data ophalen…",color=muted,fontSize=10.sp)
     if(model.error!=null) Text(if(model.forecast != null && model.usingCache) "Live ophalen mislukt; opgeslagen waarden worden getoond." else "Niet beschikbaar: ${model.error}",color=muted,fontSize=11.sp)
     if(model.forecast!=null) {
+     Row(Modifier.fillMaxWidth().padding(top=8.dp), verticalAlignment=Alignment.CenterVertically) {
+      Text(wmoEmoji(currentConditionCode), fontSize=28.sp)
+      Text(currentCondition, fontSize=14.sp, fontWeight=FontWeight.Medium, modifier=Modifier.padding(start=8.dp))
+     }
      Row(Modifier.fillMaxWidth().padding(top=8.dp),horizontalArrangement=Arrangement.SpaceBetween) {
       Column { Text("Nu",color=muted,fontSize=11.sp); Text(current,fontSize=22.sp,fontWeight=FontWeight.Bold) }
       Column { Text("Max / min",color=muted,fontSize=11.sp); Text("${high} / ${low}",fontSize=18.sp,fontWeight=FontWeight.Medium) }
