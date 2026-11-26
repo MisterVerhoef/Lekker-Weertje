@@ -274,7 +274,6 @@ private fun Home(state: WeatherUiState, city: String, temperatureUnit: Temperatu
   }
   if(loading) Glass { Text("Modeldata ophalen…",color=muted); LinearProgressIndicator(Modifier.fillMaxWidth()) }
   val activeModels=models.filter { it.selected }
-  HourlyModelComparisonChart(activeModels, fahrenheit)
   Glass { HourlyModelComparisonChart(activeModels, fahrenheit) }
   ModelComparisonChart(activeModels, fahrenheit)
   activeModels.forEach { model ->
