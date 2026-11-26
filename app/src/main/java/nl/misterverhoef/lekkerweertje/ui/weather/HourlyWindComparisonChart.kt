@@ -49,10 +49,12 @@ internal fun HourlyWindComparisonChart(models: List<ModelForecast>, windUnit: Wi
     }
     val series = selectedModels.map { model ->
         val hourly = model.forecast?.hourly
-        val timeValues = hourly?.time.orEmpty()
-        val speedMap = timeValues.indices.associate { i -> timeValues[i] to hourly?.windSpeed?.getOrNull(i) }
-        val directionMap = timeValues.indices.associate { i -> timeValues[i] to hourly?.windDirection?.getOrNull(i) }
-        WindSeries(model, windChartColor(model.id), times.map { speedMap[it] }, times.map { directionMap[it] })
+        WindSeries(
+            model,
+            windChartColor(model.id),
+            alignHourlyWindSpeed(hourly, times),
+            alignHourlyWindDirection(hourly, times)
+        )
     }.filter { item -> item.speeds.any { it != null && it.isFinite() } }
     if (series.isEmpty()) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
