@@ -273,8 +273,25 @@ private fun Home(state: WeatherUiState, city: String, temperatureUnit: Temperatu
    }
    Text("Minstens één model blijft actief. Je keuze wordt op dit apparaat bewaard.",color=muted,fontSize=11.sp)
   }
-  if(loading) Glass { Text("Modeldata ophalen…",color=muted); LinearProgressIndicator(Modifier.fillMaxWidth()) }
   val activeModels=models.filter { it.selected }
+  val freshCount=activeModels.count { it.forecast!=null && !it.usingCache }
+  val cachedCount=activeModels.count { it.forecast!=null && it.usingCache }
+  val unavailableCount=activeModels.count { it.forecast==null && it.error!=null }
+  val pendingCount=activeModels.count { it.forecast==null && it.error==null }
+  Glass {
+   Text("Datastatus",fontWeight=FontWeight.SemiBold)
+   Text("$freshCount van ${activeModels.size} geselecteerde modellen live",fontSize=14.sp,fontWeight=FontWeight.Medium)
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.weight(1f)) { Text("Live",color=muted,fontSize=11.sp); Text("$freshCount",fontSize=20.sp,fontWeight=FontWeight.Bold) }
+    Column(Modifier.weight(1f)) { Text("Cache",color=muted,fontSize=11.sp); Text("$cachedCount",fontSize=20.sp,fontWeight=FontWeight.Bold) }
+    Column(Modifier.weight(1f)) { Text("Geen data",color=muted,fontSize=11.sp); Text("$unavailableCount",fontSize=20.sp,fontWeight=FontWeight.Bold) }
+    if(loading && pendingCount>0) Column(Modifier.weight(1f)) { Text("In behandeling",color=muted,fontSize=11.sp); Text("$pendingCount",fontSize=20.sp,fontWeight=FontWeight.Bold) }
+   }
+   if(unavailableCount>0) Text("Een of meer modellen konden niet worden geladen. Bekijk de modelkaarten voor details.",color=muted,fontSize=11.sp)
+   else if(cachedCount>0) Text("Cachedata wordt gebruikt voor modellen waarvan de live update mislukte.",color=muted,fontSize=11.sp)
+   else if(loading) Text("Live gegevens worden bijgewerkt.",color=muted,fontSize=11.sp)
+   else Text("Alle geselecteerde modellen hebben live data.",color=muted,fontSize=11.sp)
+  }
   Glass { HourlyModelComparisonChart(activeModels, fahrenheit) }
   Glass { HourlyPrecipitationComparisonChart(activeModels) }
   ModelComparisonChart(activeModels, fahrenheit)
