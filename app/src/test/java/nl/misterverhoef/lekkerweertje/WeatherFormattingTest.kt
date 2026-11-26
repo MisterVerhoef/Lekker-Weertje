@@ -19,14 +19,18 @@ class WeatherFormattingTest {
   assertEquals("12°C",formatTemp(12.4,TemperatureUnit.Celsius));assertEquals("54°F",formatTemp(12.4,TemperatureUnit.Fahrenheit))
   assertEquals("32°F",formatTemp(0.0,TemperatureUnit.Fahrenheit));assertEquals("-1°C",formatTemp(-0.6,TemperatureUnit.Celsius))
  }
- @Test fun beaufortUsesStandardWindSpeedRanges() {\n  assertEquals(0,beaufort(0.0));assertEquals(0,beaufort(0.9));assertEquals(1,beaufort(1.0));assertEquals(1,beaufort(4.9));assertEquals(2,beaufort(5.0));assertEquals(3,beaufort(11.0));assertEquals(4,beaufort(19.0));assertEquals(5,beaufort(28.0));assertEquals(6,beaufort(38.0));assertEquals(7,beaufort(49.0));assertEquals(8,beaufort(61.0));assertEquals(9,beaufort(74.0));assertEquals(10,beaufort(88.0));assertEquals(11,beaufort(102.0));assertEquals(12,beaufort(117.0));\n }\n @Test fun windFormattingConvertsUnits() {
+ @Test fun beaufortUsesStandardWindSpeedRanges() {
+  assertEquals(0,beaufort(0.0));assertEquals(0,beaufort(0.9));assertEquals(1,beaufort(1.0));assertEquals(1,beaufort(4.9));assertEquals(2,beaufort(5.0));assertEquals(3,beaufort(11.0));assertEquals(4,beaufort(19.0));assertEquals(5,beaufort(28.0));assertEquals(6,beaufort(38.0));assertEquals(7,beaufort(49.0));assertEquals(8,beaufort(61.0));assertEquals(9,beaufort(74.0));assertEquals(10,beaufort(88.0));assertEquals(11,beaufort(102.0));assertEquals(12,beaufort(117.0));
+ }
+ @Test fun windFormattingConvertsUnits() {
   assertEquals("Bft 5",formatWind(36.0,WindUnit.Beaufort));assertEquals("36 km/u",formatWind(36.0,WindUnit.Kmh));assertEquals("10.0 m/s",formatWind(36.0,WindUnit.Ms));assertEquals("22.4 mph",formatWind(36.0,WindUnit.Mph))
  }
  @Test fun compassDirectionRoundsToEightPoints() {
   assertEquals("N",windDir(0));assertEquals("NO",windDir(45));assertEquals("O",windDir(90));assertEquals("Z",windDir(180));assertEquals("W",windDir(270));assertEquals("N",windDir(359));assertEquals("N",windDir(360));assertEquals("NO",windDir(405));assertEquals("NW",windDir(-23));assertEquals("N",windDir(-1))
  }
  @Test fun modelWindFormattingIncludesDirectionAndHandlesMissingValues() {
-  assertEquals("Bft 5 · NO",formatModelWind(36.0,45,WindUnit.Beaufort))\n  assertEquals("36 km/u · NO",formatModelWind(36.0,45,WindUnit.Kmh))
+  assertEquals("Bft 5 · NO",formatModelWind(36.0,45,WindUnit.Beaufort))
+  assertEquals("36 km/u · NO",formatModelWind(36.0,45,WindUnit.Kmh))
   assertEquals("10.0 m/s · Z",formatModelWind(36.0,180,WindUnit.Ms))
   assertEquals("22.4 mph",formatModelWind(36.0,null,WindUnit.Mph))
   assertEquals(null,formatModelWind(null,90,WindUnit.Kmh))
