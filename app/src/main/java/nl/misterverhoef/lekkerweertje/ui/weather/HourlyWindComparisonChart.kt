@@ -27,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import nl.misterverhoef.lekkerweertje.WindUnit
+import nl.misterverhoef.lekkerweertje.windDir
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -137,7 +138,7 @@ fun HourlyWindComparisonChart(models: List<ModelForecast>, windUnit: WindUnit) {
         series.forEach { item ->
             val raw = item.speeds.getOrNull(selectedIndex)?.takeIf { it.isFinite() }
             val speed = raw?.let { "%.1f".format(Locale.getDefault(), convertWindSpeed(it, windUnit)) + " $unit" } ?: "—"
-            val direction = item.directions.getOrNull(selectedIndex)?.let(::windCompass) ?: "richting onbekend"
+            val direction = item.directions.getOrNull(selectedIndex)?.let(::windDir ?: "richting onbekend"
             Text("\${item.model.title.substringBefore(" ")}: $speed · $direction", color = item.color, fontSize = 11.sp)
         }
         Text("Windrichting is de richting waaruit de wind waait. Modelverschillen zijn geen betrouwbaarheidsmarge.", color = windChartMuted, fontSize = 10.sp)
@@ -156,8 +157,4 @@ private fun convertWindSpeed(kmh: Double, unit: WindUnit): Double = when (unit) 
     WindUnit.Kmh -> kmh
     WindUnit.Ms -> kmh / 3.6
     WindUnit.Mph -> kmh / 1.609344
-}
-private fun windCompass(degrees: Int): String {
-    val directions = listOf("N", "NNO", "NO", "ONO", "O", "OZO", "ZO", "ZZO", "Z", "ZZW", "ZW", "WZW", "W", "WNW", "NW", "NNW")
-    return directions[((degrees % 360 + 360) % 360 + 11) / 22 % 16]
 }
