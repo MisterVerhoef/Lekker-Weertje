@@ -69,7 +69,9 @@ fun HourlyPrecipitationComparisonChart(models: List<ModelForecast>) {
                     Modifier.weight(1f).height(180.dp)
                         .pointerInput(times) {
                             detectTapGestures { tap ->
-                                val fraction = (tap.x / size.width).coerceIn(0f, 1f)
+                                val plotLeft = 4.dp.toPx()
+                                val plotRight = size.width - 4.dp.toPx()
+                                val fraction = ((tap.x - plotLeft) / (plotRight - plotLeft)).coerceIn(0f, 1f)
                                 selectedHour = (fraction * times.lastIndex).roundToInt()
                             }
                         }
