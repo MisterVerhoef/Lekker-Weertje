@@ -20,7 +20,8 @@ class DailyChartDataTest {
     }
 
     @Test fun convertsOnlyTemperatureValuesToFahrenheit() {
-        assertEquals(listOf(50.0, 68.0), dailyChartValues(daily(), DailyChartMetric.MinimumTemperature, fahrenheit = true))
+        assertEquals(listOf(35.6, 46.4), dailyChartValues(daily(), DailyChartMetric.MinimumTemperature, fahrenheit = true))
+        assertEquals(listOf(50.0, 68.0), dailyChartValues(daily(), DailyChartMetric.MaximumTemperature, fahrenheit = true)
         assertEquals(listOf(0.0, 4.25), dailyChartValues(daily(), DailyChartMetric.Precipitation, fahrenheit = true))
     }
 
