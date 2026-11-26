@@ -25,3 +25,14 @@ internal fun formatModelWind(speedKmh: Double?, directionDegrees: Int?, unit: Wi
  val speed = formatWind(speedKmh, unit)
  return directionDegrees?.let { "$speed · ${windDir(it)}" } ?: speed
 }
+
+internal fun formatDataAge(millis: Long?, nowMillis: Long = System.currentTimeMillis()): String = millis?.let {
+    val elapsed = (nowMillis - it).coerceAtLeast(0L)
+    val age = when {
+        elapsed < 60_000L -> "zojuist"
+        elapsed < 3_600_000L -> "${elapsed / 60_000L} min geleden"
+        elapsed < 86_400_000L -> "${elapsed / 3_600_000L} uur geleden"
+        else -> "${elapsed / 86_400_000L} dagen geleden"
+    }
+    if (elapsed >= 12 * 3_600_000L) "$age · mogelijk verouderd" else age
+} ?: "leeftijd onbekend"

@@ -2,6 +2,19 @@ package nl.misterverhoef.lekkerweertje
 import org.junit.Assert.assertEquals
 import org.junit.Test
 class WeatherFormattingTest {
+ @Test fun relativeDataAgeFormattingHandlesBoundariesAndFutureTimestamps() {
+  val now = 1_000_000_000L
+  assertEquals("leeftijd onbekend", formatDataAge(null, now))
+  assertEquals("zojuist", formatDataAge(now, now))
+  assertEquals("zojuist", formatDataAge(now - 59_999L, now))
+  assertEquals("1 min geleden", formatDataAge(now - 60_000L, now))
+  assertEquals("59 min geleden", formatDataAge(now - 3_599_999L, now))
+  assertEquals("1 uur geleden", formatDataAge(now - 3_600_000L, now))
+  assertEquals("11 uur geleden", formatDataAge(now - 11 * 3_600_000L, now))
+  assertEquals("12 uur geleden · mogelijk verouderd", formatDataAge(now - 12 * 3_600_000L, now))
+  assertEquals("1 dagen geleden · mogelijk verouderd", formatDataAge(now - 24 * 3_600_000L, now))
+  assertEquals("zojuist", formatDataAge(now + 10_000L, now))
+ }
  @Test fun temperatureFormattingRoundsAndConverts() {
   assertEquals("12°C",formatTemp(12.4,TemperatureUnit.Celsius));assertEquals("54°F",formatTemp(12.4,TemperatureUnit.Fahrenheit))
   assertEquals("32°F",formatTemp(0.0,TemperatureUnit.Fahrenheit));assertEquals("-1°C",formatTemp(-0.6,TemperatureUnit.Celsius))
