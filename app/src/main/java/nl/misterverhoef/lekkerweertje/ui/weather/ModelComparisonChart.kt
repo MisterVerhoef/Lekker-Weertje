@@ -33,7 +33,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -137,6 +139,14 @@ fun ModelComparisonChart(models: List<ModelForecast>, fahrenheit: Boolean = fals
                         }
                         .semantics {
                             contentDescription = "${chartMetricDescription(selectedMetric)} grafiek. Geselecteerde dag: $dateLabel. Tik op de grafiek of gebruik de dagknoppen eronder om de dag te kiezen."
+                            customActions = listOf(
+                                CustomAccessibilityAction("Vorige dag") {
+                                    if (safeSelectedDay <= 0) false else { selectedDay = safeSelectedDay - 1; true }
+                                },
+                                CustomAccessibilityAction("Volgende dag") {
+                                    if (safeSelectedDay >= dayCount - 1) false else { selectedDay = safeSelectedDay + 1; true }
+                                }
+                            )
                         }
                 ) {
                     val left = 8.dp.toPx()
