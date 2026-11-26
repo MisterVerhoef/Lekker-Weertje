@@ -25,7 +25,7 @@ class HourlyChartDataTest {
 
     @Test fun calculatesSpreadForRequestedHourAndIgnoresMissingOrNonFiniteValues() {
         val spread = calculateHourlyModelSpread(listOf(listOf(10.0, 11.0), listOf(14.0, 12.0), listOf(null, 13.0), listOf(Double.NaN)), 0)
-        assertEquals(3, spread?.modelCount)
+        assertEquals(2, spread?.modelCount)
         assertEquals(10.0, spread?.minimum ?: Double.NaN, 0.0)
         assertEquals(14.0, spread?.maximum ?: Double.NaN, 0.0)
         assertEquals(12.0, spread?.average ?: Double.NaN, 0.0)
