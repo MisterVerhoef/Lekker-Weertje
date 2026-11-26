@@ -64,7 +64,7 @@ internal fun HourlyWindComparisonChart(models: List<ModelForecast>, windUnit: Wi
     val converted = series.flatMap { it.speeds.filterNotNull().filter(Double::isFinite) }.map { convertWindSpeed(it, windUnit) }
     val minimum = floor((converted.minOrNull() ?: 0.0)).toInt().coerceAtLeast(0)
     val maximum = ceil((converted.maxOrNull() ?: 1.0) + 1.0).toInt().coerceAtLeast(minimum + 1)
-    val unit = when (windUnit) { WindUnit.Kmh -> "km/u"; WindUnit.Ms -> "m/s"; WindUnit.Mph -> "mph" }
+    val unit = when (windUnit) { WindUnit.Beaufort -> "Bft"; WindUnit.Kmh -> "km/u"; WindUnit.Ms -> "m/s"; WindUnit.Mph -> "mph" }
     var selectedHour by remember(times) { mutableIntStateOf(0) }
     val selectedIndex = selectedHour.coerceIn(0, times.lastIndex)
     val timeLabel = runCatching { LocalDateTime.parse(times[selectedIndex]).format(DateTimeFormatter.ofPattern("HH:mm")) }.getOrDefault("--:--")
@@ -154,6 +154,7 @@ private fun windChartColor(id: String): Color = when (id) {
     else -> windChartMuted
 }
 private fun convertWindSpeed(kmh: Double, unit: WindUnit): Double = when (unit) {
+    WindUnit.Beaufort -> nl.misterverhoef.lekkerweertje.beaufort(kmh).toDouble()
     WindUnit.Kmh -> kmh
     WindUnit.Ms -> kmh / 3.6
     WindUnit.Mph -> kmh / 1.609344
