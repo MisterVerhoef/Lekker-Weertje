@@ -60,7 +60,7 @@ class DailyChartDataTest {
         val model = daily(maximum = listOf(null, 12.0, Double.NaN, 14.0), minimum = listOf(Double.NEGATIVE_INFINITY, 3.0, 1.0, 2.0))
             .copy(time = listOf("2026-11-26", "2026-11-26", "2026-11-27", "2026-11-27"))
         val dates = listOf("2026-11-26", "2026-11-27")
-        assertEquals(listOf(12.0, null), alignDailyChartValues(model, DailyChartMetric.MaximumTemperature, dates))
+        assertEquals(listOf(12.0, 14.0), alignDailyChartValues(model, DailyChartMetric.MaximumTemperature, dates))
         assertEquals(listOf(3.0, 1.0), alignDailyChartValues(model, DailyChartMetric.MinimumTemperature, dates))
     }
 
