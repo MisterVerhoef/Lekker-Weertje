@@ -17,7 +17,7 @@ class WeatherFormattingTest {
   assertEquals("zojuist", formatDataAge(now + 10_000L, now))
  }
  @Test fun relativeDataAgeHandlesExtremeTimestampOverflowSafely() {
-  assertEquals("12 uur geleden · mogelijk verouderd", formatDataAge(Long.MIN_VALUE, Long.MAX_VALUE))
+  assertEquals("${Long.MAX_VALUE / 86_400_000L} dagen geleden · mogelijk verouderd", formatDataAge(Long.MIN_VALUE, Long.MAX_VALUE))
   assertEquals("zojuist", formatDataAge(Long.MAX_VALUE, Long.MIN_VALUE))
   assertEquals("zojuist", formatDataAge(Long.MIN_VALUE, Long.MIN_VALUE))
  }
