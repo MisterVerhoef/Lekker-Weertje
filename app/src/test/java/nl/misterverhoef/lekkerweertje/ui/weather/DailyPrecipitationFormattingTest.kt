@@ -11,6 +11,7 @@ class DailyPrecipitationFormattingTest {
         try {
             Locale.setDefault(Locale.US)
             assertEquals("0.0 mm", formatDailyPrecipitation(0.0))
+            assertEquals("0.0 mm", formatDailyPrecipitation(-0.0))
             assertEquals("1.3 mm", formatDailyPrecipitation(1.26))
             assertEquals("12.5 inch", formatDailyPrecipitation(12.5, "inch"))
             assertEquals("12.5 mm", formatDailyPrecipitation(12.5, " mm "))
