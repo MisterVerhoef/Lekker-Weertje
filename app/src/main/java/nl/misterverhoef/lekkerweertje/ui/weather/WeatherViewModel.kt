@@ -14,6 +14,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+internal class LatestForecastRequest {
+    private var generation = 0
+
+    fun begin(): Int = ++generation
+
+    fun isCurrent(requestId: Int): Boolean = requestId == generation
+}
+
 data class ModelForecast(
     val id: String,
     val title: String,
@@ -43,6 +51,8 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
     val state: StateFlow<WeatherUiState> = _state.asStateFlow()
     private var latitude = 52.0907
     private var longitude = 5.1214
+    private val latestForecastRequest = LatestForecastRequest()
+    private var forecastRefreshJob: Job? = null
     private var modelRefreshJob: Job? = null
 
     private val modelCatalog = listOf(
@@ -70,12 +80,15 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
     fun refresh(latitude: Double = this.latitude, longitude: Double = this.longitude, label: String = _state.value.locationLabel) {
         this.latitude = latitude
         this.longitude = longitude
-        viewModelScope.launch {
+        val requestId = latestForecastRequest.begin()
+        forecastRefreshJob?.cancel()
+        forecastRefreshJob = viewModelScope.launch {
             val cachedMain = repository.cached(latitude, longitude)
             val cachedModels = modelCatalog.map { (id, title, description) ->
                 val cached = repository.cached(latitude, longitude, id)
                 ModelForecast(id, title, description, cached?.forecast, usingCache = cached != null, updatedAtMillis = cached?.savedAtMillis, selected = id in selectedModelIds())
             }
+            if (!latestForecastRequest.isCurrent(requestId)) return@launch
             _state.value = WeatherUiState(
                 loading = true,
                 forecast = cachedMain?.forecast,
@@ -88,6 +101,7 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
             refreshModels()
             try {
                 val result = repository.load(latitude, longitude)
+                if (!latestForecastRequest.isCurrent(requestId)) return@launch
                 _state.value = _state.value.copy(
                     loading = false,
                     forecast = result,
@@ -98,12 +112,14 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.value = _state.value.copy(
-                    loading = false,
-                    error = e.localizedMessage ?: "Verbinding maken is niet gelukt.",
-                    usingCache = cachedMain != null,
-                    lastUpdatedMillis = cachedMain?.savedAtMillis
-                )
+                if (latestForecastRequest.isCurrent(requestId)) {
+                    _state.value = _state.value.copy(
+                        loading = false,
+                        error = e.localizedMessage ?: "Verbinding maken is niet gelukt.",
+                        usingCache = cachedMain != null,
+                        lastUpdatedMillis = cachedMain?.savedAtMillis
+                    )
+                }
             }
         }
     }
