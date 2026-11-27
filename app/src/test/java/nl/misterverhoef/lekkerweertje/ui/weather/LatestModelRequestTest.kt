@@ -23,4 +23,16 @@ class LatestModelRequestTest {
         assertTrue(tracker.isCurrent(request))
         assertTrue(tracker.isCurrent(request))
     }
+
+    @Test
+    fun rapidRefreshesKeepOnlyMostRecentRequestCurrent() {
+        val tracker = LatestModelRequest()
+        val first = tracker.begin()
+        val second = tracker.begin()
+        val third = tracker.begin()
+
+        assertFalse(tracker.isCurrent(first))
+        assertFalse(tracker.isCurrent(second))
+        assertTrue(tracker.isCurrent(third))
+    }
 }
