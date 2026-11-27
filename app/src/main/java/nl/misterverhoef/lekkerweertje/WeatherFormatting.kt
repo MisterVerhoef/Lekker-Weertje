@@ -3,7 +3,12 @@ import java.util.Locale
 import kotlin.math.roundToInt
 internal enum class TemperatureUnit { Celsius, Fahrenheit }
 internal enum class WindUnit { Beaufort, Kmh, Mph, Ms }
-internal fun formatTemp(celsius: Double, unit: TemperatureUnit): String = if (unit == TemperatureUnit.Fahrenheit) "${((celsius * 9 / 5) + 32).roundToInt()}°F" else "${celsius.roundToInt()}°C"
+internal fun formatTemp(celsius: Double, unit: TemperatureUnit): String {
+    if (!celsius.isFinite()) return "—"
+    val value = if (unit == TemperatureUnit.Fahrenheit) (celsius * 9 / 5) + 32 else celsius
+    if (!value.isFinite()) return "—"
+    return if (unit == TemperatureUnit.Fahrenheit) "${value.roundToInt()}°F" else "${value.roundToInt()}°C"
+}
 internal fun beaufort(kmh: Double): Int = when {
  !kmh.isFinite() || kmh < 0.0 -> 0
  kmh < 1.0 -> 0
@@ -20,11 +25,21 @@ internal fun beaufort(kmh: Double): Int = when {
  kmh < 117.0 -> 11
  else -> 12
 }
-internal fun formatWind(kmh: Double, unit: WindUnit): String = when (unit) {
- WindUnit.Beaufort -> "Bft ${beaufort(kmh)}"
- WindUnit.Kmh -> "${kmh.roundToInt()} km/u"
- WindUnit.Ms -> String.format(Locale.getDefault(), "%.1f m/s", kmh / 3.6)
- WindUnit.Mph -> String.format(Locale.getDefault(), "%.1f mph", kmh / 1.609344)
+internal fun formatWind(kmh: Double, unit: WindUnit): String {
+ if (!kmh.isFinite() || kmh < 0.0) return "—"
+ val converted = when (unit) {
+  WindUnit.Beaufort -> beaufort(kmh).toDouble()
+  WindUnit.Kmh -> kmh
+  WindUnit.Ms -> kmh / 3.6
+  WindUnit.Mph -> kmh / 1.609344
+ }
+ if (!converted.isFinite()) return "—"
+ return when (unit) {
+  WindUnit.Beaufort -> "Bft ${converted.roundToInt()}"
+  WindUnit.Kmh -> "${converted.roundToInt()} km/u"
+  WindUnit.Ms -> String.format(Locale.getDefault(), "%.1f m/s", converted)
+  WindUnit.Mph -> String.format(Locale.getDefault(), "%.1f mph", converted)
+ }
 }
 internal fun windDir(deg: Int): String {
     val normalized = ((deg % 360) + 360) % 360
@@ -41,8 +56,9 @@ internal fun wmoEmoji(code:Int?):String = when(code) {
 }
 
 internal fun formatModelWind(speedKmh: Double?, directionDegrees: Int?, unit: WindUnit): String? {
- if (speedKmh == null || !speedKmh.isFinite()) return null
+ if (speedKmh == null || !speedKmh.isFinite() || speedKmh < 0.0) return null
  val speed = formatWind(speedKmh, unit)
+ if (speed == "—") return null
  return directionDegrees?.let { "$speed · ${windDir(it)}" } ?: speed
 }
 
