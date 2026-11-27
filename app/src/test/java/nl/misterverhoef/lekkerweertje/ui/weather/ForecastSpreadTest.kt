@@ -2,6 +2,7 @@ package nl.misterverhoef.lekkerweertje.ui.weather
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ForecastSpreadTest {
@@ -24,5 +25,18 @@ class ForecastSpreadTest {
         assertEquals(1, result?.modelCount)
         assertEquals(0.0, result?.range ?: -1.0, 0.001)
         assertEquals(7.5, result?.average ?: 0.0, 0.001)
+    }
+
+    @Test fun averageDoesNotOverflowWhenFiniteInputsHaveLargeMagnitude() {
+        val positive = calculateForecastSpread(listOf(Double.MAX_VALUE, Double.MAX_VALUE))
+        assertTrue(positive?.average?.isFinite() == true)
+        assertEquals(Double.MAX_VALUE, positive?.average ?: 0.0, 0.0)
+
+        val negative = calculateForecastSpread(listOf(-Double.MAX_VALUE, -Double.MAX_VALUE))
+        assertTrue(negative?.average?.isFinite() == true)
+        assertEquals(-Double.MAX_VALUE, negative?.average ?: 0.0, 0.0)
+
+        val mixed = calculateForecastSpread(listOf(Double.MAX_VALUE, -Double.MAX_VALUE))
+        assertEquals(0.0, mixed?.average ?: Double.NaN, 0.0)
     }
 }
