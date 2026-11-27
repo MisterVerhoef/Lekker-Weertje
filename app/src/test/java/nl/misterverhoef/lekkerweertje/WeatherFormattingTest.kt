@@ -16,6 +16,11 @@ class WeatherFormattingTest {
   assertEquals("2 dagen geleden · mogelijk verouderd", formatDataAge(now - 48 * 3_600_000L, now))
   assertEquals("zojuist", formatDataAge(now + 10_000L, now))
  }
+ @Test fun relativeDataAgeHandlesExtremeTimestampOverflowSafely() {
+  assertEquals("12 uur geleden · mogelijk verouderd", formatDataAge(Long.MIN_VALUE, Long.MAX_VALUE))
+  assertEquals("zojuist", formatDataAge(Long.MAX_VALUE, Long.MIN_VALUE))
+  assertEquals("zojuist", formatDataAge(Long.MIN_VALUE, Long.MIN_VALUE))
+ }
  @Test fun temperatureFormattingRoundsAndConverts() {
   assertEquals("12°C",formatTemp(12.4,TemperatureUnit.Celsius));assertEquals("54°F",formatTemp(12.4,TemperatureUnit.Fahrenheit))
   assertEquals("32°F",formatTemp(0.0,TemperatureUnit.Fahrenheit));assertEquals("-1°C",formatTemp(-0.6,TemperatureUnit.Celsius))
