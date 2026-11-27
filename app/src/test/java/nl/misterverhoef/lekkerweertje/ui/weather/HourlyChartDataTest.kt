@@ -22,7 +22,7 @@ class HourlyChartDataTest {
 
     @Test fun nextHourlyWindowAcceptsCurrentHourAndLimitCannotBeNegative() {
         val hourly = HourlyWeather(listOf("2026-11-26T10:00", "2026-11-26T11:00"), null, null, null, null, null, null)
-        assertEquals(listOf("2026-11-26T10:00"), mergeNextHourlyChartTimes(listOf(hourly), LocalDateTime.parse("2026-11-26T10:00"), 1)
+        assertEquals(listOf("2026-11-26T10:00"), mergeNextHourlyChartTimes(listOf(hourly), LocalDateTime.parse("2026-11-26T10:00"), 1))
         assertEquals(emptyList<String>(), mergeNextHourlyChartTimes(listOf(hourly), LocalDateTime.parse("2026-11-26T09:00"), -1))
     }
 
@@ -60,7 +60,7 @@ class HourlyChartDataTest {
 
     @Test fun filtersInvalidValuesAndConvertsToFahrenheit() {
         val hourly = HourlyWeather(listOf("2026-11-26T09:00", "2026-11-26T10:00", "invalid"), listOf(0.0, Double.NaN, 4.0), null, null, null, null, null)
-        assertEquals(listOf(32.0, null, null), alignHourlyTemperatureValues(hourly, listOf("2026-11-26T09:00", "2026-11-26T10:00", "2026-11-26T11:00"), fahrenheit = true)
+        assertEquals(listOf(32.0, null, null), alignHourlyTemperatureValues(hourly, listOf("2026-11-26T09:00", "2026-11-26T10:00", "2026-11-26T11:00"), fahrenheit = true))
         assertEquals(listOf(null, null), alignHourlyTemperatureValues(null, listOf("2026-11-26T09:00", "2026-11-26T10:00")))
     }
 
