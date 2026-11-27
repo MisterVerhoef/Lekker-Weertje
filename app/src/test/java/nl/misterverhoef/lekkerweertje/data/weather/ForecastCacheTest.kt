@@ -10,6 +10,35 @@ import org.junit.Test
 
 class ForecastCacheTest {
     @Test
+    fun cacheTimestampRejectsValuesTooFarInTheFuture() {
+        val now = 1_000_000L
+        assertTrue(isValidCacheTimestamp(now, now))
+        assertTrue(isValidCacheTimestamp(now + CACHE_FUTURE_TIMESTAMP_TOLERANCE_MILLIS, now))
+        assertFalse(isValidCacheTimestamp(now + CACHE_FUTURE_TIMESTAMP_TOLERANCE_MILLIS + 1L, now))
+        assertFalse(isValidCacheTimestamp(0L, now))
+        assertFalse(isValidCacheTimestamp(-1L, now))
+    }
+
+    @Test
+    fun cachedForecastWithFutureTimestampBeyondToleranceIsRejected() {
+        val futureTimestamp = System.currentTimeMillis() + CACHE_FUTURE_TIMESTAMP_TOLERANCE_MILLIS + 1L
+        val json = Gson().toJson(CachedForecast(
+            ForecastResponse(
+                current = CurrentWeather("2026-11-25T16:00", 12.4, 11.1, 0.2, 3, 14.0, 210),
+                hourly = null,
+                daily = null,
+                currentUnits = null,
+                hourlyUnits = null,
+                dailyUnits = null,
+                timezone = "Europe/Amsterdam"
+            ),
+            futureTimestamp
+        ))
+        assertNull(parseCachedForecast(json))
+    }
+
+
+    @Test
     fun cachedForecastJsonRoundTripsForecastAndTimestamp() {
         val response = ForecastResponse(
             current = CurrentWeather("2026-11-25T16:00", 12.4, 11.1, 0.2, 3, 14.0, 210),
