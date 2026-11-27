@@ -24,18 +24,38 @@ class ForecastCacheTest {
         val restored = parseCachedForecast(Gson().toJson(original))
 
         assertEquals(original.savedAtMillis, restored?.savedAtMillis)
-        assertEquals(original.forecast.current?.time, restored?.forecast?.current?.time)
-        assertEquals(12.4, restored?.forecast?.current?.temperature ?: 0.0, 0.001)
-        assertEquals("Europe/Amsterdam", restored?.forecast?.timezone)
+        assertEquals(original.forecast.current?.time, restored?.forecast.current?.time)
+        assertEquals(12.4, restored?.forecast.current?.temperature ?: 0.0, 0.001)
+        assertEquals("Europe/Amsterdam", restored?.forecast.timezone)
     }
 
     @Test
-    fun malformedOrIncompleteCacheJsonIsRejected() {
+    fun malformedIncompleteAndEmptyForecastCacheJsonIsRejected() {
         assertNull(parseCachedForecast("not json"))
         assertNull(parseCachedForecast("{}"))
         assertNull(parseCachedForecast("""{"forecast":null,"savedAtMillis":123}"""))
+        assertNull(parseCachedForecast("""{"forecast":{},"savedAtMillis":123}"""))
+        assertNull(parseCachedForecast("""{"forecast":{"current":{},"hourly":{"time":[]},"daily":{"time":[]}},"savedAtMillis":123}"""))
         assertNull(parseCachedForecast("""{"forecast":{},"savedAtMillis":0}"""))
         assertNull(parseCachedForecast("""{"forecast":{},"savedAtMillis":"invalid"}"""))
+    }
+
+    @Test
+    fun cacheAcceptsForecastWithHourlyOrDailyTimeData() {
+        val hourlyForecast = ForecastResponse(
+            current = null,
+            hourly = HourlyWeather(listOf("2026-11-25T16:00"), null, null, null, null, null, null),
+            daily = null,
+            currentUnits = null,
+            hourlyUnits = null,
+            dailyUnits = null,
+            timezone = "Europe/Amsterdam"
+        )
+        assertTrue(hasUsableForecastData(hourlyForecast))
+        assertNotEquals(null, parseCachedForecast(Gson().toJson(CachedForecast(hourlyForecast, 123L))))
+
+        val dailyForecast = hourlyForecast.copy(hourly = null, daily = DailyWeather(listOf("2026-11-25"), null, null, null, null, null))
+        assertTrue(hasUsableForecastData(dailyForecast))
     }
 
     @Test
