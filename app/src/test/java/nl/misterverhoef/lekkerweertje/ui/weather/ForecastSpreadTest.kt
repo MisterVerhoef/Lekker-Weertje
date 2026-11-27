@@ -39,4 +39,19 @@ class ForecastSpreadTest {
         val mixed = calculateForecastSpread(listOf(Double.MAX_VALUE, -Double.MAX_VALUE))
         assertEquals(0.0, mixed?.average ?: Double.NaN, 0.0)
     }
+
+    @Test fun averagePreservesSubnormalValuesThatWouldUnderflowWhenDividedFirst() {
+        val smallest = Double.MIN_VALUE
+        val sameValues = calculateForecastSpread(listOf(smallest, smallest))
+        assertEquals(smallest, sameValues?.average ?: 0.0, 0.0)
+
+        val uneven = calculateForecastSpread(listOf(smallest, smallest * 2.0))
+        assertEquals(smallest * 2.0, uneven?.average ?: 0.0, 0.0)
+    }
+
+    @Test fun scaledAverageRemainsFiniteForLargeMixedInputs() {
+        val result = calculateForecastSpread(listOf(Double.MAX_VALUE, Double.MAX_VALUE, -Double.MAX_VALUE))
+        assertTrue(result?.average?.isFinite() == true)
+        assertEquals(Double.MAX_VALUE / 3.0, result?.average ?: 0.0, Double.MAX_VALUE * 1e-15)
+    }
 }
