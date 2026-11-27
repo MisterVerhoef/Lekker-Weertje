@@ -63,7 +63,7 @@ internal fun formatModelWind(speedKmh: Double?, directionDegrees: Int?, unit: Wi
 }
 
 internal fun formatDataAge(millis: Long?, nowMillis: Long = System.currentTimeMillis()): String = millis?.let {
-    val elapsed = (nowMillis - it).coerceAtLeast(0L)
+    val elapsed = if (it >= nowMillis) 0L else runCatching { Math.subtractExact(nowMillis, it) }.getOrDefault(Long.MAX_VALUE)
     val age = when {
         elapsed < 60_000L -> "zojuist"
         elapsed < 3_600_000L -> "${elapsed / 60_000L} min geleden"
