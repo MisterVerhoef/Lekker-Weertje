@@ -14,8 +14,9 @@ internal fun isValidForecastCoordinates(latitude: Double, longitude: Double): Bo
         latitude in -90.0..90.0 && longitude in -180.0..180.0
 
 internal fun forecastCacheKey(latitude: Double, longitude: Double, model: String?): String {
-    val lat = String.format(Locale.US, "%.4f", latitude)
-    val lon = String.format(Locale.US, "%.4f", longitude)
+    // Five decimal places keeps cache entries distinct to roughly one-meter precision.
+    val lat = String.format(Locale.US, "%.5f", latitude)
+    val lon = String.format(Locale.US, "%.5f", longitude)
     return "forecast_${lat}_${lon}_${model ?: "best"}"
 }
 
