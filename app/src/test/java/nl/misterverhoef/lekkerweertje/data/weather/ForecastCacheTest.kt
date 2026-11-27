@@ -29,13 +29,15 @@ class ForecastCacheTest {
     }
 
     @Test
-    fun cacheKeySeparatesLocationsAndModelRuns() {
+    fun cacheKeySeparatesLocationsAndModelRunsAtFiveDecimalPrecision() {
         val main = forecastCacheKey(52.0907, 5.1214, null)
-        val sameRoundedLocation = forecastCacheKey(52.09071, 5.12141, null)
+        val sameRoundedLocation = forecastCacheKey(52.090704, 5.121404, null)
+        val nearbyLocation = forecastCacheKey(52.09076, 5.12146, null)
         val icon = forecastCacheKey(52.0907, 5.1214, "icon_eu")
         val brussels = forecastCacheKey(50.8503, 4.3517, null)
 
         assertEquals(main, sameRoundedLocation)
+        assertNotEquals(main, nearbyLocation)
         assertNotEquals(main, icon)
         assertNotEquals(main, brussels)
     }
