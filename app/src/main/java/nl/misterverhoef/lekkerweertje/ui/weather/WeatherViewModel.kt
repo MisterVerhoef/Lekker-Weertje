@@ -22,6 +22,14 @@ internal class LatestForecastRequest {
     fun isCurrent(requestId: Int): Boolean = requestId == generation
 }
 
+internal class LatestModelRequest {
+    private var generation = 0
+
+    fun begin(): Int = ++generation
+
+    fun isCurrent(requestId: Int): Boolean = requestId == generation
+}
+
 data class ModelForecast(
     val id: String,
     val title: String,
@@ -52,6 +60,7 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
     private var latitude = 52.0907
     private var longitude = 5.1214
     private val latestForecastRequest = LatestForecastRequest()
+    private val latestModelRequest = LatestModelRequest()
     private var forecastRefreshJob: Job? = null
     private var modelRefreshJob: Job? = null
 
@@ -127,20 +136,24 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
     fun refreshSelectedModels() = refreshModels()
 
     private fun refreshModels() {
+        val requestId = latestModelRequest.begin()
+        val requestLatitude = latitude
+        val requestLongitude = longitude
         modelRefreshJob?.cancel()
         modelRefreshJob = viewModelScope.launch {
             val selectedIds = selectedModelIds()
             val cachedModels = modelCatalog.map { (id, title, description) ->
-                val cached = repository.cached(latitude, longitude, id)
+                val cached = repository.cached(requestLatitude, requestLongitude, id)
                 ModelForecast(id, title, description, cached?.forecast, usingCache = cached != null, updatedAtMillis = cached?.savedAtMillis, selected = id in selectedIds)
             }
+            if (!latestModelRequest.isCurrent(requestId)) return@launch
             _state.value = _state.value.copy(modelsLoading = true, models = cachedModels)
             val jobs = modelCatalog.map { (id, title, description) ->
                 async {
                     val cached = cachedModels.first { it.id == id }
                     if (id !in selectedIds) return@async cached
                     try {
-                        val result = repository.loadModel(latitude, longitude, id)
+                        val result = repository.loadModel(requestLatitude, requestLongitude, id)
                         ModelForecast(id, title, description, result, updatedAtMillis = System.currentTimeMillis(), selected = true)
                     } catch (e: CancellationException) {
                         throw e
@@ -151,7 +164,9 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
             }
             try {
                 val updated = jobs.awaitAll()
-                _state.value = _state.value.copy(modelsLoading = false, models = updated)
+                if (latestModelRequest.isCurrent(requestId)) {
+                    _state.value = _state.value.copy(modelsLoading = false, models = updated)
+                }
             } catch (e: CancellationException) {
                 throw e
             }

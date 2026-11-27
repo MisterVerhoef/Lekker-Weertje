@@ -1,0 +1,26 @@
+package nl.misterverhoef.lekkerweertje.ui.weather
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class LatestModelRequestTest {
+    @Test
+    fun newerModelRefreshInvalidatesOlderRequest() {
+        val tracker = LatestModelRequest()
+        val first = tracker.begin()
+        val second = tracker.begin()
+
+        assertFalse(tracker.isCurrent(first))
+        assertTrue(tracker.isCurrent(second))
+    }
+
+    @Test
+    fun currentModelRefreshRemainsValidUntilAnotherBegins() {
+        val tracker = LatestModelRequest()
+        val request = tracker.begin()
+
+        assertTrue(tracker.isCurrent(request))
+        assertTrue(tracker.isCurrent(request))
+    }
+}
