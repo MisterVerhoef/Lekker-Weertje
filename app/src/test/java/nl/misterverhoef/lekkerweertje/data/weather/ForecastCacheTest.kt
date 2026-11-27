@@ -70,9 +70,9 @@ class ForecastCacheTest {
         val restored = parseCachedForecast(Gson().toJson(original))
 
         assertEquals(original.savedAtMillis, restored?.savedAtMillis)
-        assertEquals(original.forecast.current?.time, restored?.forecast.current?.time)
-        assertEquals(12.4, restored?.forecast.current?.temperature ?: 0.0, 0.001)
-        assertEquals("Europe/Amsterdam", restored?.forecast.timezone)
+        assertEquals(original.forecast.current?.time, restored?.forecast?.current?.time)
+        assertEquals(12.4, restored?.forecast?.current?.temperature ?: 0.0, 0.001)
+        assertEquals("Europe/Amsterdam", restored?.forecast?.timezone)
     }
 
     @Test
