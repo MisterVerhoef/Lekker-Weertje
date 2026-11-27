@@ -12,7 +12,8 @@ class WeatherFormattingTest {
   assertEquals("1 uur geleden", formatDataAge(now - 3_600_000L, now))
   assertEquals("11 uur geleden", formatDataAge(now - 11 * 3_600_000L, now))
   assertEquals("12 uur geleden · mogelijk verouderd", formatDataAge(now - 12 * 3_600_000L, now))
-  assertEquals("1 dagen geleden · mogelijk verouderd", formatDataAge(now - 24 * 3_600_000L, now))
+  assertEquals("1 dag geleden · mogelijk verouderd", formatDataAge(now - 24 * 3_600_000L, now))
+  assertEquals("2 dagen geleden · mogelijk verouderd", formatDataAge(now - 48 * 3_600_000L, now))
   assertEquals("zojuist", formatDataAge(now + 10_000L, now))
  }
  @Test fun temperatureFormattingRoundsAndConverts() {

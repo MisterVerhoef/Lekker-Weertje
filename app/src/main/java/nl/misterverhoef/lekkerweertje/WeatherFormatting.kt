@@ -68,7 +68,10 @@ internal fun formatDataAge(millis: Long?, nowMillis: Long = System.currentTimeMi
         elapsed < 60_000L -> "zojuist"
         elapsed < 3_600_000L -> "${elapsed / 60_000L} min geleden"
         elapsed < 86_400_000L -> "${elapsed / 3_600_000L} uur geleden"
-        else -> "${elapsed / 86_400_000L} dagen geleden"
+        else -> {
+            val days = elapsed / 86_400_000L
+            "${days} ${if (days == 1L) "dag" else "dagen"} geleden"
+        }
     }
     if (elapsed >= 12 * 3_600_000L) "$age · mogelijk verouderd" else age
 } ?: "leeftijd onbekend"
