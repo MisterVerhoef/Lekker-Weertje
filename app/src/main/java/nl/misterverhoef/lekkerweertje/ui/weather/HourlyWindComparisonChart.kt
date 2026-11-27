@@ -134,7 +134,7 @@ internal fun HourlyWindComparisonChart(models: List<ModelForecast>, windUnit: Wi
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            listOf(0, 6, 12, 18, times.lastIndex).distinct().forEach { index ->
+            hourlyChartLabelIndices(times.size).forEach { index ->
                 Text(runCatching { LocalDateTime.parse(times[index]).format(DateTimeFormatter.ofPattern("HH:mm")) }.getOrDefault("--:--"), color = windChartMuted, fontSize = 10.sp)
             }
         }

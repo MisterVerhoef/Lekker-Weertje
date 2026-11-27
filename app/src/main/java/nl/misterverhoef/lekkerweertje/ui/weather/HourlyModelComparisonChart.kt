@@ -114,7 +114,7 @@ fun HourlyModelComparisonChart(models: List<ModelForecast>, fahrenheit: Boolean)
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            listOf(0, 6, 12, 18, times.lastIndex).distinct().forEach { index ->
+            hourlyChartLabelIndices(times.size).forEach { index ->
                 val label = runCatching { LocalDateTime.parse(times[index]).format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")) }.getOrDefault("--:--")
                 Text(label, color = hourlyMuted, fontSize = 10.sp)
             }

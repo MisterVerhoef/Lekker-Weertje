@@ -12,6 +12,14 @@ fun mergeHourlyChartTimes(hourlies: Iterable<HourlyWeather?>): List<String> =
         .sorted()
 
 
+/** Returns safe, evenly distributed label indices for whatever hourly data is available. */
+fun hourlyChartLabelIndices(timeCount: Int, labelCount: Int = 5): List<Int> {
+    if (timeCount <= 0 || labelCount <= 0) return emptyList()
+    val count = minOf(timeCount, labelCount)
+    if (count == 1) return listOf(0)
+    return (0 until count).map { index -> index * (timeCount - 1) / (count - 1) }.distinct()
+}
+
 /** Returns the next forecast hours from the current hour in the forecast's local timezone. */
 fun mergeNextHourlyChartTimes(
     hourlies: Iterable<HourlyWeather?>,

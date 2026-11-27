@@ -122,7 +122,7 @@ fun HourlyPrecipitationComparisonChart(models: List<ModelForecast>) {
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                listOf(0, 6, 12, 18, times.lastIndex).distinct().forEach { index ->
+                hourlyChartLabelIndices(times.size).forEach { index ->
                     Text(runCatching { LocalDateTime.parse(times[index]).format(DateTimeFormatter.ofPattern("HH:mm")) }.getOrDefault("--:--"), color = hourlyPrecipMuted, fontSize = 10.sp)
                 }
             }

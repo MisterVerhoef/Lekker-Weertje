@@ -26,6 +26,16 @@ class HourlyChartDataTest {
         assertEquals(emptyList<String>(), mergeNextHourlyChartTimes(listOf(hourly), LocalDateTime.parse("2026-11-26T09:00"), -1))
     }
 
+    @Test fun hourlyChartLabelIndicesRemainSafeForShortOrPartialForecasts() {
+        assertEquals(emptyList<Int>(), hourlyChartLabelIndices(0))
+        assertEquals(listOf(0), hourlyChartLabelIndices(1))
+        assertEquals(listOf(0, 1), hourlyChartLabelIndices(2))
+        assertEquals(listOf(0, 1, 2), hourlyChartLabelIndices(3))
+        assertEquals(listOf(0, 5, 11, 17, 23), hourlyChartLabelIndices(24))
+        assertEquals(listOf(0, 3), hourlyChartLabelIndices(4, 2))
+        assertEquals(emptyList<Int>(), hourlyChartLabelIndices(24, 0))
+    }
+
     @Test fun forecastLocalNowUsesFallbackForInvalidOrMissingTimezone() {
         val fallback = LocalDateTime.parse("2026-11-26T12:00")
         assertEquals(fallback, forecastLocalNow("not/a_timezone", fallback))
