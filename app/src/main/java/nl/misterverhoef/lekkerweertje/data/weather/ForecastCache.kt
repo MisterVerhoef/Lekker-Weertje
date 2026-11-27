@@ -10,6 +10,17 @@ data class CachedForecast(
     val savedAtMillis: Long
 )
 
+internal fun hasUsableForecastData(forecast: ForecastResponse): Boolean {
+    val current = forecast.current
+    val hasCurrent = current != null && (
+        current.time != null || current.temperature != null || current.apparentTemperature != null ||
+            current.weatherCode != null || current.windSpeed != null
+        )
+    val hasHourly = forecast.hourly?.time?.isNotEmpty() == true
+    val hasDaily = forecast.daily?.time?.isNotEmpty() == true
+    return hasCurrent || hasHourly || hasDaily
+}
+
 internal fun parseCachedForecast(json: String, gson: Gson = Gson()): CachedForecast? {
     val root = runCatching { JsonParser.parseString(json).asJsonObject }.getOrNull() ?: return null
     val forecastJson = root.get("forecast")?.takeIf { it.isJsonObject } ?: return null
@@ -18,6 +29,7 @@ internal fun parseCachedForecast(json: String, gson: Gson = Gson()): CachedForec
         ?.let { runCatching { it.asLong }.getOrNull() }
         ?.takeIf { it > 0L } ?: return null
     val forecast = runCatching { gson.fromJson(forecastJson, ForecastResponse::class.java) }.getOrNull() ?: return null
+    if (!hasUsableForecastData(forecast)) return null
     return CachedForecast(forecast, savedAt)
 }
 
@@ -46,7 +58,7 @@ internal class ForecastCache(context: Context) {
     }
 
     fun write(latitude: Double, longitude: Double, model: String?, forecast: ForecastResponse) {
-        if (!isValidForecastCoordinates(latitude, longitude)) return
+        if (!isValidForecastCoordinates(latitude, longitude) || !hasUsableForecastData(forecast)) return
         val entry = CachedForecast(forecast, System.currentTimeMillis())
         preferences.edit().putString(forecastCacheKey(latitude, longitude, model), gson.toJson(entry)).apply()
     }
