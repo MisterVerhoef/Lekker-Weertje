@@ -21,7 +21,8 @@ class ForecastCacheTest {
 
     @Test
     fun cachedForecastWithFutureTimestampBeyondToleranceIsRejected() {
-        val futureTimestamp = System.currentTimeMillis() + CACHE_FUTURE_TIMESTAMP_TOLERANCE_MILLIS + 1L
+        val now = 2_000_000L
+        val futureTimestamp = now + CACHE_FUTURE_TIMESTAMP_TOLERANCE_MILLIS + 1L
         val json = Gson().toJson(CachedForecast(
             ForecastResponse(
                 current = CurrentWeather("2026-11-25T16:00", 12.4, 11.1, 0.2, 3, 14.0, 210),
@@ -34,9 +35,25 @@ class ForecastCacheTest {
             ),
             futureTimestamp
         ))
-        assertNull(parseCachedForecast(json))
+        assertNull(parseCachedForecast(json, nowMillis = now))
     }
 
+    @Test
+    fun cachedForecastAtFutureToleranceBoundaryIsAccepted() {
+        val now = 2_000_000L
+        val timestamp = now + CACHE_FUTURE_TIMESTAMP_TOLERANCE_MILLIS
+        val forecast = ForecastResponse(
+            current = CurrentWeather("2026-11-25T16:00", 12.4, 11.1, 0.2, 3, 14.0, 210),
+            hourly = null,
+            daily = null,
+            currentUnits = null,
+            hourlyUnits = null,
+            dailyUnits = null,
+            timezone = "Europe/Amsterdam"
+        )
+        val json = Gson().toJson(CachedForecast(forecast, timestamp))
+        assertEquals(timestamp, parseCachedForecast(json, nowMillis = now)?.savedAtMillis)
+    }
 
     @Test
     fun cachedForecastJsonRoundTripsForecastAndTimestamp() {
@@ -53,9 +70,9 @@ class ForecastCacheTest {
         val restored = parseCachedForecast(Gson().toJson(original))
 
         assertEquals(original.savedAtMillis, restored?.savedAtMillis)
-        assertEquals(original.forecast.current?.time, restored?.forecast?.current?.time)
-        assertEquals(12.4, restored?.forecast?.current?.temperature ?: 0.0, 0.001)
-        assertEquals("Europe/Amsterdam", restored?.forecast?.timezone)
+        assertEquals(original.forecast.current?.time, restored?.forecast.current?.time)
+        assertEquals(12.4, restored?.forecast.current?.temperature ?: 0.0, 0.001)
+        assertEquals("Europe/Amsterdam", restored?.forecast.timezone)
     }
 
     @Test
