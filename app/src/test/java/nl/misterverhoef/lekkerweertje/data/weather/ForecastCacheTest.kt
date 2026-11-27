@@ -4,6 +4,7 @@ import com.google.gson.Gson
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -20,12 +21,21 @@ class ForecastCacheTest {
             timezone = "Europe/Amsterdam"
         )
         val original = CachedForecast(response, 1_795_620_000_000L)
-        val restored = Gson().fromJson(Gson().toJson(original), CachedForecast::class.java)
+        val restored = parseCachedForecast(Gson().toJson(original))
 
-        assertEquals(original.savedAtMillis, restored.savedAtMillis)
-        assertEquals(original.forecast.current?.time, restored.forecast.current?.time)
-        assertEquals(12.4, restored.forecast.current?.temperature ?: 0.0, 0.001)
-        assertEquals("Europe/Amsterdam", restored.forecast.timezone)
+        assertEquals(original.savedAtMillis, restored?.savedAtMillis)
+        assertEquals(original.forecast.current?.time, restored?.forecast?.current?.time)
+        assertEquals(12.4, restored?.forecast?.current?.temperature ?: 0.0, 0.001)
+        assertEquals("Europe/Amsterdam", restored?.forecast?.timezone)
+    }
+
+    @Test
+    fun malformedOrIncompleteCacheJsonIsRejected() {
+        assertNull(parseCachedForecast("not json"))
+        assertNull(parseCachedForecast("{}"))
+        assertNull(parseCachedForecast("""{"forecast":null,"savedAtMillis":123}"""))
+        assertNull(parseCachedForecast("""{"forecast":{},"savedAtMillis":0}"""))
+        assertNull(parseCachedForecast("""{"forecast":{},"savedAtMillis":"invalid"}"""))
     }
 
     @Test
