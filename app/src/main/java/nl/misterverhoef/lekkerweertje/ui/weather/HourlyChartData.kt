@@ -4,6 +4,7 @@ import nl.misterverhoef.lekkerweertje.data.weather.HourlyWeather
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+import kotlin.math.roundToInt
 
 fun mergeHourlyChartTimes(hourlies: Iterable<HourlyWeather?>): List<String> =
     hourlies.flatMap { it?.time.orEmpty() }
@@ -17,7 +18,9 @@ fun hourlyChartLabelIndices(timeCount: Int, labelCount: Int = 5): List<Int> {
     if (timeCount <= 0 || labelCount <= 0) return emptyList()
     val count = minOf(timeCount, labelCount)
     if (count == 1) return listOf(0)
-    return (0 until count).map { index -> index * (timeCount - 1) / (count - 1) }.distinct()
+    return (0 until count).map { index ->
+        (index.toDouble() * (timeCount - 1) / (count - 1)).roundToInt()
+    }.distinct()
 }
 
 /** Returns the next forecast hours from the current hour in the forecast's local timezone. */
