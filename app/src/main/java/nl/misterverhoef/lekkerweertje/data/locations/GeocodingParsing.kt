@@ -21,9 +21,22 @@ data class GeoPlace(
     val admin1: String? = null
 ) {
     private fun distinctLabels(vararg labels: String?): List<String> {
-        val seen = mutableSetOf<String>()
-        return labels.mapNotNull { it?.trim()?.takeIf(String::isNotEmpty) }
-            .filter { seen.add(it.lowercase(java.util.Locale.ROOT)) }
+        val result = mutableListOf<String>()
+        val indices = mutableMapOf<String, Int>()
+        labels.mapNotNull { it?.trim()?.takeIf(String::isNotEmpty) }.forEach { label ->
+            val key = label.lowercase(java.util.Locale.ROOT)
+            val index = indices[key]
+            if (index == null) {
+                indices[key] = result.size
+                result += label
+            } else {
+                // Keep the more naturally capitalized duplicate without changing its position.
+                if (label.count(Char::isUpperCase) > result[index].count(Char::isUpperCase)) {
+                    result[index] = label
+                }
+            }
+        }
+        return result
     }
 
     fun displayLabel(): String = distinctLabels(name, admin1, country).joinToString(", ")
