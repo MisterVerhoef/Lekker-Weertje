@@ -54,4 +54,10 @@ class ForecastSpreadTest {
         assertTrue(result?.average?.isFinite() == true)
         assertEquals(Double.MAX_VALUE / 3.0, result?.average ?: 0.0, Double.MAX_VALUE * 1e-15)
     }
+
+    @Test fun rangeSaturatesWhenFiniteEndpointsWouldOverflowTheirDifference() {
+        val result = calculateForecastSpread(listOf(-Double.MAX_VALUE, Double.MAX_VALUE))
+        assertTrue(result?.range?.isFinite() == true)
+        assertEquals(Double.MAX_VALUE, result?.range ?: 0.0, 0.0)
+    }
 }

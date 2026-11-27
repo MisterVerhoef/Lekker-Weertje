@@ -8,7 +8,7 @@ data class ForecastSpread(
     val maximum: Double,
     val average: Double
 ) {
-    val range: Double get() = maximum - minimum
+    val range: Double get() = (maximum - minimum).takeIf { it.isFinite() } ?: Double.MAX_VALUE
 }
 
 fun calculateForecastSpread(values: List<Double?>): ForecastSpread? {
