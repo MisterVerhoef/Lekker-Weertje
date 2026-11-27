@@ -26,13 +26,17 @@ internal const val CACHE_FUTURE_TIMESTAMP_TOLERANCE_MILLIS = 5 * 60 * 1000L
 internal fun isValidCacheTimestamp(savedAtMillis: Long, nowMillis: Long): Boolean =
     savedAtMillis > 0L && savedAtMillis <= nowMillis + CACHE_FUTURE_TIMESTAMP_TOLERANCE_MILLIS
 
-internal fun parseCachedForecast(json: String, gson: Gson = Gson()): CachedForecast? {
+internal fun parseCachedForecast(
+    json: String,
+    gson: Gson = Gson(),
+    nowMillis: Long = System.currentTimeMillis()
+): CachedForecast? {
     val root = runCatching { JsonParser.parseString(json).asJsonObject }.getOrNull() ?: return null
     val forecastJson = root.get("forecast")?.takeIf { it.isJsonObject } ?: return null
     val savedAt = root.get("savedAtMillis")
         ?.takeIf { it.isJsonPrimitive }
         ?.let { runCatching { it.asLong }.getOrNull() }
-        ?.takeIf { isValidCacheTimestamp(it, System.currentTimeMillis()) } ?: return null
+        ?.takeIf { isValidCacheTimestamp(it, nowMillis) } ?: return null
     val forecast = runCatching { gson.fromJson(forecastJson, ForecastResponse::class.java) }.getOrNull() ?: return null
     if (!hasUsableForecastData(forecast)) return null
     return CachedForecast(forecast, savedAt)
