@@ -2,12 +2,24 @@ package nl.misterverhoef.lekkerweertje.data.weather
 
 import android.content.Context
 import com.google.gson.Gson
+import com.google.gson.JsonParser
 import java.util.Locale
 
 data class CachedForecast(
     val forecast: ForecastResponse,
     val savedAtMillis: Long
 )
+
+internal fun parseCachedForecast(json: String, gson: Gson = Gson()): CachedForecast? {
+    val root = runCatching { JsonParser.parseString(json).asJsonObject }.getOrNull() ?: return null
+    val forecastJson = root.get("forecast")?.takeIf { it.isJsonObject } ?: return null
+    val savedAt = root.get("savedAtMillis")
+        ?.takeIf { it.isJsonPrimitive }
+        ?.let { runCatching { it.asLong }.getOrNull() }
+        ?.takeIf { it > 0L } ?: return null
+    val forecast = runCatching { gson.fromJson(forecastJson, ForecastResponse::class.java) }.getOrNull() ?: return null
+    return CachedForecast(forecast, savedAt)
+}
 
 internal fun isValidForecastCoordinates(latitude: Double, longitude: Double): Boolean =
     latitude.isFinite() && longitude.isFinite() &&
@@ -26,8 +38,11 @@ internal class ForecastCache(context: Context) {
 
     fun read(latitude: Double, longitude: Double, model: String?): CachedForecast? {
         if (!isValidForecastCoordinates(latitude, longitude)) return null
-        val json = preferences.getString(forecastCacheKey(latitude, longitude, model), null) ?: return null
-        return runCatching { gson.fromJson(json, CachedForecast::class.java) }.getOrNull()
+        val key = forecastCacheKey(latitude, longitude, model)
+        val json = preferences.getString(key, null) ?: return null
+        val cached = parseCachedForecast(json, gson)
+        if (cached == null) preferences.edit().remove(key).apply()
+        return cached
     }
 
     fun write(latitude: Double, longitude: Double, model: String?, forecast: ForecastResponse) {
