@@ -20,6 +20,15 @@ class ForecastCacheTest {
     }
 
     @Test
+    fun cacheTimestampValidationDoesNotOverflowNearLongMax() {
+        assertTrue(isValidCacheTimestamp(Long.MAX_VALUE, Long.MAX_VALUE))
+        assertTrue(isValidCacheTimestamp(Long.MAX_VALUE, Long.MAX_VALUE - CACHE_FUTURE_TIMESTAMP_TOLERANCE_MILLIS))
+        assertTrue(isValidCacheTimestamp(Long.MAX_VALUE - 1L, Long.MAX_VALUE))
+        assertFalse(isValidCacheTimestamp(1L, Long.MIN_VALUE))
+        assertFalse(isValidCacheTimestamp(Long.MAX_VALUE, Long.MIN_VALUE))
+    }
+
+    @Test
     fun cachedForecastWithFutureTimestampBeyondToleranceIsRejected() {
         val now = 2_000_000L
         val futureTimestamp = now + CACHE_FUTURE_TIMESTAMP_TOLERANCE_MILLIS + 1L

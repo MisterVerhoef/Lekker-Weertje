@@ -23,8 +23,13 @@ internal fun hasUsableForecastData(forecast: ForecastResponse): Boolean {
 
 internal const val CACHE_FUTURE_TIMESTAMP_TOLERANCE_MILLIS = 5 * 60 * 1000L
 
-internal fun isValidCacheTimestamp(savedAtMillis: Long, nowMillis: Long): Boolean =
-    savedAtMillis > 0L && savedAtMillis <= nowMillis + CACHE_FUTURE_TIMESTAMP_TOLERANCE_MILLIS
+internal fun isValidCacheTimestamp(savedAtMillis: Long, nowMillis: Long): Boolean {
+    if (savedAtMillis <= 0L) return false
+    if (savedAtMillis <= nowMillis) return true
+    val futureDelta = runCatching { Math.subtractExact(savedAtMillis, nowMillis) }
+        .getOrDefault(Long.MAX_VALUE)
+    return futureDelta <= CACHE_FUTURE_TIMESTAMP_TOLERANCE_MILLIS
+}
 
 internal fun parseCachedForecast(
     json: String,
