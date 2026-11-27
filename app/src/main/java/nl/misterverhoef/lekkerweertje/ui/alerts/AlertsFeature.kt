@@ -23,7 +23,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -57,8 +59,44 @@ class AlertsViewModel(application:Application):AndroidViewModel(application){
  private val saved=prefs.getStringSet("alert_countries",setOf("NL"))?.filter { code -> countries.any{it.code==code} }?.toSet().orEmpty().ifEmpty{setOf("NL")}
  private val flow=MutableStateFlow(AlertsState(selectedCodes=saved))
  val state=flow.asStateFlow()
- fun toggle(c:AlertCountry){val selected=flow.value.selectedCodes.toMutableSet();if(c.code in selected){if(selected.size==1)return;selected.remove(c.code)}else selected.add(c.code);flow.value=flow.value.copy(selectedCodes=selected,items=emptyList(),error=null);prefs.edit().putStringSet("alert_countries",selected).apply();refresh()}
- fun refresh(){val selected=countries.filter{it.code in flow.value.selectedCodes};viewModelScope.launch{flow.value=flow.value.copy(loading=true,error=null);try{val all=mutableListOf<WeatherAlert>();val errors=mutableListOf<String>();selected.forEach{country->try{all+=repo.fetch(country).map{it.copy(countryCode=country.code)}}catch(e:Exception){errors+=country.label+": "+(e.message?: "Feed niet bereikbaar")}};flow.value=flow.value.copy(items=all,loading=false,error=errors.takeIf{it.isNotEmpty()}?.joinToString("\n"),refreshed=java.time.Instant.now().toString())}catch(e:Exception){flow.value=flow.value.copy(loading=false,error=e.message?: "Feeds niet bereikbaar")}}}
+ private var refreshJob: Job? = null
+ private var refreshGeneration = 0
+
+ fun toggle(c:AlertCountry){
+  val selected=flow.value.selectedCodes.toMutableSet()
+  if(c.code in selected){if(selected.size==1)return;selected.remove(c.code)}else selected.add(c.code)
+  flow.value=flow.value.copy(selectedCodes=selected,items=emptyList(),error=null)
+  prefs.edit().putStringSet("alert_countries",selected).apply()
+  refresh()
+ }
+
+ fun refresh(){
+  val selected=countries.filter{it.code in flow.value.selectedCodes}
+  val requestId=++refreshGeneration
+  refreshJob?.cancel()
+  refreshJob=viewModelScope.launch{
+   flow.value=flow.value.copy(loading=true,error=null)
+   try{
+    val all=mutableListOf<WeatherAlert>()
+    val errors=mutableListOf<String>()
+    selected.forEach{country->
+     try{
+      all+=repo.fetch(country).map{it.copy(countryCode=country.code)}
+     }catch(e:CancellationException){
+      throw e
+     }catch(e:Exception){
+      errors+=country.label+": "+(e.message?: "Feed niet bereikbaar")
+     }
+    }
+    if(requestId!=refreshGeneration)return@launch
+    flow.value=flow.value.copy(items=all,loading=false,error=errors.takeIf{it.isNotEmpty()}?.joinToString("\n"),refreshed=java.time.Instant.now().toString())
+   }catch(e:CancellationException){
+    throw e
+   }catch(e:Exception){
+    if(requestId==refreshGeneration)flow.value=flow.value.copy(loading=false,error=e.message?: "Feeds niet bereikbaar")
+   }
+  }
+ }
 }
 private val subdued=Color(0xFFD0E7F7);private val aqua=Color(0xFF83D8FF)
 @Composable fun AlertsScreen(vm:AlertsViewModel=viewModel()){
