@@ -8,6 +8,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import nl.misterverhoef.lekkerweertje.data.radar.RadarConfig
 import nl.misterverhoef.lekkerweertje.data.radar.RadarRepository
@@ -22,21 +23,40 @@ data class RadarUiState(
     val updatedAt: String? = null
 )
 
+internal class LatestRadarRequest {
+    private var generation = 0
+
+    fun begin(): Int = ++generation
+
+    fun isCurrent(requestId: Int): Boolean = requestId == generation
+}
+
 class RadarViewModel : ViewModel() {
     private val repository = RadarRepository()
+    private val latestRequest = LatestRadarRequest()
     private var config: RadarConfig? = null
+    private var loadJob: Job? = null
     private val _state = kotlinx.coroutines.flow.MutableStateFlow(RadarUiState())
     val state = _state
 
+    private fun startRequest(): Int {
+        val requestId = latestRequest.begin()
+        loadJob?.cancel()
+        return requestId
+    }
+
     fun refresh() {
-        viewModelScope.launch {
-            _state.value = _state.value.copy(loading = true, error = null)
+        val requestId = startRequest()
+        _state.value = _state.value.copy(loading = true, error = null)
+        loadJob = viewModelScope.launch {
             try {
                 val firstLoad = config == null
                 val radarConfig = config ?: repository.discover().also { config = it }
+                if (!latestRequest.isCurrent(requestId)) return@launch
                 val selectedIndex = if (firstLoad) radarConfig.initialFrame else _state.value.frameIndex
                 val safeIndex = selectedIndex.coerceIn(radarConfig.frames.indices)
                 val map = repository.loadImage(radarConfig, safeIndex)
+                if (!latestRequest.isCurrent(requestId)) return@launch
                 _state.value = _state.value.copy(
                     loading = false,
                     image = map.asImageBitmap(),
@@ -49,7 +69,9 @@ class RadarViewModel : ViewModel() {
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                _state.value = _state.value.copy(loading = false, error = error.message ?: "Radar ophalen is niet gelukt.")
+                if (latestRequest.isCurrent(requestId)) {
+                    _state.value = _state.value.copy(loading = false, error = error.message ?: "Radar ophalen is niet gelukt.")
+                }
             }
         }
     }
@@ -57,10 +79,12 @@ class RadarViewModel : ViewModel() {
     fun selectFrame(index: Int) {
         val radarConfig = config ?: return
         val safeIndex = index.coerceIn(radarConfig.frames.indices)
-        viewModelScope.launch {
-            _state.value = _state.value.copy(loading = true, error = null)
+        val requestId = startRequest()
+        _state.value = _state.value.copy(loading = true, error = null)
+        loadJob = viewModelScope.launch {
             try {
                 val map = repository.loadImage(radarConfig, safeIndex)
+                if (!latestRequest.isCurrent(requestId)) return@launch
                 _state.value = _state.value.copy(
                     loading = false,
                     image = map.asImageBitmap(),
@@ -71,7 +95,9 @@ class RadarViewModel : ViewModel() {
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                _state.value = _state.value.copy(loading = false, error = error.message ?: "Radarframe laden is niet gelukt.")
+                if (latestRequest.isCurrent(requestId)) {
+                    _state.value = _state.value.copy(loading = false, error = error.message ?: "Radarframe laden is niet gelukt.")
+                }
             }
         }
     }
