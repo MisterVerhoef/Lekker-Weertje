@@ -3,6 +3,8 @@ package nl.misterverhoef.lekkerweertje.data.weather
 import com.google.gson.Gson
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ForecastCacheTest {
@@ -36,5 +38,16 @@ class ForecastCacheTest {
         assertEquals(main, sameRoundedLocation)
         assertNotEquals(main, icon)
         assertNotEquals(main, brussels)
+    }
+
+    @Test
+    fun forecastCoordinatesMustBeFiniteAndWithinGeographicBounds() {
+        assertTrue(isValidForecastCoordinates(52.1, 5.2))
+        assertTrue(isValidForecastCoordinates(-90.0, -180.0))
+        assertTrue(isValidForecastCoordinates(90.0, 180.0))
+        assertFalse(isValidForecastCoordinates(Double.NaN, 5.2))
+        assertFalse(isValidForecastCoordinates(52.1, Double.POSITIVE_INFINITY))
+        assertFalse(isValidForecastCoordinates(90.1, 5.2))
+        assertFalse(isValidForecastCoordinates(52.1, -180.1))
     }
 }
