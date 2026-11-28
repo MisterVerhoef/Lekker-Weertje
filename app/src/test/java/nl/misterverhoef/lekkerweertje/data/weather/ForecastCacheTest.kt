@@ -79,9 +79,9 @@ class ForecastCacheTest {
         val restored = parseCachedForecast(Gson().toJson(original))
 
         assertEquals(original.savedAtMillis, restored?.savedAtMillis)
-        assertEquals(original.forecast.current?.time, restored?.forecast?.current?.time)
-        assertEquals(12.4, restored?.forecast?.current?.temperature ?: 0.0, 0.001)
-        assertEquals("Europe/Amsterdam", restored?.forecast?.timezone)
+        assertEquals(original.forecast.current?.time, restored?.forecast.current?.time)
+        assertEquals(12.4, restored?.forecast.current?.temperature ?: 0.0, 0.001)
+        assertEquals("Europe/Amsterdam", restored?.forecast.timezone)
     }
 
     @Test
@@ -125,6 +125,17 @@ class ForecastCacheTest {
         assertNotEquals(main, nearbyLocation)
         assertNotEquals(main, icon)
         assertNotEquals(main, brussels)
+    }
+
+    @Test
+    fun cacheKeyTreatsMissingAndBlankModelNamesAsDefaultAndTrimsModelNames() {
+        val defaultModel = forecastCacheKey(52.0907, 5.1214, null)
+        assertEquals(defaultModel, forecastCacheKey(52.0907, 5.1214, ""))
+        assertEquals(defaultModel, forecastCacheKey(52.0907, 5.1214, "   "))
+        assertEquals(
+            forecastCacheKey(52.0907, 5.1214, "icon_eu"),
+            forecastCacheKey(52.0907, 5.1214, " icon_eu ")
+        )
     }
 
     @Test
