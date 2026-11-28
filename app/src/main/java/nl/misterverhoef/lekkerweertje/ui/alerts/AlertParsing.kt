@@ -8,6 +8,14 @@ import java.net.URI
 import javax.xml.parsers.DocumentBuilderFactory
 import org.w3c.dom.Element
 
+internal fun formatAlertDateTime(raw: String, zoneId: ZoneId = ZoneId.systemDefault()): String {
+    val value = raw.trim().takeIf { it.isNotEmpty() } ?: return "Onbekend"
+    val instant = runCatching { Instant.parse(value) }.getOrNull()
+        ?: runCatching { OffsetDateTime.parse(value).toInstant() }.getOrNull()
+        ?: return "Onbekend"
+    return instant.atZone(zoneId).format(DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm"))
+}
+
 internal fun safeAlertLink(raw: String): String? {
     val uri = runCatching { URI(raw.trim()) }.getOrNull() ?: return null
     if (!uri.scheme.equals("https", ignoreCase = true) || uri.host.isNullOrBlank() || uri.userInfo != null) {

@@ -113,6 +113,14 @@ class AlertParsingTest {
         assertEquals(listOf("a-id", "b-id", "z-id"), AlertParsing.filterAndSort(alerts).map { it.id })
     }
 
+    @Test fun alertDateTimesAreConvertedToLocalTimeAndInvalidValuesAreLabeled() {
+        val amsterdam = java.time.ZoneId.of("Europe/Amsterdam")
+        assertEquals("28-11-2026 13:00", formatAlertDateTime("2026-11-28T12:00:00Z", amsterdam))
+        assertEquals("28-11-2026 13:00", formatAlertDateTime("2026-11-28T13:00:00+01:00", amsterdam))
+        assertEquals("Onbekend", formatAlertDateTime(""))
+        assertEquals("Onbekend", formatAlertDateTime("invalid", amsterdam))
+    }
+
     @Test fun alertSourceLinksOnlyAllowHttpsHostsWithoutCredentials() {
         assertEquals("https://alerts.example/path", safeAlertLink(" https://alerts.example/path "))
         assertEquals(null, safeAlertLink("http://alerts.example/path"))
