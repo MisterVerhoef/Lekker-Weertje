@@ -39,8 +39,8 @@ internal fun parseCachedForecast(
     val root = runCatching { JsonParser.parseString(json).asJsonObject }.getOrNull() ?: return null
     val forecastJson = root.get("forecast")?.takeIf { it.isJsonObject } ?: return null
     val savedAt = root.get("savedAtMillis")
-        ?.takeIf { it.isJsonPrimitive }
-        ?.let { runCatching { it.asLong }.getOrNull() }
+        ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }
+        ?.let { it.asString.toLongOrNull() }
         ?.takeIf { isValidCacheTimestamp(it, nowMillis) } ?: return null
     val forecast = runCatching { gson.fromJson(forecastJson, ForecastResponse::class.java) }.getOrNull() ?: return null
     if (!hasUsableForecastData(forecast)) return null
