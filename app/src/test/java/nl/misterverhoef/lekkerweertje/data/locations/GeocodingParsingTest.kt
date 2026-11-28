@@ -54,6 +54,16 @@ class GeocodingParsingTest {
         assertEquals(first.favoriteKey(), sameRounded.favoriteKey())
     }
 
+    @Test fun coordinateFavoriteKeysNormalizeRoundedNegativeZero() {
+        val positiveZero = GeoPlace(name="Positive zero", latitude=0.0, longitude=0.0)
+        val negativeZero = GeoPlace(name="Negative zero", latitude=-0.0, longitude=-0.0)
+        val roundedNegativeZero = GeoPlace(name="Rounded negative zero", latitude=-0.000004, longitude=-0.000004)
+
+        assertEquals(positiveZero.favoriteKey(), negativeZero.favoriteKey())
+        assertEquals(positiveZero.favoriteKey(), roundedNegativeZero.favoriteKey())
+        assertEquals("coord:0.00000,0.00000", roundedNegativeZero.favoriteKey())
+    }
+
     @Test fun absentResultsReturnEmpty() {
         assertTrue(parseGeocodingResults(GeocodingResponse()).isEmpty())
     }

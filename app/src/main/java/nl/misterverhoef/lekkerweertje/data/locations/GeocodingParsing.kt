@@ -44,9 +44,15 @@ data class GeoPlace(
     fun secondaryLabel(): String = distinctLabels(admin1, country)
         .joinToString(" · ").ifBlank { countryCode?.trim().orEmpty() }
 
+    private fun coordinateKey(value: Double): String {
+        val formatted = "%.5f".format(java.util.Locale.US, value)
+        // Values rounded to zero should not retain a negative sign in their key.
+        return if (formatted == "-0.00000") "0.00000" else formatted
+    }
+
     fun favoriteKey(): String = id?.let { "id:" + it }
         // Keep coordinate-only favorites at the same ~meter precision as forecast cache keys.
-        ?: "coord:" + "%.5f".format(java.util.Locale.US, latitude) + "," + "%.5f".format(java.util.Locale.US, longitude)
+        ?: "coord:" + coordinateKey(latitude) + "," + coordinateKey(longitude)
 }
 
 fun parseGeocodingResults(response: GeocodingResponse): List<GeoPlace> =
