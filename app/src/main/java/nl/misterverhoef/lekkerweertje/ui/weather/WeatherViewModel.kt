@@ -71,8 +71,15 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
         Triple("ncep_gfs_global", "NOAA GFS", "Wereldwijd model · circa 13 km · 6-uurlijkse runs")
     )
 
-    private fun selectedModelIds(): Set<String> = modelCatalog.map { it.first }
-        .filter { modelPreferences.getBoolean(it, true) }.toSet()
+    private fun selectedModelIds(): Set<String> {
+        val availableIds = modelCatalog.map { it.first }
+        val stored = availableIds.filter { modelPreferences.getBoolean(it, true) }.toSet()
+        val normalized = normalizeSelectedModelIds(stored, availableIds)
+        if (normalized != stored) {
+            modelCatalog.forEach { (id, _, _) -> modelPreferences.edit().putBoolean(id, id in normalized).apply() }
+        }
+        return normalized
+    }
 
     fun setModelEnabled(id: String, enabled: Boolean) {
         val selected = updateSelectedModelIds(
