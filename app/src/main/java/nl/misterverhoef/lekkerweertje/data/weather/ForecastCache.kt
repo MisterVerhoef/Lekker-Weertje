@@ -61,7 +61,8 @@ internal fun forecastCacheKey(latitude: Double, longitude: Double, model: String
     // Five decimal places keeps cache entries distinct to roughly one-meter precision.
     val lat = cacheCoordinateKey(latitude)
     val lon = cacheCoordinateKey(longitude)
-    return "forecast_${lat}_${lon}_${model ?: "best"}"
+    val modelKey = model?.trim()?.takeIf { it.isNotEmpty() } ?: "best"
+    return "forecast_${lat}_${lon}_${modelKey}"
 }
 
 internal class ForecastCache(context: Context) {
