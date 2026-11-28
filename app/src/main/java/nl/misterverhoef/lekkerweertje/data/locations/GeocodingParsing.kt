@@ -62,6 +62,6 @@ fun parseGeocodingResults(response: GeocodingResponse): List<GeoPlace> =
         val longitude = result.longitude?.takeIf { it.isFinite() && it in -180.0..180.0 } ?: return@mapNotNull null
         GeoPlace(result.id, name, latitude, longitude,
             result.country?.trim()?.takeIf { it.isNotEmpty() },
-            result.countryCode?.trim()?.takeIf { it.isNotEmpty() },
+            result.countryCode?.trim()?.takeIf { it.isNotEmpty() }?.uppercase(java.util.Locale.ROOT),
             result.admin1?.trim()?.takeIf { it.isNotEmpty() })
     }.distinctBy { it.favoriteKey() }.take(8)
