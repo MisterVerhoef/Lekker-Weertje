@@ -7,6 +7,8 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
+internal const val MAX_RADAR_DIMENSION_VALUES = 500
+
 internal object RadarParsing {
     fun layerScore(layer: RadarLayer): Int {
         val text = "${layer.name} ${layer.title}".lowercase()
@@ -35,7 +37,7 @@ internal object RadarParsing {
             if (step.isZero || step.isNegative) return listOf(raw)
             val values = mutableListOf<String>()
             var current = start
-            while (!current.isAfter(end) && values.size < 500) {
+            while (!current.isAfter(end) && values.size < MAX_RADAR_DIMENSION_VALUES) {
                 values += current.toString()
                 // A valid range can end near Instant.MAX. Stop safely if advancing
                 // overflows instead of throwing and discarding the frames already parsed.
