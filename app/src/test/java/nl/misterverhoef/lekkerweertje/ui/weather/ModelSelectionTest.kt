@@ -21,4 +21,12 @@ class ModelSelectionTest {
     @Test fun unknownModelDoesNotChangeSelection() {
         assertEquals(setOf("knmi"), updateSelectedModelIds(setOf("knmi"), "unknown", true, available))
     }
+
+    @Test fun emptySelectionRecoversToFirstAvailableModel() {
+        assertEquals(setOf("knmi"), updateSelectedModelIds(emptySet(), "icon", false, available))
+    }
+
+    @Test fun selectionContainingOnlyUnknownIdsRecoversToFirstAvailableModel() {
+        assertEquals(setOf("knmi"), updateSelectedModelIds(setOf("obsolete"), "obsolete", false, available))
+    }
 }
