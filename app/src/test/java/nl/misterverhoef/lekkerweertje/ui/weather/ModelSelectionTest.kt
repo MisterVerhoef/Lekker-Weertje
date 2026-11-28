@@ -5,8 +5,21 @@ import org.junit.Test
 
 class ModelSelectionTest {
     private val available = setOf("knmi", "icon", "ecmwf", "gfs")
+    private val orderedAvailable = listOf("knmi", "icon", "ecmwf", "gfs")
 
-    @Test fun normalizeSelectionKeepsValidModels() {\n        assertEquals(setOf("icon", "gfs"), normalizeSelectedModelIds(setOf("icon", "gfs", "obsolete"), available.toList()))\n    }\n\n    @Test fun normalizeEmptySelectionFallsBackToFirstAvailable() {\n        assertEquals(setOf("knmi"), normalizeSelectedModelIds(emptySet(), available.toList()))\n    }\n\n    @Test fun normalizeEmptyCatalogReturnsEmptySelection() {\n        assertEquals(emptySet<String>(), normalizeSelectedModelIds(setOf("obsolete"), emptyList()))\n    }\n\n    @Test fun enablingAddsModel() {
+    @Test fun normalizeSelectionKeepsValidModels() {
+        assertEquals(setOf("icon", "gfs"), normalizeSelectedModelIds(setOf("icon", "gfs", "obsolete"), orderedAvailable))
+    }
+
+    @Test fun normalizeEmptySelectionFallsBackToFirstAvailable() {
+        assertEquals(setOf("knmi"), normalizeSelectedModelIds(emptySet(), orderedAvailable))
+    }
+
+    @Test fun normalizeEmptyCatalogReturnsEmptySelection() {
+        assertEquals(emptySet<String>(), normalizeSelectedModelIds(setOf("obsolete"), emptyList()))
+    }
+
+    @Test fun enablingAddsModel() {
         assertEquals(setOf("knmi", "icon", "gfs"), updateSelectedModelIds(setOf("knmi", "icon"), "gfs", true, available))
     }
 
