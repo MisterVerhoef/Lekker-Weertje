@@ -66,7 +66,21 @@ class AlertParsingTest {
         assertEquals("Original", result.single().title)
     }
 
-    @Test fun alertsWithEqualSeverityAreOrderedByUrgency() {\n        val result = listOf(\n            alert("future", "Future", "Severe").copy(urgency = "Future"),\n            alert("immediate", "Immediate", "Severe").copy(urgency = "Immediate"),\n            alert("expected", "Expected", "Severe").copy(urgency = "Expected"),\n            alert("unknown", "Unknown urgency", "Severe").copy(urgency = "Unknown")\n        )\n        assertEquals(listOf("immediate", "expected", "future", "unknown"), AlertParsing.filterAndSort(result).map { it.id })\n    }\n\n    @Test fun urgencyRankingIsCaseAndWhitespaceInsensitive() {\n        assertEquals(AlertParsing.urgencyRank("immediate"), AlertParsing.urgencyRank(" IMMEDIATE "))\n    }\n\n    @Test fun severityRankingIsCaseAndWhitespaceInsensitive() {
+    @Test fun alertsWithEqualSeverityAreOrderedByUrgency() {
+        val result = listOf(
+            alert("future", "Future", "Severe").copy(urgency = "Future"),
+            alert("immediate", "Immediate", "Severe").copy(urgency = "Immediate"),
+            alert("expected", "Expected", "Severe").copy(urgency = "Expected"),
+            alert("unknown", "Unknown urgency", "Severe").copy(urgency = "Unknown")
+        )
+        assertEquals(listOf("immediate", "expected", "future", "unknown"), AlertParsing.filterAndSort(result).map { it.id })
+    }
+
+    @Test fun urgencyRankingIsCaseAndWhitespaceInsensitive() {
+        assertEquals(AlertParsing.urgencyRank("immediate"), AlertParsing.urgencyRank(" IMMEDIATE "))
+    }
+
+    @Test fun severityRankingIsCaseAndWhitespaceInsensitive() {
         assertEquals(AlertParsing.severityRank("severe"), AlertParsing.severityRank(" SEVERE "))
     }
 
