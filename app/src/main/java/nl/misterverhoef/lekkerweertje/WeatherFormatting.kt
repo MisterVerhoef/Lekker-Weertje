@@ -12,17 +12,17 @@ internal fun formatTemp(celsius: Double, unit: TemperatureUnit): String {
 internal fun beaufort(kmh: Double): Int = when {
  !kmh.isFinite() || kmh < 0.0 -> 0
  kmh < 1.0 -> 0
- kmh < 5.0 -> 1
- kmh < 11.0 -> 2
- kmh < 19.0 -> 3
- kmh < 28.0 -> 4
- kmh < 38.0 -> 5
- kmh < 49.0 -> 6
- kmh < 61.0 -> 7
- kmh < 74.0 -> 8
- kmh < 88.0 -> 9
- kmh < 102.0 -> 10
- kmh < 117.0 -> 11
+ kmh < 6.0 -> 1
+ kmh < 12.0 -> 2
+ kmh < 20.0 -> 3
+ kmh < 29.0 -> 4
+ kmh < 39.0 -> 5
+ kmh < 50.0 -> 6
+ kmh < 62.0 -> 7
+ kmh < 75.0 -> 8
+ kmh < 89.0 -> 9
+ kmh < 103.0 -> 10
+ kmh < 118.0 -> 11
  else -> 12
 }
 internal fun formatWind(kmh: Double, unit: WindUnit): String {
