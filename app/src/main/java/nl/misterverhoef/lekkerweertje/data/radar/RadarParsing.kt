@@ -66,11 +66,17 @@ internal object RadarParsing {
             }
         }
         val duration = runCatching { Duration.parse(value) }.getOrNull()
-        if (duration != null) return if (duration.toMinutes() == 0L) "Nu" else "+${duration.toMinutes()} min"
+        if (duration != null) return relativeMinutesLabel(duration.toMinutes())
         val numeric = value.toLongOrNull()
-        if (numeric != null) return if (numeric == 0L) "Nu" else "+$numeric min"
+        if (numeric != null) return relativeMinutesLabel(numeric)
         if (dimension.values.size == 25) return if (index == 0) "Nu" else "+${index * 5} min"
         return "Stap ${index + 1}"
+    }
+
+    private fun relativeMinutesLabel(minutes: Long): String = when {
+        minutes == 0L -> "Nu"
+        minutes > 0 -> "+$minutes min"
+        else -> "-${minutes.toString().removePrefix("-")} min"
     }
 
     fun parseInstant(value: String): Instant? =

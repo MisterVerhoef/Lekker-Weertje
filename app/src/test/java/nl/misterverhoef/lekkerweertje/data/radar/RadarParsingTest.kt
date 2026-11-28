@@ -66,4 +66,11 @@ class RadarParsingTest {
         assertEquals("Nu", RadarParsing.frameLabel(frames25, "opaque", 0, now, ZoneId.of("UTC")))
         assertEquals("+5 min", RadarParsing.frameLabel(frames25, "opaque", 1, now, ZoneId.of("UTC")))
     }
+
+    @Test fun frameLabelsFormatNegativeLeadTimesWithoutDoublePlus() {
+        val dimension = RadarDimension("leadtime", null, listOf("-PT10M", "-10"))
+        assertEquals("-10 min", RadarParsing.frameLabel(dimension, "-PT10M", 0))
+        assertEquals("-10 min", RadarParsing.frameLabel(dimension, "-10", 1))
+        assertEquals("Nu", RadarParsing.frameLabel(dimension, "-PT0M", 0))
+    }
 }
