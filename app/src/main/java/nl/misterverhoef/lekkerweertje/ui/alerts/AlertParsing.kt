@@ -18,7 +18,7 @@ internal object AlertParsing {
         val now = Instant.ofEpochMilli(nowMillis)
         return alerts.filter {
             it.title.isNotBlank() &&
-                it.severity.trim().lowercase() != "unknown" &&
+                it.severity.trim().isNotEmpty() && it.severity.trim().lowercase() != "unknown" &&
                 !isExpired(it.expires, now)
         }
             .distinctBy { alert ->
@@ -71,7 +71,7 @@ internal object AlertParsing {
             }
             val title = fields["title"].orEmpty()
             val severity = fields["severity"].orEmpty()
-            if (title.isNotBlank() && severity.trim().lowercase() != "unknown") {
+            if (title.isNotBlank() && severity.trim().isNotEmpty() && severity.trim().lowercase() != "unknown") {
                 alerts += WeatherAlert(
                     fields["identifier"] ?: title, title, fields["event"].orEmpty(),
                     fields["areadesc"].orEmpty(), severity, fields["certainty"].orEmpty(),
