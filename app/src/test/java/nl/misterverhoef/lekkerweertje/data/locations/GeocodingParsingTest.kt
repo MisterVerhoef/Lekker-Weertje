@@ -42,7 +42,16 @@ class GeocodingParsingTest {
         val place=GeoPlace(name="Oslo",latitude=59.9,longitude=10.7,countryCode="NO")
         assertEquals("Oslo",place.displayLabel())
         assertEquals("NO",place.secondaryLabel())
-        assertTrue(place.favoriteKey().startsWith("coord:"))
+        assertEquals("coord:59.90000,10.70000", place.favoriteKey())
+    }
+
+    @Test fun coordinateFavoriteKeysUseFiveDecimalPlacesToAvoidNearbyPlaceCollisions() {
+        val first = GeoPlace(name="First", latitude=52.09071, longitude=5.12141)
+        val nearby = GeoPlace(name="Nearby", latitude=52.09072, longitude=5.12142)
+        val sameRounded = GeoPlace(name="Same rounded", latitude=52.090714, longitude=5.121414)
+
+        assertTrue(first.favoriteKey() != nearby.favoriteKey())
+        assertEquals(first.favoriteKey(), sameRounded.favoriteKey())
     }
 
     @Test fun absentResultsReturnEmpty() {

@@ -45,7 +45,8 @@ data class GeoPlace(
         .joinToString(" · ").ifBlank { countryCode?.trim().orEmpty() }
 
     fun favoriteKey(): String = id?.let { "id:" + it }
-        ?: "coord:" + "%.4f".format(java.util.Locale.US, latitude) + "," + "%.4f".format(java.util.Locale.US, longitude)
+        // Keep coordinate-only favorites at the same ~meter precision as forecast cache keys.
+        ?: "coord:" + "%.5f".format(java.util.Locale.US, latitude) + "," + "%.5f".format(java.util.Locale.US, longitude)
 }
 
 fun parseGeocodingResults(response: GeocodingResponse): List<GeoPlace> =
