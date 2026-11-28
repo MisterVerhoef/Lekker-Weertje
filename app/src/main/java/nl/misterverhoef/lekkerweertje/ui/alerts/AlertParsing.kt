@@ -21,7 +21,10 @@ internal object AlertParsing {
                 it.severity.trim().lowercase() != "unknown" &&
                 !isExpired(it.expires, now)
         }
-            .distinctBy { it.id }
+            .distinctBy { alert ->
+                alert.id.trim().takeIf { it.isNotEmpty() }
+                    ?: listOf(alert.title.trim(), alert.event.trim(), alert.area.trim(), alert.expires.trim()).joinToString("|")
+            }
             .sortedByDescending { severityRank(it.severity) }
     }
 
