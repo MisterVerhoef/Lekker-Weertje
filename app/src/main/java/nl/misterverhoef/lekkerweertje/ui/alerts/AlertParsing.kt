@@ -44,7 +44,10 @@ internal object AlertParsing {
                         .sortedWith(compareByDescending<WeatherAlert> { severityRank(it.severity) }
                 .thenByDescending { urgencyRank(it.urgency) }
                 .thenByDescending { certaintyRank(it.certainty) }
-                .thenByDescending { sentTimestamp(it.sent) })
+                .thenByDescending { sentTimestamp(it.sent) }
+                .thenBy { it.title.trim().lowercase() }
+                .thenBy { it.area.trim().lowercase() }
+                .thenBy { it.id.trim() })
     }
 
     private fun sentTimestamp(sent: String): Long {

@@ -104,6 +104,15 @@ class AlertParsingTest {
         assertEquals(listOf("new", "middle", "old", "unknown"), AlertParsing.filterAndSort(alerts).map { it.id })
     }
 
+    @Test fun alertsWithSameSentTimestampUseDeterministicTieBreakers() {
+        val alerts = listOf(
+            alert("z-id", "Zulu warning", "Severe").copy(urgency = "Expected", certainty = "Likely", sent = "2026-11-28T10:00:00Z", area = "Utrecht"),
+            alert("b-id", "Alpha warning", "Severe").copy(urgency = "Expected", certainty = "Likely", sent = "2026-11-28T10:00:00Z", area = "Zeeland"),
+            alert("a-id", "Alpha warning", "Severe").copy(urgency = "Expected", certainty = "Likely", sent = "2026-11-28T10:00:00Z", area = "Utrecht")
+        )
+        assertEquals(listOf("a-id", "b-id", "z-id"), AlertParsing.filterAndSort(alerts).map { it.id })
+    }
+
     @Test fun urgencyRankingIsCaseAndWhitespaceInsensitive() {
         assertEquals(AlertParsing.urgencyRank("immediate"), AlertParsing.urgencyRank(" IMMEDIATE "))
     }
