@@ -37,7 +37,7 @@ fun mergeNextHourlyChartTimes(
 
 /** Uses the forecast location's timezone; falls back to the device's local time if unavailable. */
 fun forecastLocalNow(timezone: String?, fallback: LocalDateTime = LocalDateTime.now()): LocalDateTime =
-    timezone?.takeIf { it.isNotBlank() }
+    timezone?.trim()?.takeIf { it.isNotEmpty() }
         ?.let { zone -> runCatching { LocalDateTime.now(ZoneId.of(zone)) }.getOrNull() }
         ?: fallback
 
