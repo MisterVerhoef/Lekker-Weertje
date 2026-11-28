@@ -20,6 +20,7 @@ class RadarParsingTest {
 
     @Test fun commaSeparatedDimensionValuesAreTrimmed() {
         assertEquals(listOf("a", "b", "c"), RadarParsing.expandDimension("a, b,,c"))
+        assertEquals(listOf("a", "b"), RadarParsing.expandDimension("a,b,a, b"))
         assertEquals(emptyList<String>(), RadarParsing.expandDimension(" "))
         assertEquals(listOf("unchanged"), RadarParsing.expandDimension("unchanged"))
     }
