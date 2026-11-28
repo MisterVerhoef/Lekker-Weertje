@@ -21,7 +21,7 @@ class AlertParsingTest {
     @Test fun filteringRemovesBlankTitlesAndUnknownSeverity() {
         val result = AlertParsing.filterAndSort(listOf(
             alert("1", "Wind", "Severe"), alert("2", " ", "Moderate"),
-            alert("3", "Fog", "Unknown"), alert("blank-severity", "Malformed", " "), alert("4", "Rain", "Minor")
+            alert("3", "Fog", "Unknown"), alert("blank-severity", "Malformed", " "), alert("invalid-severity", "Unsupported", "n/a"), alert("4", "Rain", "Minor")
         ))
         assertEquals(listOf("1", "4"), result.map { it.id })
     }
