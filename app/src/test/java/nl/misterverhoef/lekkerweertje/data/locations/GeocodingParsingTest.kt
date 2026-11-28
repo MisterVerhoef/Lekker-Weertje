@@ -64,6 +64,14 @@ class GeocodingParsingTest {
         assertEquals("coord:0.00000,0.00000", roundedNegativeZero.favoriteKey())
     }
 
+    @Test fun countryCodesAreTrimmedAndNormalizedToUppercase() {
+        val parsed = parseGeocodingResults(GeocodingResponse(listOf(
+            GeocodingResult(1, "City", 52.0, 5.0, countryCode = " nl ")
+        )))
+        assertEquals("NL", parsed.single().countryCode)
+        assertEquals("NL", parsed.single().secondaryLabel())
+    }
+
     @Test fun absentResultsReturnEmpty() {
         assertTrue(parseGeocodingResults(GeocodingResponse()).isEmpty())
     }
