@@ -18,31 +18,45 @@ data class LocationPickerUiState(
     val error: String? = null,
     val lastQuery: String? = null
 )
+internal class LatestLocationSearchRequest {
+    private var generation = 0
+
+    fun begin(): Int = ++generation
+
+    fun isCurrent(requestId: Int): Boolean = requestId == generation
+}
+
 class LocationViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = LocationRepository(application)
     private val _state = MutableStateFlow(LocationPickerUiState(favorites = repository.savedPlaces()))
     val state: StateFlow<LocationPickerUiState> = _state.asStateFlow()
     private var searchJob: Job? = null
 
+    private val latestSearchRequest = LatestLocationSearchRequest()
+
     fun search(query: String) {
         val term = query.trim()
+        val requestId = latestSearchRequest.begin()
+        searchJob?.cancel()
         if (term.length < 2) {
-            searchJob?.cancel()
             _state.value = _state.value.copy(searching = false, results = emptyList(),
                 error = "Voer minimaal twee tekens in.", lastQuery = term)
             return
         }
-        searchJob?.cancel()
         _state.value = _state.value.copy(searching = true, results = emptyList(), error = null, lastQuery = term)
         searchJob = viewModelScope.launch {
             try {
                 val found = repository.search(term)
-                _state.value = _state.value.copy(searching = false, results = found, error = null)
+                if (latestSearchRequest.isCurrent(requestId)) {
+                    _state.value = _state.value.copy(searching = false, results = found, error = null)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                _state.value = _state.value.copy(searching = false, results = emptyList(),
-                    error = "Locaties zoeken is niet gelukt. Controleer je verbinding en probeer opnieuw.")
+                if (latestSearchRequest.isCurrent(requestId)) {
+                    _state.value = _state.value.copy(searching = false, results = emptyList(),
+                        error = "Locaties zoeken is niet gelukt. Controleer je verbinding en probeer opnieuw.")
+                }
             }
         }
     }
