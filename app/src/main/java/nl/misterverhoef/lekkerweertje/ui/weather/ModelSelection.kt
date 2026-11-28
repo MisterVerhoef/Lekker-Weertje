@@ -14,3 +14,8 @@ internal fun updateSelectedModelIds(
     if (selection.size <= 1) return selection
     return selection - modelId
 }
+
+internal fun normalizeSelectedModelIds(current: Set<String>, availableModelIds: List<String>): Set<String> {
+    val valid = current.intersect(availableModelIds.toSet())
+    return valid.ifEmpty { availableModelIds.firstOrNull()?.let(::setOf).orEmpty() }
+}
