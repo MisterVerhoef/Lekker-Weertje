@@ -3,8 +3,10 @@ package nl.misterverhoef.lekkerweertje.ui.weather
 import nl.misterverhoef.lekkerweertje.data.weather.HourlyWeather
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDateTime
+import java.time.ZoneId
 
 class HourlyChartDataTest {
 
@@ -41,10 +43,16 @@ class HourlyChartDataTest {
         assertEquals(listOf(0, 2, 4, 6), hourlyChartLabelIndices(7, 4))
     }
 
-    @Test fun forecastLocalNowUsesFallbackForInvalidOrMissingTimezone() {
+    @Test fun forecastLocalNowUsesFallbackForInvalidOrMissingTimezoneAndTrimsValidZones() {
         val fallback = LocalDateTime.parse("2026-11-26T12:00")
         assertEquals(fallback, forecastLocalNow("not/a_timezone", fallback))
         assertEquals(fallback, forecastLocalNow(null, fallback))
+
+        val zone = ZoneId.of("Europe/Amsterdam")
+        val before = LocalDateTime.now(zone)
+        val result = forecastLocalNow(" Europe/Amsterdam ")
+        val after = LocalDateTime.now(zone)
+        assertTrue(!result.isBefore(before) && !result.isAfter(after))
     }
 
     @Test fun mergesTimesChronologicallyAndIgnoresInvalidEntries() {
