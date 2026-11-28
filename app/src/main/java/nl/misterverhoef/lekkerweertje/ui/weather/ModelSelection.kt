@@ -1,13 +1,14 @@
-package nl.misterverhoef.lekkerweertje.ui.weather
-
 internal fun updateSelectedModelIds(
     current: Set<String>,
     modelId: String,
     enabled: Boolean,
     availableModelIds: Set<String>
 ): Set<String> {
-    if (modelId !in availableModelIds) return current
-    if (enabled) return current + modelId
-    if (current.size <= 1) return current
-    return current - modelId
+    val validCurrent = current.intersect(availableModelIds)
+    // Recover safely if preferences ever contain no enabled models or only unknown IDs.
+    val selection = validCurrent.ifEmpty { availableModelIds.firstOrNull()?.let(::setOf).orEmpty() }
+    if (modelId !in availableModelIds) return selection
+    if (enabled) return selection + modelId
+    if (selection.size <= 1) return selection
+    return selection - modelId
 }
