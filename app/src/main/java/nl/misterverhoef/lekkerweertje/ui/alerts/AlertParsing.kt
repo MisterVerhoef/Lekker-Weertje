@@ -1,5 +1,7 @@
 package nl.misterverhoef.lekkerweertje.ui.alerts
 
+import java.time.Instant
+import java.time.OffsetDateTime
 import javax.xml.parsers.DocumentBuilderFactory
 import org.w3c.dom.Element
 
@@ -12,13 +14,27 @@ internal object AlertParsing {
         else -> 0
     }
 
-    fun filterAndSort(alerts: List<WeatherAlert>): List<WeatherAlert> =
-        alerts.filter { it.title.isNotBlank() && it.severity.trim().lowercase() != "unknown" }
+    fun filterAndSort(alerts: List<WeatherAlert>, nowMillis: Long = System.currentTimeMillis()): List<WeatherAlert> {
+        val now = Instant.ofEpochMilli(nowMillis)
+        return alerts.filter {
+            it.title.isNotBlank() &&
+                it.severity.trim().lowercase() != "unknown" &&
+                !isExpired(it.expires, now)
+        }
             .distinctBy { it.id }
             .sortedByDescending { severityRank(it.severity) }
+    }
+
+    private fun isExpired(expires: String, now: Instant): Boolean {
+        val value = expires.trim().takeIf { it.isNotEmpty() } ?: return false
+        val expiry = runCatching { Instant.parse(value) }.getOrNull()
+            ?: runCatching { OffsetDateTime.parse(value).toInstant() }.getOrNull()
+            ?: return false // Keep alerts when the feed's expiry value cannot be understood.
+        return !expiry.isAfter(now)
+    }
 
     /** Parses Atom entries containing CAP fields. External entities and DTDs are disabled. */
-    fun parseFeed(xml: String): List<WeatherAlert> {
+    fun parseFeed(xml: String, nowMillis: Long = System.currentTimeMillis()): List<WeatherAlert> {
         val factory = DocumentBuilderFactory.newInstance().apply {
             isNamespaceAware = true
             setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
@@ -63,6 +79,6 @@ internal object AlertParsing {
                 )
             }
         }
-        return filterAndSort(alerts)
+        return filterAndSort(alerts, nowMillis)
     }
 }
