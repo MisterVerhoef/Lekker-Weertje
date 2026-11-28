@@ -128,6 +128,17 @@ class ForecastCacheTest {
     }
 
     @Test
+    fun cacheKeysNormalizeNegativeZeroAndCoordinatesRoundedToZero() {
+        val zero = forecastCacheKey(0.0, 0.0, null)
+        val negativeZero = forecastCacheKey(-0.0, -0.0, null)
+        val roundedNegativeZero = forecastCacheKey(-0.000004, -0.000004, null)
+
+        assertEquals(zero, negativeZero)
+        assertEquals(zero, roundedNegativeZero)
+        assertEquals("forecast_0.00000_0.00000_best", roundedNegativeZero)
+    }
+
+    @Test
     fun forecastCoordinatesMustBeFiniteAndWithinGeographicBounds() {
         assertTrue(isValidForecastCoordinates(52.1, 5.2))
         assertTrue(isValidForecastCoordinates(-90.0, -180.0))

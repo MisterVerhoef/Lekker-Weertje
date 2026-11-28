@@ -51,10 +51,16 @@ internal fun isValidForecastCoordinates(latitude: Double, longitude: Double): Bo
     latitude.isFinite() && longitude.isFinite() &&
         latitude in -90.0..90.0 && longitude in -180.0..180.0
 
+private fun cacheCoordinateKey(value: Double): String {
+    val formatted = String.format(Locale.US, "%.5f", value)
+    // Values rounded to zero should not keep a negative sign in cache keys.
+    return if (formatted == "-0.00000") "0.00000" else formatted
+}
+
 internal fun forecastCacheKey(latitude: Double, longitude: Double, model: String?): String {
     // Five decimal places keeps cache entries distinct to roughly one-meter precision.
-    val lat = String.format(Locale.US, "%.5f", latitude)
-    val lon = String.format(Locale.US, "%.5f", longitude)
+    val lat = cacheCoordinateKey(latitude)
+    val lon = cacheCoordinateKey(longitude)
     return "forecast_${lat}_${lon}_${model ?: "best"}"
 }
 
