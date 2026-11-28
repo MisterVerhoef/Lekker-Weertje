@@ -25,6 +25,14 @@ class RadarParsingTest {
         assertEquals(listOf("unchanged"), RadarParsing.expandDimension("unchanged"))
     }
 
+    @Test fun commaSeparatedDimensionValuesAreCapped() {
+        val expanded = RadarParsing.expandDimension((0 until MAX_RADAR_DIMENSION_VALUES + 250).joinToString(","))
+
+        assertEquals(MAX_RADAR_DIMENSION_VALUES, expanded.size)
+        assertEquals("0", expanded.first())
+        assertEquals((MAX_RADAR_DIMENSION_VALUES - 1).toString(), expanded.last())
+    }
+
     @Test fun temporalDimensionRangeExpandsWithStep() {
         assertEquals(
             listOf("2026-01-01T00:00:00Z", "2026-01-01T00:05:00Z", "2026-01-01T00:10:00Z"),
