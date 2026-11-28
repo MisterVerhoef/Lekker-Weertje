@@ -32,7 +32,7 @@ class AlertParsingTest {
             alert("past", "Past", "Extreme").copy(expires = "2026-11-28T11:59:59Z"),
             alert("boundary", "At expiry", "Severe").copy(expires = "2026-11-28T12:00:00Z"),
             alert("future", "Future", "Moderate").copy(expires = "2026-11-28T12:00:01Z"),
-            alert("offset", "Offset", "Minor").copy(expires = "2026-11-28T13:00:00+01:00"),
+            alert("offset", "Offset", "Minor").copy(expires = "2026-11-28T13:30:00+01:00"),
             alert("invalid", "Unknown expiry", "Minor").copy(expires = "not-a-timestamp"),
             alert("missing", "No expiry", "Minor")
         ), now)
