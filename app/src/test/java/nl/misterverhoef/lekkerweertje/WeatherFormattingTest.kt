@@ -59,8 +59,30 @@ class WeatherFormattingTest {
   assertEquals("—", formatWind(Double.POSITIVE_INFINITY, WindUnit.Mph))
   assertEquals(null, formatModelWind(-0.5, 180, WindUnit.Beaufort))
  }
- @Test fun compassDirectionRoundsToEightPoints() {
-  assertEquals("N",windDir(0));assertEquals("NO",windDir(45));assertEquals("O",windDir(90));assertEquals("Z",windDir(180));assertEquals("W",windDir(270));assertEquals("N",windDir(359));assertEquals("N",windDir(360));assertEquals("NO",windDir(405));assertEquals("NW",windDir(-23));assertEquals("N",windDir(-1))
+ @Test fun compassDirectionRoundsToSixteenPointsAndNormalizesAngles() {
+  assertEquals("N", windDir(0))
+  assertEquals("NNO", windDir(22))
+  assertEquals("NO", windDir(45))
+  assertEquals("ONO", windDir(67))
+  assertEquals("O", windDir(90))
+  assertEquals("OZO", windDir(112))
+  assertEquals("ZO", windDir(135))
+  assertEquals("ZZO", windDir(157))
+  assertEquals("Z", windDir(180))
+  assertEquals("ZZW", windDir(202))
+  assertEquals("ZW", windDir(225))
+  assertEquals("WZW", windDir(247))
+  assertEquals("W", windDir(270))
+  assertEquals("WNW", windDir(292))
+  assertEquals("NW", windDir(315))
+  assertEquals("NNW", windDir(337))
+  assertEquals("N", windDir(359))
+  assertEquals("N", windDir(360))
+  assertEquals("NO", windDir(405))
+  assertEquals("NNW", windDir(-23))
+  assertEquals("N", windDir(-1))
+  assertEquals("N", windDir(11))
+  assertEquals("NNO", windDir(12))
  }
  @Test fun modelWindFormattingIncludesDirectionAndHandlesMissingValues() {
   assertEquals("Bft 5 · NO",formatModelWind(36.0,45,WindUnit.Beaufort))
