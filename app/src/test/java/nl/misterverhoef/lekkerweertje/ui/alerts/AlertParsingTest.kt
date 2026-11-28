@@ -26,6 +26,19 @@ class AlertParsingTest {
         assertEquals(listOf("1", "4"), result.map { it.id })
     }
 
+    @Test fun filteringRemovesExpiredAlertsButKeepsFutureAndUnparseableExpiry() {
+        val now = java.time.Instant.parse("2026-11-28T12:00:00Z").toEpochMilli()
+        val result = AlertParsing.filterAndSort(listOf(
+            alert("past", "Past", "Extreme").copy(expires = "2026-11-28T11:59:59Z"),
+            alert("boundary", "At expiry", "Severe").copy(expires = "2026-11-28T12:00:00Z"),
+            alert("future", "Future", "Moderate").copy(expires = "2026-11-28T12:00:01Z"),
+            alert("offset", "Offset", "Minor").copy(expires = "2026-11-28T13:00:00+01:00"),
+            alert("invalid", "Unknown expiry", "Minor").copy(expires = "not-a-timestamp"),
+            alert("missing", "No expiry", "Minor")
+        ), now)
+        assertEquals(listOf("future", "offset", "invalid", "missing"), result.map { it.id })
+    }
+
     @Test fun duplicateIdsAreRemovedAndSeveritySortIsDescending() {
         val result = AlertParsing.filterAndSort(listOf(
             alert("minor", "Minor warning", "Minor"), alert("extreme", "Extreme warning", "Extreme"),
@@ -53,7 +66,7 @@ class AlertParsingTest {
               </entry>
             </feed>
         """.trimIndent()
-        val parsed = AlertParsing.parseFeed(feed)
+        val parsed = AlertParsing.parseFeed(feed, java.time.Instant.parse("2026-11-25T17:00:00Z").toEpochMilli())
         assertEquals(1, parsed.size)
         val item = parsed.single()
         assertEquals("id-123", item.id)
@@ -64,6 +77,18 @@ class AlertParsingTest {
         assertEquals("Heavy rain", item.description)
         assertEquals("Stay indoors", item.instruction)
         assertEquals("https://example.test/cap", item.link)
+    }
+
+    @Test fun parserExcludesExpiredEntriesAndRetainsEntriesWithoutReadableExpiry() {
+        val feed = """
+          <feed xmlns="http://www.w3.org/2005/Atom" xmlns:cap="urn:cap">
+            <entry><title>Expired</title><cap:identifier>old</cap:identifier><cap:severity>Severe</cap:severity><cap:expires>2026-11-28T11:00:00Z</cap:expires></entry>
+            <entry><title>Active</title><cap:identifier>new</cap:identifier><cap:severity>Moderate</cap:severity><cap:expires>2026-11-28T13:00:00Z</cap:expires></entry>
+            <entry><title>Unknown expiry</title><cap:identifier>unknown</cap:identifier><cap:severity>Minor</cap:severity><cap:expires>invalid</cap:expires></entry>
+          </feed>
+        """.trimIndent()
+        val now = java.time.Instant.parse("2026-11-28T12:00:00Z").toEpochMilli()
+        assertEquals(listOf("new", "unknown"), AlertParsing.parseFeed(feed, now).map { it.id })
     }
 
     @Test fun parserSkipsInvalidEntriesAndDeduplicates() {
