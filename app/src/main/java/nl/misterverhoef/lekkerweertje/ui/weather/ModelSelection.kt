@@ -1,3 +1,5 @@
+package nl.misterverhoef.lekkerweertje.ui.weather
+
 internal fun updateSelectedModelIds(
     current: Set<String>,
     modelId: String,
