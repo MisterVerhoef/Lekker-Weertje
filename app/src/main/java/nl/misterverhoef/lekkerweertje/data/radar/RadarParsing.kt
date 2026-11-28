@@ -26,7 +26,7 @@ internal object RadarParsing {
 
     fun expandDimension(raw: String): List<String> {
         if (raw.isBlank()) return emptyList()
-        if (raw.contains(',')) return raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+        if (raw.contains(',')) return raw.split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
         val parts = raw.split('/')
         if (parts.size == 3) {
             val start = parseInstant(parts[0]) ?: return listOf(raw)
