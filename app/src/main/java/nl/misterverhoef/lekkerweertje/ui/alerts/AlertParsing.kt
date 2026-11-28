@@ -6,7 +6,15 @@ import javax.xml.parsers.DocumentBuilderFactory
 import org.w3c.dom.Element
 
 internal object AlertParsing {
-    fun urgencyRank(urgency: String): Int = when (urgency.trim().lowercase()) {\n        "immediate" -> 4\n        "expected" -> 3\n        "future" -> 2\n        "past" -> 1\n        else -> 0\n    }\n\n    fun severityRank(severity: String): Int = when (severity.trim().lowercase()) {
+    fun urgencyRank(urgency: String): Int = when (urgency.trim().lowercase()) {
+        "immediate" -> 4
+        "expected" -> 3
+        "future" -> 2
+        "past" -> 1
+        else -> 0
+    }
+
+    fun severityRank(severity: String): Int = when (severity.trim().lowercase()) {
         "extreme" -> 4
         "severe" -> 3
         "moderate" -> 2
@@ -25,7 +33,8 @@ internal object AlertParsing {
                 alert.id.trim().takeIf { it.isNotEmpty() }
                     ?: listOf(alert.title.trim(), alert.event.trim(), alert.area.trim(), alert.expires.trim()).joinToString("|")
             }
-            .sortedWith(compareByDescending<WeatherAlert> { severityRank(it.severity) }\n                .thenByDescending { urgencyRank(it.urgency) })
+            .sortedWith(compareByDescending<WeatherAlert> { severityRank(it.severity) }
+                .thenByDescending { urgencyRank(it.urgency) })
     }
 
     private fun isExpired(expires: String, now: Instant): Boolean {
