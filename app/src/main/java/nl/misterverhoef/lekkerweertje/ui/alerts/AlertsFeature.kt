@@ -89,7 +89,7 @@ class AlertsViewModel(application:Application):AndroidViewModel(application){
      }
     }
     if(requestId!=refreshGeneration)return@launch
-    flow.value=flow.value.copy(items=all,loading=false,error=errors.takeIf{it.isNotEmpty()}?.joinToString("\n"),refreshed=java.time.Instant.now().toString())
+    flow.value=flow.value.copy(items=AlertParsing.filterAndSort(all),loading=false,error=errors.takeIf{it.isNotEmpty()}?.joinToString("\n"),refreshed=java.time.Instant.now().toString())
    }catch(e:CancellationException){
     throw e
    }catch(e:Exception){

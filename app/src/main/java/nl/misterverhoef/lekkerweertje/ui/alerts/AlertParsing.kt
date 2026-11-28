@@ -43,7 +43,15 @@ internal object AlertParsing {
             }
                         .sortedWith(compareByDescending<WeatherAlert> { severityRank(it.severity) }
                 .thenByDescending { urgencyRank(it.urgency) }
-                .thenByDescending { certaintyRank(it.certainty) })
+                .thenByDescending { certaintyRank(it.certainty) }
+                .thenByDescending { sentTimestamp(it.sent) })
+    }
+
+    private fun sentTimestamp(sent: String): Long {
+        val value = sent.trim().takeIf { it.isNotEmpty() } ?: return Long.MIN_VALUE
+        return runCatching { Instant.parse(value).toEpochMilli() }.getOrNull()
+            ?: runCatching { OffsetDateTime.parse(value).toInstant().toEpochMilli() }.getOrNull()
+            ?: Long.MIN_VALUE
     }
 
     private fun isExpired(expires: String, now: Instant): Boolean {

@@ -94,6 +94,16 @@ class AlertParsingTest {
         assertEquals(listOf("observed", "likely", "possible", "unknown"), AlertParsing.filterAndSort(alerts).map { it.id })
     }
 
+    @Test fun equalSeverityUrgencyAndCertaintyAreOrderedByNewestSentTimeAcrossCountries() {
+        val alerts = listOf(
+            alert("old", "Older alert", "Severe").copy(urgency = "Expected", certainty = "Likely", sent = "2026-11-28T08:00:00Z", countryCode = "NL"),
+            alert("unknown", "Unknown time", "Severe").copy(urgency = "Expected", certainty = "Likely", sent = "not-a-date", countryCode = "BE"),
+            alert("new", "Newest alert", "Severe").copy(urgency = "Expected", certainty = "Likely", sent = "2026-11-28T10:30:00+01:00", countryCode = "DE"),
+            alert("middle", "Middle alert", "Severe").copy(urgency = "Expected", certainty = "Likely", sent = "2026-11-28T09:00:00Z", countryCode = "BE")
+        )
+        assertEquals(listOf("new", "middle", "old", "unknown"), AlertParsing.filterAndSort(alerts).map { it.id })
+    }
+
     @Test fun urgencyRankingIsCaseAndWhitespaceInsensitive() {
         assertEquals(AlertParsing.urgencyRank("immediate"), AlertParsing.urgencyRank(" IMMEDIATE "))
     }
