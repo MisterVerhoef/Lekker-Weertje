@@ -85,6 +85,15 @@ class ForecastCacheTest {
     }
 
     @Test
+    fun cacheTimestampMustBeAnIntegerJsonNumber() {
+        val usableForecast = """{"current":{"time":"2026-11-25T16:00","temperature_2m":12.4}}"""
+        assertNull(parseCachedForecast("""{"forecast":$usableForecast,"savedAtMillis":"123"}""", nowMillis = 1_000L))
+        assertNull(parseCachedForecast("""{"forecast":$usableForecast,"savedAtMillis":123.5}""", nowMillis = 1_000L))
+        assertNull(parseCachedForecast("""{"forecast":$usableForecast,"savedAtMillis":1e3}""", nowMillis = 1_000L))
+        assertEquals(123L, parseCachedForecast("""{"forecast":$usableForecast,"savedAtMillis":123}""", nowMillis = 1_000L)?.savedAtMillis)
+    }
+
+    @Test
     fun malformedIncompleteAndEmptyForecastCacheJsonIsRejected() {
         assertNull(parseCachedForecast("not json"))
         assertNull(parseCachedForecast("{}"))
