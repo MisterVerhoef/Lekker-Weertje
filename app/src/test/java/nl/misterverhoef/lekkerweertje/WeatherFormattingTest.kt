@@ -36,6 +36,12 @@ class WeatherFormattingTest {
  @Test fun windFormattingConvertsUnits() {
   assertEquals("Bft 5",formatWind(36.0,WindUnit.Beaufort));assertEquals("36 km/u",formatWind(36.0,WindUnit.Kmh));assertEquals("10.0 m/s",formatWind(36.0,WindUnit.Ms));assertEquals("22.4 mph",formatWind(36.0,WindUnit.Mph))
  }
+ @Test fun windFormattingNormalizesNegativeZeroForAllUnits() {
+  assertEquals("0 km/u", formatWind(-0.0, WindUnit.Kmh))
+  assertEquals("0.0 m/s", formatWind(-0.0, WindUnit.Ms))
+  assertEquals("0.0 mph", formatWind(-0.0, WindUnit.Mph))
+  assertEquals("0.0 m/s · N", formatModelWind(-0.0, 0, WindUnit.Ms))
+ }
  @Test fun invalidWindSpeedsDisplayAsMissing() {
   assertEquals("—", formatWind(-1.0, WindUnit.Kmh))
   assertEquals("—", formatWind(Double.NaN, WindUnit.Ms))

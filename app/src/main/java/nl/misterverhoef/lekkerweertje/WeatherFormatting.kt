@@ -27,11 +27,13 @@ internal fun beaufort(kmh: Double): Int = when {
 }
 internal fun formatWind(kmh: Double, unit: WindUnit): String {
  if (!kmh.isFinite() || kmh < 0.0) return "—"
+ // Normalize negative zero so formatted decimal units don't display "-0.0".
+ val normalizedKmh = if (kmh == 0.0) 0.0 else kmh
  val converted = when (unit) {
-  WindUnit.Beaufort -> beaufort(kmh).toDouble()
-  WindUnit.Kmh -> kmh
-  WindUnit.Ms -> kmh / 3.6
-  WindUnit.Mph -> kmh / 1.609344
+  WindUnit.Beaufort -> beaufort(normalizedKmh).toDouble()
+  WindUnit.Kmh -> normalizedKmh
+  WindUnit.Ms -> normalizedKmh / 3.6
+  WindUnit.Mph -> normalizedKmh / 1.609344
  }
  if (!converted.isFinite()) return "—"
  return when (unit) {
