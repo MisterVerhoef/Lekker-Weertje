@@ -37,7 +37,9 @@ internal object RadarParsing {
             var current = start
             while (!current.isAfter(end) && values.size < 500) {
                 values += current.toString()
-                current = current.plus(step)
+                // A valid range can end near Instant.MAX. Stop safely if advancing
+                // overflows instead of throwing and discarding the frames already parsed.
+                current = runCatching { current.plus(step) }.getOrNull() ?: break
             }
             if (values.isNotEmpty()) return values
         }
@@ -48,7 +50,7 @@ internal object RadarParsing {
         dimension.defaultValue?.let { default -> dimension.values.indexOf(default).takeIf { it >= 0 }?.let { return it } }
         if (dimension.name.equals("time", ignoreCase = true)) {
             val parsed = dimension.values.mapIndexedNotNull { index, value -> parseInstant(value)?.let { index to it } }
-            if (parsed.isNotEmpty()) return parsed.minBy { (_, instant) -> kotlin.math.abs(Duration.between(now, instant).toMillis()) }.first
+            if (parsed.isNotEmpty()) return parsed.minBy { (_, instant) -> Duration.between(now, instant).abs() }.first
         }
         return 0
     }

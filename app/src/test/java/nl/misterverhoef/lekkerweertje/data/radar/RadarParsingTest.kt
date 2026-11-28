@@ -33,12 +33,24 @@ class RadarParsingTest {
         assertEquals(listOf("0/10/PT0M"), RadarParsing.expandDimension("0/10/PT0M"))
     }
 
+    @Test fun temporalRangeNearInstantMaxStopsWhenStepOverflows() {
+        val start = Instant.MAX.minusSeconds(1)
+        val raw = "${start}/${Instant.MAX}/PT1S"
+        assertEquals(listOf(start.toString(), Instant.MAX.toString()), RadarParsing.expandDimension(raw))
+    }
+
     @Test fun initialFrameUsesDefaultOrClosestToNow() {
         val defaulted = RadarDimension("time", "t2", listOf("t1", "t2", "t3"))
         assertEquals(1, RadarParsing.initialFrameIndex(defaulted, Instant.parse("2026-01-01T00:00:00Z")))
         val timed = RadarDimension("time", null, listOf("2026-01-01T00:00:00Z", "2026-01-01T00:10:00Z", "2026-01-01T00:20:00Z"))
         assertEquals(1, RadarParsing.initialFrameIndex(timed, Instant.parse("2026-01-01T00:11:00Z")))
         assertEquals(0, RadarParsing.initialFrameIndex(RadarDimension("leadtime", null, listOf("PT5M", "PT10M"))))
+    }
+
+    @Test fun initialFrameSelectionHandlesInstantsBeyondMillisecondRange() {
+        val now = Instant.parse("2026-01-01T00:00:00Z")
+        val dimension = RadarDimension("time", null, listOf(Instant.MAX.toString(), now.plusSeconds(60).toString(), Instant.MIN.toString()))
+        assertEquals(1, RadarParsing.initialFrameIndex(dimension, now))
     }
 
     @Test fun frameLabelsSupportInstantsDurationsNumbersAndFallback() {
