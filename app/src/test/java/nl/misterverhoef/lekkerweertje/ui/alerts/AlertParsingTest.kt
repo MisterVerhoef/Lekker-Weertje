@@ -9,6 +9,14 @@ class AlertParsingTest {
         id, title, "", "", severity, "", "", "", "", "", "", "", "", ""
     )
 
+    @Test fun certaintyRankingOrdersFromObservedToUnlikely() {
+        assertEquals(4, AlertParsing.certaintyRank("Observed"))
+        assertEquals(3, AlertParsing.certaintyRank("Likely"))
+        assertEquals(2, AlertParsing.certaintyRank("Possible"))
+        assertEquals(1, AlertParsing.certaintyRank("Unlikely"))
+        assertEquals(0, AlertParsing.certaintyRank("Unknown"))
+    }
+
     @Test fun severityRankingOrdersAlertsFromExtremeToMinor() {
         assertEquals(4, AlertParsing.severityRank("Extreme"))
         assertEquals(3, AlertParsing.severityRank("SEVERE"))
@@ -74,6 +82,16 @@ class AlertParsingTest {
             alert("unknown", "Unknown urgency", "Severe").copy(urgency = "Unknown")
         )
         assertEquals(listOf("immediate", "expected", "future", "unknown"), AlertParsing.filterAndSort(result).map { it.id })
+    }
+
+    @Test fun equalSeverityAndUrgencyAlertsAreOrderedByCertainty() {
+        val alerts = listOf(
+            alert("possible", "Possible", "Severe").copy(urgency = "Expected", certainty = "Possible"),
+            alert("observed", "Observed", "Severe").copy(urgency = "Expected", certainty = "Observed"),
+            alert("likely", "Likely", "Severe").copy(urgency = "Expected", certainty = "Likely"),
+            alert("unknown", "Unknown certainty", "Severe").copy(urgency = "Expected", certainty = "Unknown")
+        )
+        assertEquals(listOf("observed", "likely", "possible", "unknown"), AlertParsing.filterAndSort(alerts).map { it.id })
     }
 
     @Test fun urgencyRankingIsCaseAndWhitespaceInsensitive() {
