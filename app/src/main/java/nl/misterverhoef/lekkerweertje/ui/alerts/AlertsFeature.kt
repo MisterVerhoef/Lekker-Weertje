@@ -111,7 +111,7 @@ private val subdued=Color(0xFFD0E7F7);private val aqua=Color(0xFF83D8FF)
    if(s.error!=null){Text(if(s.items.isEmpty())"Waarschuwingen niet beschikbaar" else "Niet alle feeds konden worden opgehaald",fontWeight=FontWeight.Bold);Text(s.error?: "",color=subdued,fontSize=12.sp);TextButton(onClick=vm::refresh){Text("Opnieuw proberen")}}
    if(!s.loading&&s.items.isEmpty()&&s.error==null)Text("Geen actieve waarschuwingen voor de geselecteerde landen",color=subdued)
    if(s.items.isNotEmpty()){Text(s.items.size.toString()+" waarschuwing(en)",color=aqua,fontWeight=FontWeight.SemiBold);s.items.forEach{AlertCard(it)}}
-   Text("Opgehaald: "+(s.refreshed?.replace("T"," ")?.take(16)?: "—"),color=subdued,fontSize=10.sp)
+   Text("Opgehaald (lokale tijd): "+formatAlertDateTime(s.refreshed ?: ""),color=subdued,fontSize=10.sp)
   }
   AlertPanel{Text("Bron & disclaimer",fontWeight=FontWeight.SemiBold);Text("EUMETNET – MeteoAlarm, gebaseerd op waarschuwingen van nationale meteorologische diensten. Feedvertragingen zijn mogelijk. Controleer altijd de officiële bron; dit is geen vervanging van NL-Alert of andere officiële veiligheidskanalen.",color=subdued,fontSize=12.sp);Text("MeteoAlarm · meteoalarm.org · voorwaarden: meteoalarm.org/en/live/page/terms-and-conditions",color=aqua,fontSize=10.sp)}
   Spacer(Modifier.height(8.dp))
