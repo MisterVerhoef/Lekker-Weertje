@@ -24,7 +24,7 @@ fun dailyChartValues(daily: DailyWeather?, metric: DailyChartMetric, fahrenheit:
             metric == DailyChartMetric.Precipitation && value < 0.0 -> null
             metric == DailyChartMetric.PrecipitationProbability && (value < 0.0 || value > 100.0) -> null
             metric != DailyChartMetric.Precipitation && metric != DailyChartMetric.PrecipitationProbability && fahrenheit -> (value * 9.0 / 5.0 + 32.0).takeIf { it.isFinite() }
-            else -> value
+            else -> if (value == 0.0) 0.0 else value
         }
     }
 }

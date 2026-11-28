@@ -34,6 +34,11 @@ class DailyChartDataTest {
         assertEquals(listOf(0.0, 100.0, null, null), dailyChartValues(daily(probability = listOf(0, 100, -1, 101)), DailyChartMetric.PrecipitationProbability))
     }
 
+    @Test fun dailyPrecipitationNormalizesNegativeZeroForChartLabels() {
+        val values = daily(precipitation = listOf(-0.0)).let { dailyChartValues(it, DailyChartMetric.Precipitation) }
+        assertEquals(0L, java.lang.Double.doubleToRawLongBits(values.single()!!))
+    }
+
     @Test fun returnsEmptyForMissingDataAndUsesUnits() {
         assertEquals(emptyList<Double?>(), dailyChartValues(null, DailyChartMetric.Precipitation))
         assertEquals("mm", dailyChartUnit(null, DailyChartMetric.Precipitation))
