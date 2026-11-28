@@ -40,6 +40,16 @@ class RadarParsingTest {
         assertEquals(listOf(start.toString(), Instant.MAX.toString()), RadarParsing.expandDimension(raw))
     }
 
+    @Test fun temporalRangeExpansionIsCappedToProtectAgainstOversizedMetadata() {
+        val start = Instant.parse("2026-01-01T00:00:00Z")
+        val end = start.plusSeconds(600)
+        val expanded = RadarParsing.expandDimension("${start}/${end}/PT1S")
+
+        assertEquals(MAX_RADAR_DIMENSION_VALUES, expanded.size)
+        assertEquals(start.toString(), expanded.first())
+        assertEquals(start.plusSeconds(MAX_RADAR_DIMENSION_VALUES - 1L).toString(), expanded.last())
+    }
+
     @Test fun initialFrameUsesDefaultOrClosestToNow() {
         val defaulted = RadarDimension("time", "t2", listOf("t1", "t2", "t3"))
         assertEquals(1, RadarParsing.initialFrameIndex(defaulted, Instant.parse("2026-01-01T00:00:00Z")))
