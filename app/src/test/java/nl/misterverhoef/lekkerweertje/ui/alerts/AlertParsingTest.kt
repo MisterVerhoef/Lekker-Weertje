@@ -44,7 +44,7 @@ class AlertParsingTest {
             alert("invalid", "Unknown expiry", "Minor").copy(expires = "not-a-timestamp"),
             alert("missing", "No expiry", "Minor")
         ), now)
-        assertEquals(listOf("future", "offset", "invalid", "missing"), result.map { it.id })
+        assertEquals(listOf("future", "offset", "missing", "invalid"), result.map { it.id })
     }
 
     @Test fun duplicateIdsAreRemovedAndSeveritySortIsDescending() {
