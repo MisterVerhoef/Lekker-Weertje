@@ -2,8 +2,17 @@ package nl.misterverhoef.lekkerweertje.ui.alerts
 
 import java.time.Instant
 import java.time.OffsetDateTime
+import java.net.URI
 import javax.xml.parsers.DocumentBuilderFactory
 import org.w3c.dom.Element
+
+internal fun safeAlertLink(raw: String): String? {
+    val uri = runCatching { URI(raw.trim()) }.getOrNull() ?: return null
+    if (!uri.scheme.equals("https", ignoreCase = true) || uri.host.isNullOrBlank() || uri.userInfo != null) {
+        return null
+    }
+    return uri.toASCIIString()
+}
 
 internal object AlertParsing {
     fun urgencyRank(urgency: String): Int = when (urgency.trim().lowercase()) {

@@ -113,6 +113,15 @@ class AlertParsingTest {
         assertEquals(listOf("a-id", "b-id", "z-id"), AlertParsing.filterAndSort(alerts).map { it.id })
     }
 
+    @Test fun alertSourceLinksOnlyAllowHttpsHostsWithoutCredentials() {
+        assertEquals("https://alerts.example/path", safeAlertLink(" https://alerts.example/path "))
+        assertEquals(null, safeAlertLink("http://alerts.example/path"))
+        assertEquals(null, safeAlertLink("javascript:alert(1)"))
+        assertEquals(null, safeAlertLink("https://user:pass@alerts.example/path"))
+        assertEquals(null, safeAlertLink("https:///missing-host"))
+        assertEquals(null, safeAlertLink("not a url"))
+    }
+
     @Test fun urgencyRankingIsCaseAndWhitespaceInsensitive() {
         assertEquals(AlertParsing.urgencyRank("immediate"), AlertParsing.urgencyRank(" IMMEDIATE "))
     }

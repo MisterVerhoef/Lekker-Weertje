@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -118,12 +119,13 @@ private val subdued=Color(0xFFD0E7F7);private val aqua=Color(0xFF83D8FF)
 }
 @Composable private fun AlertCard(a:WeatherAlert){
  var open by remember{mutableStateOf(false)}
+ val uriHandler = LocalUriHandler.current
  val c=when(a.severity.lowercase()){"extreme"->Color(0xFFFF5964);"severe"->Color(0xFFFF9952);"moderate"->Color(0xFFFFD166);"minor"->aqua;else->Color.Gray}
  Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha=.055f)).border(1.dp,c.copy(alpha=.4f),RoundedCornerShape(18.dp)).padding(12.dp)){
   Row(verticalAlignment=Alignment.CenterVertically){Box(Modifier.size(9.dp).clip(RoundedCornerShape(50)).background(c));Spacer(Modifier.width(7.dp));Text(a.severity.uppercase(),color=c,fontWeight=FontWeight.Bold,fontSize=11.sp);Spacer(Modifier.weight(1f));Text(a.expires.take(16).replace("T"," "),color=subdued,fontSize=10.sp)}
   Text(a.title,fontWeight=FontWeight.SemiBold,fontSize=16.sp,modifier=Modifier.padding(top=5.dp));Text((countries.firstOrNull{it.code==a.countryCode}?.label?.let{"$it · "}?: "")+a.area,color=subdued,fontSize=12.sp);Text(a.event+" · "+a.certainty,color=subdued,fontSize=11.sp)
   TextButton(onClick={open=!open}){Text(if(open)"Verberg details" else "Details",color=aqua)}
-  if(open){if(a.description.isNotBlank())Text(a.description,color=subdued,fontSize=12.sp);if(a.instruction.isNotBlank()){Text("Advies",fontWeight=FontWeight.SemiBold);Text(a.instruction,color=subdued,fontSize=12.sp)};Text("Geldig: "+a.effective+" – "+a.expires,color=subdued,fontSize=10.sp);Text("Uitgegeven: "+a.sent,color=subdued,fontSize=10.sp);if(a.link.isNotBlank())Text(a.link,color=aqua,fontSize=10.sp)}
+  if(open){if(a.description.isNotBlank())Text(a.description,color=subdued,fontSize=12.sp);if(a.instruction.isNotBlank()){Text("Advies",fontWeight=FontWeight.SemiBold);Text(a.instruction,color=subdued,fontSize=12.sp)};Text("Geldig: "+a.effective+" – "+a.expires,color=subdued,fontSize=10.sp);Text("Uitgegeven: "+a.sent,color=subdued,fontSize=10.sp);safeAlertLink(a.link)?.let { safeLink -> TextButton(onClick={runCatching { uriHandler.openUri(safeLink) }}) { Text("Open officiële waarschuwing",color=aqua) } }}
  }
 }
 @Composable private fun AlertPanel(content:@Composable ColumnScope.()->Unit){Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.verticalGradient(listOf(Color.White.copy(alpha=.14f),Color.White.copy(alpha=.06f)))).border(1.dp,Color.White.copy(alpha=.18f),RoundedCornerShape(24.dp)).padding(15.dp),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)}
