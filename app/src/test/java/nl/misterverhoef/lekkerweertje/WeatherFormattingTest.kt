@@ -30,8 +30,19 @@ class WeatherFormattingTest {
   assertEquals("—", formatTemp(Double.POSITIVE_INFINITY, TemperatureUnit.Fahrenheit))
   assertEquals("—", formatTemp(Double.MAX_VALUE, TemperatureUnit.Fahrenheit))
  }
- @Test fun beaufortUsesStandardWindSpeedRanges() {
-  assertEquals(0,beaufort(0.0));assertEquals(0,beaufort(0.9));assertEquals(1,beaufort(1.0));assertEquals(1,beaufort(4.9));assertEquals(2,beaufort(5.0));assertEquals(3,beaufort(11.0));assertEquals(4,beaufort(19.0));assertEquals(5,beaufort(28.0));assertEquals(6,beaufort(38.0));assertEquals(7,beaufort(49.0));assertEquals(8,beaufort(61.0));assertEquals(9,beaufort(74.0));assertEquals(10,beaufort(88.0));assertEquals(11,beaufort(102.0));assertEquals(12,beaufort(117.0))
+ @Test fun beaufortUsesOfficialKmhBandsAndTheirLowerBoundaries() {
+  assertEquals(0, beaufort(0.0)); assertEquals(0, beaufort(0.99))
+  assertEquals(1, beaufort(1.0)); assertEquals(1, beaufort(5.99)); assertEquals(2, beaufort(6.0))
+  assertEquals(2, beaufort(11.99)); assertEquals(3, beaufort(12.0))
+  assertEquals(3, beaufort(19.99)); assertEquals(4, beaufort(20.0))
+  assertEquals(4, beaufort(28.99)); assertEquals(5, beaufort(29.0))
+  assertEquals(5, beaufort(38.99)); assertEquals(6, beaufort(39.0))
+  assertEquals(6, beaufort(49.99)); assertEquals(7, beaufort(50.0))
+  assertEquals(7, beaufort(61.99)); assertEquals(8, beaufort(62.0))
+  assertEquals(8, beaufort(74.99)); assertEquals(9, beaufort(75.0))
+  assertEquals(9, beaufort(88.99)); assertEquals(10, beaufort(89.0))
+  assertEquals(10, beaufort(102.99)); assertEquals(11, beaufort(103.0))
+  assertEquals(11, beaufort(117.99)); assertEquals(12, beaufort(118.0))
  }
  @Test fun windFormattingConvertsUnits() {
   assertEquals("Bft 5",formatWind(36.0,WindUnit.Beaufort));assertEquals("36 km/u",formatWind(36.0,WindUnit.Kmh));assertEquals("10.0 m/s",formatWind(36.0,WindUnit.Ms));assertEquals("22.4 mph",formatWind(36.0,WindUnit.Mph))
