@@ -14,6 +14,14 @@ internal object AlertParsing {
         else -> 0
     }
 
+    fun certaintyRank(certainty: String): Int = when (certainty.trim().lowercase()) {
+        "observed" -> 4
+        "likely" -> 3
+        "possible" -> 2
+        "unlikely" -> 1
+        else -> 0
+    }
+
     fun severityRank(severity: String): Int = when (severity.trim().lowercase()) {
         "extreme" -> 4
         "severe" -> 3
@@ -33,8 +41,9 @@ internal object AlertParsing {
                 alert.id.trim().takeIf { it.isNotEmpty() }
                     ?: listOf(alert.title.trim(), alert.event.trim(), alert.area.trim(), alert.expires.trim()).joinToString("|")
             }
-            .sortedWith(compareByDescending<WeatherAlert> { severityRank(it.severity) }
-                .thenByDescending { urgencyRank(it.urgency) })
+                        .sortedWith(compareByDescending<WeatherAlert> { severityRank(it.severity) }
+                .thenByDescending { urgencyRank(it.urgency) }
+                .thenByDescending { certaintyRank(it.certainty) })
     }
 
     private fun isExpired(expires: String, now: Instant): Boolean {
