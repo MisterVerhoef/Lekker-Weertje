@@ -48,6 +48,24 @@ class AlertParsingTest {
         assertEquals("Extreme warning", result.first().title)
     }
 
+    @Test fun blankIdentifiersDoNotCollapseUnrelatedAlerts() {
+        val result = AlertParsing.filterAndSort(listOf(
+            alert("", "Wind warning", "Severe"),
+            alert("  ", "Rain warning", "Moderate"),
+            alert("", "Wind warning", "Severe")
+        ))
+        assertEquals(listOf("Wind warning", "Rain warning"), result.map { it.title })
+    }
+
+    @Test fun identifiersAreTrimmedForDeduplication() {
+        val result = AlertParsing.filterAndSort(listOf(
+            alert("id-1", "Original", "Severe"),
+            alert(" id-1 ", "Duplicate", "Extreme")
+        ))
+        assertEquals(1, result.size)
+        assertEquals("Original", result.single().title)
+    }
+
     @Test fun severityRankingIsCaseAndWhitespaceInsensitive() {
         assertEquals(AlertParsing.severityRank("severe"), AlertParsing.severityRank(" SEVERE "))
     }
