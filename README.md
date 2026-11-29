@@ -6,7 +6,7 @@ A European weather Android app: readable forecasts, multi-model comparison, rada
 
 - Kotlin + Jetpack Compose Android app.
 - Home screen wired to live Open-Meteo forecast data; Utrecht is the default location.
-- Hourly temperatures, precipitation probability, WMO condition icons, feels-like temperature, wind and daily highs/lows.
+- Hourly temperatures, precipitation probability, WMO condition icons, feels-like temperature, current relative humidity, wind and daily highs/lows.
 - Location picker searches places/postcodes through Open-Meteo Geocoding on explicit submit (no autocomplete); saved favorites are stored locally. The device location is requested only after the user taps the dedicated button; Utrecht remains the fallback.
 - Refresh action re-fetches the forecast.
 - Forecasts are cached locally per approximate coordinates and model. If requests fail, cached values are shown with their saved timestamp and an offline label; no app backend is used.
@@ -16,7 +16,7 @@ A European weather Android app: readable forecasts, multi-model comparison, rada
 - Radar tab uses KNMI's radar pySTEPS nowcast through anonymous WMS. It discovers layer/time dimensions and displays a map and frame timeline/playback when available. No API key or backend is needed.
 - Alerts tab reads keyless MeteoAlarm Atom feeds for the Netherlands, Belgium and Germany. Users can select one or more countries; the selection is persisted locally and only selected feeds are fetched on manual refresh or country changes. Displays severity, area, validity and details, with timestamps converted to the device's local time and clear labels for unparseable dates, plus attribution and safety disclaimer. Detail cards include a safe HTTPS-only link to the official warning source.
 - Settings: persistent Celsius/Fahrenheit and km/h, m/s or mph preferences, plus source and privacy information.
-- JVM tests cover cache serialization/keying, weather display formatting (including locale-aware precipitation decimals, trimmed/missing unit labels, and compass-direction normalization for negative and out-of-range degrees), model-spread calculations, hourly chart timestamp alignment and invalid-value filtering, radar metadata/frame parsing, secure MeteoAlarm CAP/Atom parsing and geocoding result mapping/validation.
+- JVM tests cover cache serialization/keying, weather display formatting (including locale-aware precipitation decimals, trimmed/missing unit labels, relative-humidity range validation, and compass-direction normalization for negative and out-of-range degrees), model-spread calculations, hourly chart timestamp alignment and invalid-value filtering, radar metadata/frame parsing, secure MeteoAlarm CAP/Atom parsing and geocoding result mapping/validation.
 - Accessibility: the two hourly comparison charts expose TalkBack custom actions to move the selected hour backward/forward in addition to touch selection; selected hour/value summaries remain readable. Manual device verification is still required. The 5-day comparison chart also exposes TalkBack actions for previous/next day.
 - Initial accessibility pass: labeled/selected bottom navigation, screen-reader descriptions for hourly forecast cards and location action, radio semantics for chart/date and settings selectors, checkbox semantics for model visibility, and a labeled radar timeline. Manual TalkBack, contrast and large-font verification remain outstanding.
 

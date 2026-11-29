@@ -187,6 +187,7 @@ private fun Home(state: WeatherUiState, city: String, temperatureUnit: Temperatu
     val low = d?.minTemperature?.firstOrNull()?.let { formatTemp(it, temperatureUnit) } ?: "—"
     val rain = formatPrecipitationProbability(d?.precipitationProbabilityMax?.firstOrNull())
     val wind = c?.windSpeed?.let { formatWind(it, windUnit) } ?: "—"
+    val humidity = formatRelativeHumidity(c?.relativeHumidity)
     val desc = wmoText(c?.weatherCode)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if(state.loading && state.forecast == null) Glass { Text("Actueel weer ophalen…", color = muted); LinearProgressIndicator(Modifier.fillMaxWidth()) }
@@ -210,12 +211,18 @@ private fun Home(state: WeatherUiState, city: String, temperatureUnit: Temperatu
             Text(wmoEmoji(c?.weatherCode), fontSize = 75.sp)
         }
         Glass {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                Metric(Icons.Default.Air, "Wind", wind, c?.windDirection?.let(::windDir) ?: "—")
-                DividerGlass()
-                Metric(Icons.Default.WaterDrop, "Neerslagkans", rain, c?.precipitation?.let { "Nu %.1f mm".format(it) } ?: " ")
-                DividerGlass()
-                Metric(Icons.Default.Refresh, "Data", if(state.loading) "…" else if(state.usingCache) "Cache" else "Live", " ")
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    Metric(Icons.Default.Air, "Wind", wind, c?.windDirection?.let(::windDir) ?: "—")
+                    DividerGlass()
+                    Metric(Icons.Default.WaterDrop, "Neerslagkans", rain, c?.precipitation?.let { "Nu %.1f mm".format(it) } ?: " ")
+                }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(edge))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    Metric(Icons.Default.WaterDrop, "Vocht", humidity, "Relatieve luchtvochtigheid")
+                    DividerGlass()
+                    Metric(Icons.Default.Refresh, "Data", if(state.loading) "…" else if(state.usingCache) "Cache" else "Live", " ")
+                }
             }
         }
         Glass {

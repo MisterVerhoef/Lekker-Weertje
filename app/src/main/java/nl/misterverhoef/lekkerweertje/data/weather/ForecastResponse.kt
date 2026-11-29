@@ -19,7 +19,8 @@ data class CurrentWeather(
     val precipitation: Double?,
     @SerializedName("weather_code") val weatherCode: Int?,
     @SerializedName("wind_speed_10m") val windSpeed: Double?,
-    @SerializedName("wind_direction_10m") val windDirection: Int?
+    @SerializedName("wind_direction_10m") val windDirection: Int?,
+    @SerializedName("relative_humidity_2m") val relativeHumidity: Int? = null
 )
 
 data class HourlyWeather(
@@ -43,7 +44,8 @@ data class DailyWeather(
 
 data class CurrentUnits(
     val temperature: String?,
-    @SerializedName("wind_speed_10m") val windSpeed: String?
+    @SerializedName("wind_speed_10m") val windSpeed: String?,
+    @SerializedName("relative_humidity_2m") val relativeHumidity: String? = null
 )
 data class HourlyUnits(val temperature: String?)
 data class DailyUnits(
