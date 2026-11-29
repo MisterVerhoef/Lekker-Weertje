@@ -85,6 +85,57 @@ class ForecastCacheTest {
     }
 
     @Test
+    fun cacheAcceptsValidHumidityAsTheOnlyCurrentObservation() {
+        val forecast = ForecastResponse(
+            current = CurrentWeather(
+                time = null,
+                temperature = null,
+                apparentTemperature = null,
+                precipitation = null,
+                weatherCode = null,
+                windSpeed = null,
+                windDirection = null,
+                relativeHumidity = 47
+            ),
+            hourly = null,
+            daily = null,
+            currentUnits = null,
+            hourlyUnits = null,
+            dailyUnits = null,
+            timezone = "Europe/Amsterdam"
+        )
+
+        assertTrue(hasUsableForecastData(forecast))
+        val json = Gson().toJson(CachedForecast(forecast, 123L))
+        assertEquals(47, parseCachedForecast(json, nowMillis = 123L)?.forecast?.current?.relativeHumidity)
+    }
+
+    @Test
+    fun cacheRejectsOutOfRangeHumidityAsTheOnlyCurrentObservation() {
+        val forecast = ForecastResponse(
+            current = CurrentWeather(
+                time = null,
+                temperature = null,
+                apparentTemperature = null,
+                precipitation = null,
+                weatherCode = null,
+                windSpeed = null,
+                windDirection = null,
+                relativeHumidity = 101
+            ),
+            hourly = null,
+            daily = null,
+            currentUnits = null,
+            hourlyUnits = null,
+            dailyUnits = null,
+            timezone = "Europe/Amsterdam"
+        )
+
+        assertFalse(hasUsableForecastData(forecast))
+        assertNull(parseCachedForecast(Gson().toJson(CachedForecast(forecast, 123L)), nowMillis = 123L))
+    }
+
+    @Test
     fun cacheTimestampMustBeAnIntegerJsonNumber() {
         val usableForecast = """{"current":{"time":"2026-11-25T16:00","temperature_2m":12.4}}"""
         assertNull(parseCachedForecast("""{"forecast":$usableForecast,"savedAtMillis":"123"}""", nowMillis = 1_000L))

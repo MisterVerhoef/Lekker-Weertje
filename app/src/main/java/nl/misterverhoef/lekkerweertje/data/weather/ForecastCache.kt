@@ -14,7 +14,8 @@ internal fun hasUsableForecastData(forecast: ForecastResponse): Boolean {
     val current = forecast.current
     val hasCurrent = current != null && (
         current.time != null || current.temperature != null || current.apparentTemperature != null ||
-            current.weatherCode != null || current.windSpeed != null
+            current.weatherCode != null || current.windSpeed != null ||
+            current.relativeHumidity?.let { it in 0..100 } == true
         )
     val hasHourly = forecast.hourly?.time?.isNotEmpty() == true
     val hasDaily = forecast.daily?.time?.isNotEmpty() == true
