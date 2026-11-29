@@ -7,6 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.util.Locale
 
 class HourlyChartDataTest {
 
@@ -128,14 +129,21 @@ class HourlyChartDataTest {
     @Test fun temperatureAccessibilitySummaryIncludesSelectedReadingsAndMissingData() {
         assertEquals(
             "Uurlijkse temperatuur. Geselecteerd: 16:00. KNMI: 12,5°C; ICON: geen gegevens; ECMWF: 55,0°F. Gebruik vorige of volgende uur.",
-            hourlyTemperatureAccessibilityDescription("16:00", "°C", listOf("KNMI" to 12.5, "ICON" to null, "ECMWF" to 55.0))
+            hourlyTemperatureAccessibilityDescription("16:00", "°C", listOf("KNMI" to 12.5, "ICON" to null, "ECMWF" to 55.0), Locale.forLanguageTag("nl-NL"))
+        )
+    }
+
+    @Test fun temperatureAccessibilityUsesLocaleSpecificDecimalSeparators() {
+        assertEquals(
+            "Uurlijkse temperatuur. Geselecteerd: 16:00. Model: 12.5°C. Gebruik vorige of volgende uur.",
+            hourlyTemperatureAccessibilityDescription("16:00", "°C", listOf("Model" to 12.5), Locale.US)
         )
     }
 
     @Test fun temperatureAccessibilitySummaryRejectsNonFiniteValues() {
         assertEquals(
             "Uurlijkse temperatuur. Geselecteerd: 08:00. Model: geen gegevens. Gebruik vorige of volgende uur.",
-            hourlyTemperatureAccessibilityDescription("08:00", "°F", listOf("Model" to Double.NaN))
+            hourlyTemperatureAccessibilityDescription("08:00", "°F", listOf("Model" to Double.NaN), Locale.forLanguageTag("nl-NL"))
         )
     }
 
