@@ -48,4 +48,19 @@ class DailyPrecipitationFormattingTest {
         assertNull(formatDailyPrecipitation(Double.POSITIVE_INFINITY))
         assertNull(formatDailyPrecipitation(Double.NEGATIVE_INFINITY))
     }
+    @Test fun formatsCurrentPrecipitationAndRejectsInvalidValues() {
+        val previous = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.US)
+            assertEquals("Nu 0.0 mm", formatCurrentPrecipitation(0.0))
+            assertEquals("Nu 1.3 mm", formatCurrentPrecipitation(1.26))
+            assertEquals("—", formatCurrentPrecipitation(null))
+            assertEquals("—", formatCurrentPrecipitation(-0.1))
+            assertEquals("—", formatCurrentPrecipitation(Double.NaN))
+            assertEquals("—", formatCurrentPrecipitation(Double.POSITIVE_INFINITY))
+        } finally {
+            Locale.setDefault(previous)
+        }
+    }
+
 }

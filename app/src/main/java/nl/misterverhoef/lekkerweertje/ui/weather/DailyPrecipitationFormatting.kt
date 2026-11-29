@@ -9,3 +9,8 @@ fun formatDailyPrecipitation(amount: Double?, unit: String? = "mm"): String? {
     val normalizedAmount = if (amount == 0.0) 0.0 else amount
     return String.format(Locale.getDefault(), "%.1f %s", normalizedAmount, normalizedUnit)
 }
+
+
+/** Formats the current precipitation amount in millimeters, hiding invalid API values. */
+fun formatCurrentPrecipitation(amount: Double?): String =
+    formatDailyPrecipitation(amount, "mm")?.let { "Nu $it" } ?: "—"

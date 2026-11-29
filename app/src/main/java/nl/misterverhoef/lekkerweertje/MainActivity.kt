@@ -39,6 +39,7 @@ import nl.misterverhoef.lekkerweertje.ui.weather.ModelComparisonChart
 import nl.misterverhoef.lekkerweertje.ui.weather.HourlyModelComparisonChart
 import nl.misterverhoef.lekkerweertje.ui.weather.HourlyPrecipitationComparisonChart
 import nl.misterverhoef.lekkerweertje.ui.weather.HourlyWindComparisonChart
+import nl.misterverhoef.lekkerweertje.ui.weather.formatCurrentPrecipitation
 import nl.misterverhoef.lekkerweertje.ui.radar.RadarScreen
 import nl.misterverhoef.lekkerweertje.ui.alerts.AlertsScreen
 
@@ -215,7 +216,7 @@ private fun Home(state: WeatherUiState, city: String, temperatureUnit: Temperatu
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                     Metric(Icons.Default.Air, "Wind", wind, formatWindDirection(c?.windDirection))
                     DividerGlass()
-                    Metric(Icons.Default.WaterDrop, "Neerslagkans", rain, c?.precipitation?.let { "Nu %.1f mm".format(it) } ?: " ")
+                    Metric(Icons.Default.WaterDrop, "Neerslagkans", rain, formatCurrentPrecipitation(c?.precipitation))
                 }
                 Box(Modifier.fillMaxWidth().height(1.dp).background(edge))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
