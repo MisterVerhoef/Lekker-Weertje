@@ -93,6 +93,20 @@ fun hourlyPrecipitationAccessibilityDescription(
     return "Uurlijkse neerslagkans. Geselecteerd: $selectedTime. $values. Tik om een uur te kiezen."
 }
 
+/** Includes selected temperature readings in the chart's screen-reader description. */
+fun hourlyTemperatureAccessibilityDescription(
+    selectedTime: String,
+    unit: String,
+    modelValues: List<Pair<String, Double?>>
+): String {
+    val readings = modelValues.joinToString("; ") { (model, value) ->
+        val formatted = value?.takeIf { it.isFinite() }
+            ?.let { "%.1f".format(java.util.Locale.getDefault(), it) + unit } ?: "geen gegevens"
+        "$model: $formatted"
+    }
+    return "Uurlijkse temperatuur. Geselecteerd: $selectedTime. $readings. Gebruik vorige of volgende uur."
+}
+
 /** Includes selected wind readings in the chart's screen-reader description. */
 fun hourlyWindAccessibilityDescription(selectedTime: String, modelReadings: List<Pair<String, String?>>): String {
     val readings = modelReadings.joinToString("; ") { (model, reading) ->

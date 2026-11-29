@@ -125,6 +125,20 @@ class HourlyChartDataTest {
         assertNull(calculateHourlyModelSpread(listOf(listOf(null)), 0))
     }
 
+    @Test fun temperatureAccessibilitySummaryIncludesSelectedReadingsAndMissingData() {
+        assertEquals(
+            "Uurlijkse temperatuur. Geselecteerd: 16:00. KNMI: 12,5°C; ICON: geen gegevens; ECMWF: 55,0°F. Gebruik vorige of volgende uur.",
+            hourlyTemperatureAccessibilityDescription("16:00", "°C", listOf("KNMI" to 12.5, "ICON" to null, "ECMWF" to 55.0))
+        )
+    }
+
+    @Test fun temperatureAccessibilitySummaryRejectsNonFiniteValues() {
+        assertEquals(
+            "Uurlijkse temperatuur. Geselecteerd: 08:00. Model: geen gegevens. Gebruik vorige of volgende uur.",
+            hourlyTemperatureAccessibilityDescription("08:00", "°F", listOf("Model" to Double.NaN))
+        )
+    }
+
     @Test fun windAccessibilitySummaryIncludesSelectedModelReadingsAndMissingData() {
         assertEquals(
             "Uurlijkse wind. Geselecteerd: 15:00. KNMI: 12 km/u · ZW; ICON: geen gegevens. Gebruik vorige of volgende uur.",

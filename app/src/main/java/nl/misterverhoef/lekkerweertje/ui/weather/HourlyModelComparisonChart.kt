@@ -72,7 +72,7 @@ fun HourlyModelComparisonChart(models: List<ModelForecast>, fahrenheit: Boolean)
                 val fraction = ((tap.x - plotLeft) / (plotRight - plotLeft)).coerceIn(0f, 1f)
                 selectedHour = (fraction * (times.size - 1)).toInt()
             } }.semantics {
-            contentDescription = "Uurlijkse modeltemperaturen, van $min tot $max $unit. Tik op de grafiek om een uur te selecteren. Geselecteerd: $selectedTime."
+            contentDescription = hourlyTemperatureAccessibilityDescription(selectedTime, unit, series.map { item -> item.model.title.substringBefore(" ") to item.values.getOrNull(selectedIndex) })
             customActions = listOf(
                 CustomAccessibilityAction("Vorig uur") {
                     if (selectedHour <= 0) false else { selectedHour -= 1; true }
