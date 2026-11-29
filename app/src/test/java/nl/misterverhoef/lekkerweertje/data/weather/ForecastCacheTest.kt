@@ -155,6 +155,48 @@ class ForecastCacheTest {
         assertNull(parseCachedForecast("""{"forecast":{},"savedAtMillis":"invalid"}"""))
     }
 
+
+    @Test
+    fun cacheRejectsInvalidCurrentObservationValuesWhenTheyAreTheOnlyData() {
+        val invalid = ForecastResponse(
+            current = CurrentWeather(
+                time = "not-a-timestamp",
+                temperature = Double.NaN,
+                apparentTemperature = Double.POSITIVE_INFINITY,
+                precipitation = -0.1,
+                weatherCode = 100,
+                windSpeed = -1.0,
+                windDirection = 361,
+                relativeHumidity = 101
+            ),
+            hourly = null,
+            daily = null,
+            currentUnits = null,
+            hourlyUnits = null,
+            dailyUnits = null,
+            timezone = "Europe/Amsterdam"
+        )
+
+        assertFalse(hasUsableForecastData(invalid))
+        assertNull(parseCachedForecast(Gson().toJson(CachedForecast(invalid, 123L)), nowMillis = 123L))
+    }
+
+    @Test
+    fun cacheAcceptsFiniteTemperatureAndNonNegativePrecipitationOrWindIndividually() {
+        val observations = listOf(
+            CurrentWeather(null, 12.5, null, null, null, null, null),
+            CurrentWeather(null, null, -2.0, null, null, null, null),
+            CurrentWeather(null, null, null, 0.0, null, null, null),
+            CurrentWeather(null, null, null, null, 99, null, null),
+            CurrentWeather(null, null, null, null, null, 0.0, null),
+            CurrentWeather(null, null, null, null, null, null, 360),
+        )
+        observations.forEach { observation ->
+            val forecast = ForecastResponse(observation, null, null, null, null, null, null)
+            assertTrue(hasUsableForecastData(forecast))
+        }
+    }
+
     @Test
     fun cacheAcceptsForecastWithHourlyOrDailyTimeData() {
         val hourlyForecast = ForecastResponse(

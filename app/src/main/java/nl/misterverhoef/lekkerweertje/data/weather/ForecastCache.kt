@@ -4,6 +4,7 @@ import android.content.Context
 import com.google.gson.Gson
 import com.google.gson.JsonParser
 import java.util.Locale
+import java.time.LocalDateTime
 
 data class CachedForecast(
     val forecast: ForecastResponse,
@@ -13,8 +14,13 @@ data class CachedForecast(
 internal fun hasUsableForecastData(forecast: ForecastResponse): Boolean {
     val current = forecast.current
     val hasCurrent = current != null && (
-        current.time != null || current.temperature != null || current.apparentTemperature != null ||
-            current.weatherCode != null || current.windSpeed != null ||
+        current.time?.let { runCatching { LocalDateTime.parse(it) }.isSuccess } == true ||
+            current.temperature?.isFinite() == true ||
+            current.apparentTemperature?.isFinite() == true ||
+            current.precipitation?.let { it.isFinite() && it >= 0.0 } == true ||
+            current.weatherCode?.let { it in 0..99 } == true ||
+            current.windSpeed?.let { it.isFinite() && it >= 0.0 } == true ||
+            current.windDirection?.let { it in 0..360 } == true ||
             current.relativeHumidity?.let { it in 0..100 } == true
         )
     val hasHourly = forecast.hourly?.time?.isNotEmpty() == true
