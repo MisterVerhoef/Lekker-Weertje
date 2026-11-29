@@ -237,7 +237,7 @@ private fun Home(state: WeatherUiState, city: String, temperatureUnit: Temperatu
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 (h?.time.orEmpty().take(8)).forEachIndexed { i, time ->
                     Column(Modifier.width(65.dp).clip(RoundedCornerShape(16.dp)).background(if(i==0) tint.copy(alpha=.16f) else Color.White.copy(alpha=.05f)).semantics(mergeDescendants = true) {
-                        contentDescription = "Om ${time.takeLast(5)}: ${wmoText(h?.weatherCode?.getOrNull(i))}, ${h?.temperature?.getOrNull(i)?.let { formatTemp(it, temperatureUnit) } ?: "geen temperatuur"}, neerslag ${h?.precipitationProbability?.getOrNull(i)?.let { "$it%" } ?: "onbekend"}"
+                        contentDescription = "Om ${time.takeLast(5)}: ${wmoText(h?.weatherCode?.getOrNull(i))}, ${h?.temperature?.getOrNull(i)?.let { formatTemp(it, temperatureUnit) } ?: "geen temperatuur"}, neerslagkans ${formatPrecipitationProbability(h?.precipitationProbability?.getOrNull(i))}"
                     }.padding(vertical=9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(time.takeLast(5), fontSize=11.sp, color=muted)
                         Text(wmoEmoji(h?.weatherCode?.getOrNull(i)), fontSize=24.sp, modifier=Modifier.padding(vertical=6.dp))
