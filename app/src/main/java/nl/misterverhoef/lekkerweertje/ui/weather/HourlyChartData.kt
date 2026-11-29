@@ -97,11 +97,12 @@ fun hourlyPrecipitationAccessibilityDescription(
 fun hourlyTemperatureAccessibilityDescription(
     selectedTime: String,
     unit: String,
-    modelValues: List<Pair<String, Double?>>
+    modelValues: List<Pair<String, Double?>>,
+    locale: java.util.Locale = java.util.Locale.getDefault()
 ): String {
     val readings = modelValues.joinToString("; ") { (model, value) ->
         val formatted = value?.takeIf { it.isFinite() }
-            ?.let { "%.1f".format(java.util.Locale.getDefault(), it) + unit } ?: "geen gegevens"
+            ?.let { "%.1f".format(locale, it) + unit } ?: "geen gegevens"
         "$model: $formatted"
     }
     return "Uurlijkse temperatuur. Geselecteerd: $selectedTime. $readings. Gebruik vorige of volgende uur."
