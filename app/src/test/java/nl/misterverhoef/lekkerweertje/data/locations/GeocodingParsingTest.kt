@@ -105,4 +105,17 @@ class GeocodingParsingTest {
         assertEquals("Place 20", sanitized.last().name)
     }
 
+    @Test fun invalidGeocodingIdsFallbackToCoordinatesAndDeduplicate() {
+        val parsed = parseGeocodingResults(GeocodingResponse(listOf(
+            GeocodingResult(-1, "First invalid ID", 52.0, 5.0),
+            GeocodingResult(0, "Duplicate invalid ID", 52.0, 5.0),
+            GeocodingResult(-2, "Second location", 52.01, 5.01)
+        )))
+
+        assertEquals(2, parsed.size)
+        assertEquals(null, parsed.first().id)
+        assertEquals("coord:52.00000,5.00000", parsed.first().favoriteKey())
+        assertEquals("coord:52.01000,5.01000", parsed.last().favoriteKey())
+    }
+
 }
