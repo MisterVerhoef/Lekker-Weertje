@@ -92,6 +92,14 @@ class WeatherFormattingTest {
   assertEquals(null,formatModelWind(null,90,WindUnit.Kmh))
   assertEquals(null,formatModelWind(Double.NaN,90,WindUnit.Kmh))
  }
+ @Test fun precipitationProbabilityFormattingAcceptsOnlyValuesWithinZeroAndHundred() {
+  assertEquals("0%", formatPrecipitationProbability(0))
+  assertEquals("42%", formatPrecipitationProbability(42))
+  assertEquals("100%", formatPrecipitationProbability(100))
+  assertEquals("—", formatPrecipitationProbability(null))
+  assertEquals("—", formatPrecipitationProbability(-1))
+  assertEquals("—", formatPrecipitationProbability(101))
+ }
  @Test fun weatherCodesHaveLabelsAndIcons() {
   assertEquals("Helder",wmoText(0));assertEquals("Motregen",wmoText(53));assertEquals("Regenbuien",wmoText(81));assertEquals("Onweer",wmoText(99));assertEquals("Weer",wmoText(null))
   assertEquals("☀️",wmoEmoji(0));assertEquals("🌧️",wmoEmoji(65));assertEquals("⛈️",wmoEmoji(95));assertEquals("🌡️",wmoEmoji(null))

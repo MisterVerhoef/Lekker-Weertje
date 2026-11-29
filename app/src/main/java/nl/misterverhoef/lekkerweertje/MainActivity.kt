@@ -185,7 +185,7 @@ private fun Home(state: WeatherUiState, city: String, temperatureUnit: Temperatu
     val feels = c?.apparentTemperature?.let { formatTemp(it, temperatureUnit) } ?: "—"
     val high = d?.maxTemperature?.firstOrNull()?.let { formatTemp(it, temperatureUnit) } ?: "—"
     val low = d?.minTemperature?.firstOrNull()?.let { formatTemp(it, temperatureUnit) } ?: "—"
-    val rain = d?.precipitationProbabilityMax?.firstOrNull()?.let { "$it%" } ?: "—"
+    val rain = formatPrecipitationProbability(d?.precipitationProbabilityMax?.firstOrNull())
     val wind = c?.windSpeed?.let { formatWind(it, windUnit) } ?: "—"
     val desc = wmoText(c?.weatherCode)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -235,7 +235,7 @@ private fun Home(state: WeatherUiState, city: String, temperatureUnit: Temperatu
                         Text(time.takeLast(5), fontSize=11.sp, color=muted)
                         Text(wmoEmoji(h?.weatherCode?.getOrNull(i)), fontSize=24.sp, modifier=Modifier.padding(vertical=6.dp))
                         Text(h?.temperature?.getOrNull(i)?.let { formatTemp(it, temperatureUnit) } ?: "—", fontWeight=FontWeight.Bold)
-                        Text(h?.precipitationProbability?.getOrNull(i)?.let { "$it%" } ?: "—", fontSize=10.sp, color=muted)
+                        Text(formatPrecipitationProbability(h?.precipitationProbability?.getOrNull(i)), fontSize=10.sp, color=muted)
                     }
                 }
             }
@@ -303,7 +303,7 @@ private fun Home(state: WeatherUiState, city: String, temperatureUnit: Temperatu
    val currentCondition=wmoText(currentConditionCode)
    val high=model.forecast?.daily?.maxTemperature?.firstOrNull()?.let { if (fahrenheit) formatTemp(it, TemperatureUnit.Fahrenheit) else formatTemp(it, TemperatureUnit.Celsius) } ?: "—"
    val low=model.forecast?.daily?.minTemperature?.firstOrNull()?.let { if (fahrenheit) formatTemp(it, TemperatureUnit.Fahrenheit) else formatTemp(it, TemperatureUnit.Celsius) } ?: "—"
-   val rain=model.forecast?.daily?.precipitationProbabilityMax?.firstOrNull()?.let { "${it}%" } ?: "—"
+   val rain=formatPrecipitationProbability(model.forecast?.daily?.precipitationProbabilityMax?.firstOrNull())
    val dailyPrecipitation=model.forecast?.daily?.precipitationSum?.firstOrNull()?.let { nl.misterverhoef.lekkerweertje.ui.weather.formatDailyPrecipitation(it, model.forecast.dailyUnits?.precipitationSum) } ?: "—"
    Glass {
     Text(model.title,fontSize=17.sp,fontWeight=FontWeight.SemiBold); Text(model.description,color=muted,fontSize=12.sp)

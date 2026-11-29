@@ -48,6 +48,9 @@ internal fun windDir(deg: Int): String {
     val directions = listOf("N", "NNO", "NO", "ONO", "O", "OZO", "ZO", "ZZO", "Z", "ZZW", "ZW", "WZW", "W", "WNW", "NW", "NNW")
     return directions[((normalized + 11.25) / 22.5).toInt() % directions.size]
 }
+internal fun formatPrecipitationProbability(percent: Int?): String =
+    percent?.takeIf { it in 0..100 }?.let { "$it%" } ?: "—"
+
 internal fun wmoText(code:Int?):String = when(code) {
  0->"Helder";1->"Overwegend helder";2->"Half bewolkt";3->"Bewolkt";45,48->"Mist"
  51,53,55->"Motregen";56,57->"IJzelmotregen";61,63,65->"Regen";66,67->"IJzel"
