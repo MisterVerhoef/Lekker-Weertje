@@ -4,6 +4,8 @@ import nl.misterverhoef.lekkerweertje.data.weather.HourlyWeather
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
 import kotlin.math.roundToInt
 
 fun mergeHourlyChartTimes(hourlies: Iterable<HourlyWeather?>): List<String> =
@@ -102,7 +104,7 @@ fun hourlyTemperatureAccessibilityDescription(
 ): String {
     val readings = modelValues.joinToString("; ") { (model, value) ->
         val formatted = value?.takeIf { it.isFinite() }
-            ?.let { "%.1f".format(locale, it) + unit } ?: "geen gegevens"
+            ?.let { DecimalFormat("0.0", DecimalFormatSymbols(locale)).apply { isGroupingUsed = false }.format(it) + unit } ?: "geen gegevens"
         "$model: $formatted"
     }
     return "Uurlijkse temperatuur. Geselecteerd: $selectedTime. $readings. Gebruik vorige of volgende uur."
