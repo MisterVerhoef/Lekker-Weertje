@@ -128,7 +128,7 @@ class HourlyChartDataTest {
 
     @Test fun temperatureAccessibilitySummaryIncludesSelectedReadingsAndMissingData() {
         assertEquals(
-            "Uurlijkse temperatuur. Geselecteerd: 16:00. KNMI: 12,5°C; ICON: geen gegevens; ECMWF: 55,0°F. Gebruik vorige of volgende uur.",
+            "Uurlijkse temperatuur. Geselecteerd: 16:00. KNMI: 12,5°C; ICON: geen gegevens; ECMWF: 55,0°C. Gebruik vorige of volgende uur.",
             hourlyTemperatureAccessibilityDescription("16:00", "°C", listOf("KNMI" to 12.5, "ICON" to null, "ECMWF" to 55.0), Locale.forLanguageTag("nl-NL"))
         )
     }
