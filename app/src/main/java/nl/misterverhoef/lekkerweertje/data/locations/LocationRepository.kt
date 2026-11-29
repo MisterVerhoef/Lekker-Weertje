@@ -10,16 +10,16 @@ class LocationRepository(context: Context) {
         .addConverterFactory(GsonConverterFactory.create()).build().create(GeocodingApi::class.java)
     private val preferences = context.getSharedPreferences("saved_locations", Context.MODE_PRIVATE)
     private val gson = Gson()
-    private val savedType = object : TypeToken<List<GeoPlace>>() {}.type
+    private val savedType = object : TypeToken<List<GeoPlace?>>() {}.type
 
     suspend fun search(query: String): List<GeoPlace> =
         parseGeocodingResults(api.search(name = query.trim(), count = 8, language = "nl"))
 
     fun savedPlaces(): List<GeoPlace> = runCatching {
-        gson.fromJson<List<GeoPlace>>(preferences.getString("places", null), savedType).orEmpty()
+        sanitizeSavedPlaces(gson.fromJson<List<GeoPlace?>>(preferences.getString("places", null), savedType).orEmpty())
     }.getOrDefault(emptyList())
 
     fun savePlaces(places: List<GeoPlace>) {
-        preferences.edit().putString("places", gson.toJson(places.take(20))).apply()
+        preferences.edit().putString("places", gson.toJson(sanitizeSavedPlaces(places))).apply()
     }
 }

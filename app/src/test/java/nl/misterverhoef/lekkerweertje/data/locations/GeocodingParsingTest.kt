@@ -75,4 +75,34 @@ class GeocodingParsingTest {
     @Test fun absentResultsReturnEmpty() {
         assertTrue(parseGeocodingResults(GeocodingResponse()).isEmpty())
     }
+    @Test fun sanitizesPersistedFavoritesAndDropsInvalidOrDuplicateEntries() {
+        val parsed = sanitizeSavedPlaces(listOf(
+            GeoPlace(1, "  Utrecht  ", 52.09, 5.12, " Nederland ", " nl ", " Utrecht "),
+            GeoPlace(1, "Duplicate ID", 52.10, 5.13),
+            GeoPlace(2, " ", 52.0, 5.0),
+            GeoPlace(3, "Invalid latitude", 91.0, 5.0),
+            GeoPlace(4, "Invalid longitude", 52.0, -181.0),
+            GeoPlace(5, "NaN", Double.NaN, 5.0),
+            null,
+            GeoPlace(-1, "Coordinate fallback", -0.000004, -0.000004, countryCode = " xx ")
+        ))
+
+        assertEquals(2, parsed.size)
+        assertEquals("Utrecht", parsed.first().name)
+        assertEquals("Nederland", parsed.first().country)
+        assertEquals("NL", parsed.first().countryCode)
+        assertEquals("Utrecht", parsed.first().admin1)
+        assertEquals("coord:0.00000,0.00000", parsed.last().favoriteKey())
+        assertEquals(null, parsed.last().id)
+    }
+
+    @Test fun sanitizedFavoritesAreLimitedToTwentyAndKeepFirstOccurrence() {
+        val places = (1..25).map { GeoPlace(it.toLong(), "Place $it", 50.0, 4.0 + it / 100.0) }
+        val sanitized = sanitizeSavedPlaces(places)
+
+        assertEquals(20, sanitized.size)
+        assertEquals("Place 1", sanitized.first().name)
+        assertEquals("Place 20", sanitized.last().name)
+    }
+
 }
