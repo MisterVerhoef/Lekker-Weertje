@@ -73,6 +73,20 @@ class HourlyChartDataTest {
     }
 
 
+    @Test fun selectedHourlyPrecipitationAccessibilitySummaryIncludesValidValuesAndMissingData() {
+        assertEquals(
+            "Uurlijkse neerslagkans. Geselecteerd: 14:00. KNMI: 42%; ICON: geen gegevens; ECMWF: 100%. Tik om een uur te kiezen.",
+            hourlyPrecipitationAccessibilityDescription("14:00", listOf("KNMI" to 42.0, "ICON" to null, "ECMWF" to 100.0))
+        )
+    }
+
+    @Test fun accessibilitySummaryRejectsOutOfRangeAndNonFiniteProbabilities() {
+        assertEquals(
+            "Uurlijkse neerslagkans. Geselecteerd: 09:00. A: geen gegevens; B: geen gegevens. Tik om een uur te kiezen.",
+            hourlyPrecipitationAccessibilityDescription("09:00", listOf("A" to -1.0, "B" to Double.NaN))
+        )
+    }
+
     @Test fun alignsPrecipitationProbabilityByTimeAndKeepsMissingHours() {
         val hourly = HourlyWeather(
             listOf("2026-11-26T11:00", "2026-11-26T09:00", "2026-11-26T10:00"),

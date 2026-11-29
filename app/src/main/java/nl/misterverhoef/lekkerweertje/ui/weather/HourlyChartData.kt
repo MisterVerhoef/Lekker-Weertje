@@ -80,6 +80,19 @@ fun alignHourlyPrecipitationProbability(hourly: HourlyWeather?, targetTimes: Lis
 fun calculateHourlyModelSpread(series: List<List<Double?>>, hourIndex: Int): ForecastSpread? =
     calculateForecastSpread(series.map { it.getOrNull(hourIndex) })
 
+/** Builds a spoken summary of the selected hour for screen-reader users. */
+fun hourlyPrecipitationAccessibilityDescription(
+    selectedTime: String,
+    modelValues: List<Pair<String, Double?>>
+): String {
+    val values = modelValues.joinToString("; ") { (model, value) ->
+        val formatted = value?.takeIf { it.isFinite() && it in 0.0..100.0 }
+            ?.roundToInt()?.let { "$it%" } ?: "geen gegevens"
+        "$model: $formatted"
+    }
+    return "Uurlijkse neerslagkans. Geselecteerd: $selectedTime. $values. Tik om een uur te kiezen."
+}
+
 /** Aligns hourly wind speeds by timestamp and rejects negative or non-finite readings. */
 fun alignHourlyWindSpeed(hourly: HourlyWeather?, targetTimes: List<String>): List<Double?> {
     val byTime = linkedMapOf<String, Double?>()

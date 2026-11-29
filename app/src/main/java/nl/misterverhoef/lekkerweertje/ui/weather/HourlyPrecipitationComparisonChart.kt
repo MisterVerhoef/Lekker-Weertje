@@ -79,7 +79,7 @@ fun HourlyPrecipitationComparisonChart(models: List<ModelForecast>) {
                             }
                         }
                         .semantics {
-                            contentDescription = "Uurlijkse neerslagkans 0 tot 100 procent. Tik om een uur te kiezen. Geselecteerd: $selectedTime."
+                            contentDescription = hourlyPrecipitationAccessibilityDescription(selectedTime, series.map { item -> precipModelLabel(item.model.title) to item.values.getOrNull(selectedIndex) })
                             customActions = listOf(
                                 CustomAccessibilityAction("Vorig uur") {
                                     if (selectedHour <= 0) false else { selectedHour -= 1; true }
