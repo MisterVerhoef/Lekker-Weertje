@@ -1,6 +1,7 @@
 package nl.misterverhoef.lekkerweertje.data.weather
 
 import com.google.gson.Gson
+import com.google.gson.GsonBuilder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertFalse
@@ -178,7 +179,7 @@ class ForecastCacheTest {
         )
 
         assertFalse(hasUsableForecastData(invalid))
-        assertNull(parseCachedForecast(Gson().toJson(CachedForecast(invalid, 123L)), nowMillis = 123L))
+        assertNull(parseCachedForecast(GsonBuilder().serializeSpecialFloatingPointValues().create().toJson(CachedForecast(invalid, 123L)), nowMillis = 123L))
     }
 
     @Test
