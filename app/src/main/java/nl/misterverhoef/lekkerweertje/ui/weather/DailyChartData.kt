@@ -7,6 +7,7 @@ import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.util.Locale
 import kotlin.math.roundToInt
+import java.math.RoundingMode
 
 enum class DailyChartMetric {
     MaximumTemperature,
@@ -79,7 +80,7 @@ fun dailyChartAccessibilityDescription(
         DailyChartMetric.Precipitation -> "neerslag"
         DailyChartMetric.PrecipitationProbability -> "maximale neerslagkans"
     }
-    val formatter = DecimalFormat("0.0", DecimalFormatSymbols(locale)).apply { isGroupingUsed = false }
+    val formatter = DecimalFormat("0.0", DecimalFormatSymbols(locale)).apply { isGroupingUsed = false; roundingMode = RoundingMode.HALF_UP }
     val readings = modelValues.joinToString("; ") { (model, value) ->
         val formatted = value?.takeIf { it.isFinite() }?.let {
             when (metric) {

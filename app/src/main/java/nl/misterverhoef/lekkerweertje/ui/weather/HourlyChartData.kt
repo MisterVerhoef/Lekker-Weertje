@@ -7,6 +7,7 @@ import java.time.temporal.ChronoUnit
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import kotlin.math.roundToInt
+import java.math.RoundingMode
 
 fun mergeHourlyChartTimes(hourlies: Iterable<HourlyWeather?>): List<String> =
     hourlies.flatMap { it?.time.orEmpty() }
@@ -104,7 +105,7 @@ fun hourlyTemperatureAccessibilityDescription(
 ): String {
     val readings = modelValues.joinToString("; ") { (model, value) ->
         val formatted = value?.takeIf { it.isFinite() }
-            ?.let { DecimalFormat("0.0", DecimalFormatSymbols(locale)).apply { isGroupingUsed = false }.format(it) + unit } ?: "geen gegevens"
+            ?.let { DecimalFormat("0.0", DecimalFormatSymbols(locale)).apply { isGroupingUsed = false; roundingMode = RoundingMode.HALF_UP }.format(it) + unit } ?: "geen gegevens"
         "$model: $formatted"
     }
     return "Uurlijkse temperatuur. Geselecteerd: $selectedTime. $readings. Gebruik vorige of volgende uur."
