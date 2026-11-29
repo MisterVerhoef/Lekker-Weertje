@@ -48,6 +48,9 @@ internal fun windDir(deg: Int): String {
     val directions = listOf("N", "NNO", "NO", "ONO", "O", "OZO", "ZO", "ZZO", "Z", "ZZW", "ZW", "WZW", "W", "WNW", "NW", "NNW")
     return directions[((normalized + 11.25) / 22.5).toInt() % directions.size]
 }
+
+internal fun formatWindDirection(degrees: Int?): String =
+    degrees?.takeIf { it in 0..360 }?.let { windDir(it % 360) } ?: "—"
 internal fun formatPrecipitationProbability(percent: Int?): String =
     percent?.takeIf { it in 0..100 }?.let { "$it%" } ?: "—"
 
@@ -68,7 +71,8 @@ internal fun formatModelWind(speedKmh: Double?, directionDegrees: Int?, unit: Wi
  if (speedKmh == null || !speedKmh.isFinite() || speedKmh < 0.0) return null
  val speed = formatWind(speedKmh, unit)
  if (speed == "—") return null
- return directionDegrees?.let { "$speed · ${windDir(it)}" } ?: speed
+ val direction = formatWindDirection(directionDegrees).takeIf { it != "—" }
+ return direction?.let { "$speed · $it" } ?: speed
 }
 
 internal fun formatDataAge(millis: Long?, nowMillis: Long = System.currentTimeMillis()): String = millis?.let {

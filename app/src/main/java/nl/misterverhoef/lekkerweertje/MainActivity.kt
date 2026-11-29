@@ -213,7 +213,7 @@ private fun Home(state: WeatherUiState, city: String, temperatureUnit: Temperatu
         Glass {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    Metric(Icons.Default.Air, "Wind", wind, c?.windDirection?.let(::windDir) ?: "—")
+                    Metric(Icons.Default.Air, "Wind", wind, formatWindDirection(c?.windDirection))
                     DividerGlass()
                     Metric(Icons.Default.WaterDrop, "Neerslagkans", rain, c?.precipitation?.let { "Nu %.1f mm".format(it) } ?: " ")
                 }

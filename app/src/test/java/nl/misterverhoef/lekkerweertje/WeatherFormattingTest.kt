@@ -84,11 +84,22 @@ class WeatherFormattingTest {
   assertEquals("N", windDir(11))
   assertEquals("NNO", windDir(12))
  }
- @Test fun modelWindFormattingIncludesDirectionAndHandlesMissingValues() {
+ @Test fun windDirectionDisplayAcceptsOnlyApiRangeAndTreats360AsNorth() {
+  assertEquals("N", formatWindDirection(0))
+  assertEquals("N", formatWindDirection(360))
+  assertEquals("NO", formatWindDirection(45))
+  assertEquals("—", formatWindDirection(null))
+  assertEquals("—", formatWindDirection(-1))
+  assertEquals("—", formatWindDirection(361))
+ }
+
+ @Test fun modelWindFormattingIncludesOnlyValidDirections() {
   assertEquals("Bft 5 · NO",formatModelWind(36.0,45,WindUnit.Beaufort))
   assertEquals("36 km/u · NO",formatModelWind(36.0,45,WindUnit.Kmh))
   assertEquals("10.0 m/s · Z",formatModelWind(36.0,180,WindUnit.Ms))
   assertEquals("22.4 mph",formatModelWind(36.0,null,WindUnit.Mph))
+  assertEquals("36 km/u",formatModelWind(36.0,-1,WindUnit.Kmh))
+  assertEquals("36 km/u",formatModelWind(36.0,361,WindUnit.Kmh))
   assertEquals(null,formatModelWind(null,90,WindUnit.Kmh))
   assertEquals(null,formatModelWind(Double.NaN,90,WindUnit.Kmh))
  }
