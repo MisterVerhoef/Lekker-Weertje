@@ -93,6 +93,14 @@ fun hourlyPrecipitationAccessibilityDescription(
     return "Uurlijkse neerslagkans. Geselecteerd: $selectedTime. $values. Tik om een uur te kiezen."
 }
 
+/** Includes selected wind readings in the chart's screen-reader description. */
+fun hourlyWindAccessibilityDescription(selectedTime: String, modelReadings: List<Pair<String, String?>>): String {
+    val readings = modelReadings.joinToString("; ") { (model, reading) ->
+        "$model: ${reading ?: "geen gegevens"}"
+    }
+    return "Uurlijkse wind. Geselecteerd: $selectedTime. $readings. Gebruik vorige of volgende uur."
+}
+
 /** Aligns hourly wind speeds by timestamp and rejects negative or non-finite readings. */
 fun alignHourlyWindSpeed(hourly: HourlyWeather?, targetTimes: List<String>): List<Double?> {
     val byTime = linkedMapOf<String, Double?>()

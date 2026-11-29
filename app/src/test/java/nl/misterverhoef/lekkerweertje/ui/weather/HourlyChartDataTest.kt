@@ -125,6 +125,13 @@ class HourlyChartDataTest {
         assertNull(calculateHourlyModelSpread(listOf(listOf(null)), 0))
     }
 
+    @Test fun windAccessibilitySummaryIncludesSelectedModelReadingsAndMissingData() {
+        assertEquals(
+            "Uurlijkse wind. Geselecteerd: 15:00. KNMI: 12 km/u · ZW; ICON: geen gegevens. Gebruik vorige of volgende uur.",
+            hourlyWindAccessibilityDescription("15:00", listOf("KNMI" to "12 km/u · ZW", "ICON" to null))
+        )
+    }
+
     @Test fun alignsWindByTimestampAndRejectsInvalidReadings() {
         val hourly = HourlyWeather(
             listOf("2026-11-26T09:00", "invalid", "2026-11-26T10:00", "2026-11-26T10:00", "2026-11-26T11:00", "2026-11-26T12:00"),

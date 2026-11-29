@@ -27,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import nl.misterverhoef.lekkerweertje.WindUnit
+import nl.misterverhoef.lekkerweertje.formatModelWind
 import nl.misterverhoef.lekkerweertje.windDir
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -90,7 +91,7 @@ internal fun HourlyWindComparisonChart(models: List<ModelForecast>, windUnit: Wi
                 selectedHour = (fraction * times.lastIndex).toInt()
             }
         }.semantics {
-            contentDescription = "Uurlijkse windsnelheid per weermodel, schaal $minimum tot $maximum $unit. Geselecteerd $timeLabel. Gebruik vorige of volgende uur."
+            contentDescription = hourlyWindAccessibilityDescription(timeLabel, series.map { item -> item.model.title.substringBefore(" ") to formatModelWind(item.speeds.getOrNull(selectedIndex), item.directions.getOrNull(selectedIndex), windUnit) })
             customActions = listOf(
                 CustomAccessibilityAction("Vorig uur") {
                     if (selectedHour <= 0) false else { selectedHour -= 1; true }
