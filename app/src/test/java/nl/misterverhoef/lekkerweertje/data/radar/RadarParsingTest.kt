@@ -33,6 +33,18 @@ class RadarParsingTest {
         assertEquals((MAX_RADAR_DIMENSION_VALUES - 1).toString(), expanded.last())
     }
 
+    @Test fun duplicateCommaValuesDoNotConsumeUniqueValueLimit() {
+        val raw = (List(600) { "duplicate" } + (0 until MAX_RADAR_DIMENSION_VALUES).map { it.toString() })
+            .joinToString(",")
+
+        val expanded = RadarParsing.expandDimension(raw)
+
+        assertEquals(MAX_RADAR_DIMENSION_VALUES, expanded.size)
+        assertEquals("duplicate", expanded.first())
+        assertEquals("0", expanded[1])
+        assertEquals((MAX_RADAR_DIMENSION_VALUES - 2).toString(), expanded.last())
+    }
+
     @Test fun temporalDimensionRangeExpandsWithStep() {
         assertEquals(
             listOf("2026-01-01T00:00:00Z", "2026-01-01T00:05:00Z", "2026-01-01T00:10:00Z"),
