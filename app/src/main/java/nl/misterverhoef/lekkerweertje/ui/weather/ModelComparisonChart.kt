@@ -138,7 +138,7 @@ fun ModelComparisonChart(models: List<ModelForecast>, fahrenheit: Boolean = fals
                             }
                         }
                         .semantics {
-                            contentDescription = "${chartMetricDescription(selectedMetric)} grafiek. Geselecteerde dag: $dateLabel. Tik op de grafiek of gebruik de dagknoppen eronder om de dag te kiezen."
+                            contentDescription = dailyChartAccessibilityDescription(dateLabel, selectedMetric, unit, visibleSeries.map { shortModelName(it.model.title) to it.values.getOrNull(safeSelectedDay) }) + " Tik op de grafiek of gebruik de dagknoppen eronder om de dag te kiezen."
                             customActions = listOf(
                                 CustomAccessibilityAction("Vorige dag") {
                                     if (safeSelectedDay <= 0) false else { selectedDay = safeSelectedDay - 1; true }

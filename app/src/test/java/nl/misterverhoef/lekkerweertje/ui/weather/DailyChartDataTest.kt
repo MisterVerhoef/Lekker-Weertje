@@ -5,6 +5,7 @@ import nl.misterverhoef.lekkerweertje.data.weather.DailyUnits
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.util.Locale
 
 class DailyChartDataTest {
     private fun daily(
@@ -72,6 +73,37 @@ class DailyChartDataTest {
     @Test fun fahrenheitConversionOverflowIsFiltered() {
         val model = daily(maximum = listOf(Double.MAX_VALUE, -Double.MAX_VALUE))
         assertEquals(listOf(null, null), dailyChartValues(model, DailyChartMetric.MaximumTemperature, fahrenheit = true))
+    }
+
+    @Test fun dailyAccessibilityDescriptionIncludesSelectedValuesAndMissingModels() {
+        assertEquals(
+            "5-daagse maximale temperatuur. Geselecteerde dag: vrijdag 27 november. KNMI: 12,5°C; ICON: geen gegevens; ECMWF: 55,0°C. Gebruik vorige of volgende dag.",
+            dailyChartAccessibilityDescription(
+                "vrijdag 27 november",
+                DailyChartMetric.MaximumTemperature,
+                "°C",
+                listOf("KNMI" to 12.5, "ICON" to null, "ECMWF" to 55.0),
+                Locale.forLanguageTag("nl-NL")
+            )
+        )
+    }
+
+    @Test fun dailyAccessibilityFormatsProbabilityAsIntegerAndUsesLocaleForOtherMetrics() {
+        assertEquals(
+            "5-daagse maximale neerslagkans. Geselecteerde dag: zaterdag 28 november. Model: 80%. Gebruik vorige of volgende dag.",
+            dailyChartAccessibilityDescription("zaterdag 28 november", DailyChartMetric.PrecipitationProbability, "%", listOf("Model" to 80.4), Locale.US)
+        )
+        assertEquals(
+            "5-daagse neerslag. Geselecteerde dag: maandag. Model: 4.3 inch. Gebruik vorige of volgende dag.",
+            dailyChartAccessibilityDescription("maandag", DailyChartMetric.Precipitation, " inch", listOf("Model" to 4.25), Locale.US)
+        )
+    }
+
+    @Test fun dailyAccessibilityRejectsNonFiniteValues() {
+        assertEquals(
+            "5-daagse minimale temperatuur. Geselecteerde dag: zondag. Model: geen gegevens. Gebruik vorige of volgende dag.",
+            dailyChartAccessibilityDescription("zondag", DailyChartMetric.MinimumTemperature, "°C", listOf("Model" to Double.NaN), Locale.US)
+        )
     }
 
     @Test fun dailyProbabilityAlignmentMatchesCalendarDates() {

@@ -3,6 +3,10 @@ package nl.misterverhoef.lekkerweertje.ui.weather
 import nl.misterverhoef.lekkerweertje.data.weather.DailyWeather
 import nl.misterverhoef.lekkerweertje.data.weather.DailyUnits
 import java.time.LocalDate
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
+import java.util.Locale
+import kotlin.math.roundToInt
 
 enum class DailyChartMetric {
     MaximumTemperature,
@@ -59,4 +63,31 @@ fun alignDailyChartValues(
         }
     }
     return targetDates.map { byDate[it] }
+}
+
+/** Reads the selected day and each visible model's value for screen-reader users. */
+fun dailyChartAccessibilityDescription(
+    selectedDate: String,
+    metric: DailyChartMetric,
+    unit: String,
+    modelValues: List<Pair<String, Double?>>,
+    locale: Locale = Locale.getDefault()
+): String {
+    val metricLabel = when (metric) {
+        DailyChartMetric.MaximumTemperature -> "maximale temperatuur"
+        DailyChartMetric.MinimumTemperature -> "minimale temperatuur"
+        DailyChartMetric.Precipitation -> "neerslag"
+        DailyChartMetric.PrecipitationProbability -> "maximale neerslagkans"
+    }
+    val formatter = DecimalFormat("0.0", DecimalFormatSymbols(locale)).apply { isGroupingUsed = false }
+    val readings = modelValues.joinToString("; ") { (model, value) ->
+        val formatted = value?.takeIf { it.isFinite() }?.let {
+            when (metric) {
+                DailyChartMetric.PrecipitationProbability -> "${it.roundToInt()}%"
+                else -> formatter.format(if (it == 0.0) 0.0 else it) + unit
+            }
+        } ?: "geen gegevens"
+        "$model: $formatted"
+    }
+    return "5-daagse $metricLabel. Geselecteerde dag: $selectedDate. $readings. Gebruik vorige of volgende dag."
 }
