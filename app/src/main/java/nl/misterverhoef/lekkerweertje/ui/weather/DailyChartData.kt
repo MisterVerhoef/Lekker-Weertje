@@ -1,12 +1,11 @@
 package nl.misterverhoef.lekkerweertje.ui.weather
 
 import nl.misterverhoef.lekkerweertje.isPlausibleTemperature
-import java.util.Locale
 import nl.misterverhoef.lekkerweertje.data.weather.DailyWeather
 import nl.misterverhoef.lekkerweertje.data.weather.DailyUnits
-import java.time.LocalDate
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
+import java.time.LocalDate
 import java.util.Locale
 import kotlin.math.roundToInt
 import java.math.RoundingMode
