@@ -73,6 +73,16 @@ class DailyChartDataTest {
         assertEquals(listOf(3.0, 1.0), alignDailyChartValues(model, DailyChartMetric.MinimumTemperature, dates))
     }
 
+    @Test fun filtersDailyTemperatureValuesWhenMaximumIsBelowMinimum() {
+        val model = daily(
+            maximum = listOf(10.0, 5.0, null, 100.0),
+            minimum = listOf(2.0, 8.0, 3.0, -100.0)
+        )
+        assertEquals(listOf(10.0, null, null, 100.0), dailyChartValues(model, DailyChartMetric.MaximumTemperature))
+        assertEquals(listOf(2.0, null, 3.0, -100.0), dailyChartValues(model, DailyChartMetric.MinimumTemperature))
+        assertEquals(listOf(50.0, null, null, 212.0), dailyChartValues(model, DailyChartMetric.MaximumTemperature, fahrenheit = true))
+    }
+
     @Test fun fahrenheitConversionOverflowIsFiltered() {
         val model = daily(maximum = listOf(Double.MAX_VALUE, -Double.MAX_VALUE))
         assertEquals(listOf(null, null), dailyChartValues(model, DailyChartMetric.MaximumTemperature, fahrenheit = true))

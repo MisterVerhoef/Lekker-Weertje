@@ -269,6 +269,30 @@ class ForecastCacheTest {
     }
 
     @Test
+    fun cacheRejectsDailyTemperatureRangeWhenMinimumExceedsMaximumAndTheyAreOnlyData() {
+        val forecast = ForecastResponse(
+            current = null,
+            hourly = null,
+            daily = DailyWeather(
+                time = listOf("2026-11-25"),
+                weatherCode = null,
+                maxTemperature = listOf(5.0),
+                minTemperature = listOf(8.0),
+                precipitationProbabilityMax = null,
+                precipitationSum = null
+            ),
+            currentUnits = null,
+            hourlyUnits = null,
+            dailyUnits = null,
+            timezone = null
+        )
+
+        assertFalse(hasUsableForecastData(forecast))
+        assertNull(parseCachedForecast(Gson().toJson(CachedForecast(forecast, 123L)), nowMillis = 123L))
+        assertTrue(runCatching { requireUsableForecastData(forecast) }.isFailure)
+    }
+
+    @Test
     fun cacheRejectsForecastsWithTimestampsButNoMeasurements() {
         val forecast = ForecastResponse(
             current = CurrentWeather("2026-11-25T16:00", null, null, null, null, null, null),

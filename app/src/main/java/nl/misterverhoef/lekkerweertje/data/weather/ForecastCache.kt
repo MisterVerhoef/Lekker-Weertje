@@ -46,10 +46,13 @@ internal fun hasUsableForecastData(forecast: ForecastResponse): Boolean {
         daily.time.orEmpty().indices.any { index ->
             val date = daily.time?.getOrNull(index)
             val validDate = date?.let { runCatching { LocalDate.parse(it) }.isSuccess } == true
+            val maximum = daily.maxTemperature?.getOrNull(index)?.takeIf { isPlausibleTemperature(it) }
+            val minimum = daily.minTemperature?.getOrNull(index)?.takeIf { isPlausibleTemperature(it) }
+            val hasConsistentTemperature = (maximum == null || minimum == null || minimum <= maximum) &&
+                (maximum != null || minimum != null)
             validDate && (
                 daily.weatherCode?.getOrNull(index)?.let { it in 0..99 } == true ||
-                    daily.maxTemperature?.getOrNull(index)?.let { isPlausibleTemperature(it) } == true ||
-                    daily.minTemperature?.getOrNull(index)?.let { isPlausibleTemperature(it) } == true ||
+                    hasConsistentTemperature ||
                     daily.precipitationProbabilityMax?.getOrNull(index)?.let { it in 0..100 } == true ||
                     daily.precipitationSum?.getOrNull(index)?.let { it.isFinite() && it >= 0.0 } == true
                 )

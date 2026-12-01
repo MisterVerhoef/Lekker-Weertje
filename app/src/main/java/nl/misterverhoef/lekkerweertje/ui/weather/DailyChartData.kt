@@ -24,14 +24,20 @@ fun dailyChartValues(daily: DailyWeather?, metric: DailyChartMetric, fahrenheit:
         DailyChartMetric.Precipitation -> daily?.precipitationSum
         DailyChartMetric.PrecipitationProbability -> daily?.precipitationProbabilityMax?.map { it?.toDouble() }
     }.orEmpty()
-    return source.map { value ->
+    val isTemperatureMetric = metric == DailyChartMetric.MaximumTemperature || metric == DailyChartMetric.MinimumTemperature
+    val maximums = daily?.maxTemperature.orEmpty()
+    val minimums = daily?.minTemperature.orEmpty()
+    return source.mapIndexed { index, value ->
+        val maximum = maximums.getOrNull(index)?.takeIf { isPlausibleTemperature(it) }
+        val minimum = minimums.getOrNull(index)?.takeIf { isPlausibleTemperature(it) }
+        val inconsistentTemperatureRange = isTemperatureMetric && maximum != null && minimum != null && minimum > maximum
         when {
             value == null || !value.isFinite() -> null
-            metric in listOf(DailyChartMetric.MaximumTemperature, DailyChartMetric.MinimumTemperature) &&
-                !isPlausibleTemperature(value) -> null
+            inconsistentTemperatureRange -> null
+            isTemperatureMetric && !isPlausibleTemperature(value) -> null
             metric == DailyChartMetric.Precipitation && value < 0.0 -> null
             metric == DailyChartMetric.PrecipitationProbability && (value < 0.0 || value > 100.0) -> null
-            metric != DailyChartMetric.Precipitation && metric != DailyChartMetric.PrecipitationProbability && fahrenheit -> (value * 9.0 / 5.0 + 32.0).takeIf { it.isFinite() }
+            isTemperatureMetric && fahrenheit -> (value * 9.0 / 5.0 + 32.0).takeIf { it.isFinite() }
             else -> if (value == 0.0) 0.0 else value
         }
     }
