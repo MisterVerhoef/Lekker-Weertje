@@ -119,6 +119,29 @@ class DailyChartDataTest {
         )
     }
 
+    @Test fun dailyAccessibilityRejectsValuesOutsideMetricRanges() {
+        assertEquals(
+            "5-daagse maximale neerslagkans. Geselecteerde dag: maandag. Model: geen gegevens. Gebruik vorige of volgende dag.",
+            dailyChartAccessibilityDescription("maandag", DailyChartMetric.PrecipitationProbability, "%", listOf("Model" to 101.0), Locale.US)
+        )
+        assertEquals(
+            "5-daagse neerslag. Geselecteerde dag: dinsdag. Model: geen gegevens. Gebruik vorige of volgende dag.",
+            dailyChartAccessibilityDescription("dinsdag", DailyChartMetric.Precipitation, " mm", listOf("Model" to -0.1), Locale.US)
+        )
+        assertEquals(
+            "5-daagse maximale temperatuur. Geselecteerde dag: woensdag. Model: geen gegevens. Gebruik vorige of volgende dag.",
+            dailyChartAccessibilityDescription("woensdag", DailyChartMetric.MaximumTemperature, "°C", listOf("Model" to 101.0), Locale.US)
+        )
+        assertEquals(
+            "5-daagse minimale temperatuur. Geselecteerde dag: donderdag. Model: geen gegevens. Gebruik vorige of volgende dag.",
+            dailyChartAccessibilityDescription("donderdag", DailyChartMetric.MinimumTemperature, "°F", listOf("Model" to -149.0), Locale.US)
+        )
+        assertEquals(
+            "5-daagse maximale temperatuur. Geselecteerde dag: vrijdag. Model: 212.0°F. Gebruik vorige of volgende dag.",
+            dailyChartAccessibilityDescription("vrijdag", DailyChartMetric.MaximumTemperature, "°F", listOf("Model" to 212.0), Locale.US)
+        )
+    }
+
     @Test fun dailyProbabilityAlignmentMatchesCalendarDates() {
         val model = daily(probability = listOf(40, 90)).copy(time = listOf("2026-11-27", "2026-11-26"))
         assertEquals(listOf(90.0, 40.0, null), alignDailyChartValues(model, DailyChartMetric.PrecipitationProbability, listOf("2026-11-26", "2026-11-27", "2026-11-28")))

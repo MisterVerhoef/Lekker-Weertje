@@ -1,6 +1,7 @@
 package nl.misterverhoef.lekkerweertje.ui.weather
 
 import nl.misterverhoef.lekkerweertje.isPlausibleTemperature
+import java.util.Locale
 import nl.misterverhoef.lekkerweertje.data.weather.DailyWeather
 import nl.misterverhoef.lekkerweertje.data.weather.DailyUnits
 import java.time.LocalDate
@@ -91,7 +92,7 @@ fun dailyChartAccessibilityDescription(
     }
     val formatter = DecimalFormat("0.0", DecimalFormatSymbols(locale)).apply { isGroupingUsed = false; roundingMode = RoundingMode.HALF_UP }
     val readings = modelValues.joinToString("; ") { (model, value) ->
-        val formatted = value?.takeIf { it.isFinite() }?.let {
+        val formatted = value?.takeIf { isValidDailyAccessibilityValue(it, metric, unit) }?.let {
             when (metric) {
                 DailyChartMetric.PrecipitationProbability -> "${it.roundToInt()}%"
                 else -> formatter.format(if (it == 0.0) 0.0 else it) + unit
@@ -100,4 +101,16 @@ fun dailyChartAccessibilityDescription(
         "$model: $formatted"
     }
     return "5-daagse $metricLabel. Geselecteerde dag: $selectedDate. $readings. Gebruik vorige of volgende dag."
+}
+
+
+private fun isValidDailyAccessibilityValue(value: Double, metric: DailyChartMetric, unit: String): Boolean {
+    if (!value.isFinite()) return false
+    return when (metric) {
+        DailyChartMetric.MaximumTemperature, DailyChartMetric.MinimumTemperature ->
+            if (unit.trim().uppercase(Locale.ROOT) in setOf("°F", "F", "FAHRENHEIT")) value in -148.0..212.0
+            else isPlausibleTemperature(value)
+        DailyChartMetric.Precipitation -> value >= 0.0
+        DailyChartMetric.PrecipitationProbability -> value in 0.0..100.0
+    }
 }
