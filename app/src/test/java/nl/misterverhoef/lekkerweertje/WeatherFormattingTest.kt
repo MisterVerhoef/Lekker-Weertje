@@ -29,6 +29,19 @@ class WeatherFormattingTest {
   assertEquals("—", formatTemp(Double.NaN, TemperatureUnit.Celsius))
   assertEquals("—", formatTemp(Double.POSITIVE_INFINITY, TemperatureUnit.Fahrenheit))
   assertEquals("—", formatTemp(Double.MAX_VALUE, TemperatureUnit.Fahrenheit))
+  assertEquals("—", formatTemp(101.0, TemperatureUnit.Celsius))
+  assertEquals("—", formatTemp(-101.0, TemperatureUnit.Fahrenheit))
+  assertEquals("100°C", formatTemp(100.0, TemperatureUnit.Celsius))
+  assertEquals("212°F", formatTemp(100.0, TemperatureUnit.Fahrenheit))
+ }
+
+ @Test fun plausibleTemperatureBoundsAreInclusiveAndRejectNonFiniteValues() {
+  assertEquals(true, isPlausibleTemperature(-100.0))
+  assertEquals(true, isPlausibleTemperature(100.0))
+  assertEquals(false, isPlausibleTemperature(-100.01))
+  assertEquals(false, isPlausibleTemperature(100.01))
+  assertEquals(false, isPlausibleTemperature(Double.NaN))
+  assertEquals(false, isPlausibleTemperature(Double.NEGATIVE_INFINITY))
  }
  @Test fun beaufortUsesOfficialKmhBandsAndTheirLowerBoundaries() {
   assertEquals(0, beaufort(0.0)); assertEquals(0, beaufort(0.99))

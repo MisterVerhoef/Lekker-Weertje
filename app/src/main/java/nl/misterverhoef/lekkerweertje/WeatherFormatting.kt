@@ -3,8 +3,11 @@ import java.util.Locale
 import kotlin.math.roundToInt
 internal enum class TemperatureUnit { Celsius, Fahrenheit }
 internal enum class WindUnit { Beaufort, Kmh, Mph, Ms }
+internal fun isPlausibleTemperature(celsius: Double): Boolean =
+    celsius.isFinite() && celsius in -100.0..100.0
+
 internal fun formatTemp(celsius: Double, unit: TemperatureUnit): String {
-    if (!celsius.isFinite()) return "—"
+    if (!isPlausibleTemperature(celsius)) return "—"
     val value = if (unit == TemperatureUnit.Fahrenheit) (celsius * 9 / 5) + 32 else celsius
     if (!value.isFinite()) return "—"
     return if (unit == TemperatureUnit.Fahrenheit) "${value.roundToInt()}°F" else "${value.roundToInt()}°C"

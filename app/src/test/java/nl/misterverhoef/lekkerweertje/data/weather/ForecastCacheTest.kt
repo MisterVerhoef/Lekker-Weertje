@@ -246,6 +246,29 @@ class ForecastCacheTest {
     }
 
     @Test
+    fun cacheRejectsTemperaturesOutsidePlausibleWeatherRangeWhenTheyAreTheOnlyData() {
+        val invalidCurrent = ForecastResponse(
+            current = CurrentWeather("2026-11-25T16:00", 101.0, null, null, null, null, null),
+            hourly = null, daily = null, currentUnits = null, hourlyUnits = null, dailyUnits = null, timezone = null
+        )
+        val invalidHourly = ForecastResponse(
+            current = null,
+            hourly = HourlyWeather(listOf("2026-11-25T16:00"), listOf(-101.0), null, null, null, null, null),
+            daily = null, currentUnits = null, hourlyUnits = null, dailyUnits = null, timezone = null
+        )
+        val invalidDaily = ForecastResponse(
+            current = null, hourly = null,
+            daily = DailyWeather(listOf("2026-11-25"), null, listOf(101.0), null, null, null),
+            currentUnits = null, hourlyUnits = null, dailyUnits = null, timezone = null
+        )
+
+        listOf(invalidCurrent, invalidHourly, invalidDaily).forEach { forecast ->
+            assertFalse(hasUsableForecastData(forecast))
+            assertNull(parseCachedForecast(Gson().toJson(CachedForecast(forecast, 123L)), nowMillis = 123L))
+        }
+    }
+
+    @Test
     fun cacheRejectsForecastsWithTimestampsButNoMeasurements() {
         val forecast = ForecastResponse(
             current = CurrentWeather("2026-11-25T16:00", null, null, null, null, null, null),

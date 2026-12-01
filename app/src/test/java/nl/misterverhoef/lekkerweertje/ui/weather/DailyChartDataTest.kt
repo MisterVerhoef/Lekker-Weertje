@@ -29,8 +29,11 @@ class DailyChartDataTest {
         assertEquals(listOf(10.0, 85.0), dailyChartValues(daily(), DailyChartMetric.PrecipitationProbability, fahrenheit = true))
     }
 
-    @Test fun filtersInvalidValuesAndNegativePrecipitation() {
+    @Test fun filtersInvalidAndImplausibleValuesAndNegativePrecipitation() {
         assertEquals(listOf(null, null, null), dailyChartValues(daily(maximum = listOf(null, Double.NaN, Double.POSITIVE_INFINITY)), DailyChartMetric.MaximumTemperature))
+        assertEquals(listOf(null, -100.0, 100.0, null), dailyChartValues(
+            daily(maximum = listOf(101.0, -100.0, 100.0, -101.0)), DailyChartMetric.MaximumTemperature
+        ))
         assertEquals(listOf(1.0, null, null, null), dailyChartValues(daily(precipitation = listOf(1.0, -0.5, Double.NaN, Double.NEGATIVE_INFINITY)), DailyChartMetric.Precipitation))
         assertEquals(listOf(0.0, 100.0, null, null), dailyChartValues(daily(probability = listOf(0, 100, -1, 101)), DailyChartMetric.PrecipitationProbability))
     }

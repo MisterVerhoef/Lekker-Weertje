@@ -1,5 +1,6 @@
 package nl.misterverhoef.lekkerweertje.ui.weather
 
+import nl.misterverhoef.lekkerweertje.isPlausibleTemperature
 import nl.misterverhoef.lekkerweertje.data.weather.HourlyWeather
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -52,7 +53,7 @@ fun alignHourlyTemperatureValues(
     val times = hourly?.time.orEmpty()
     val values = hourly?.temperature.orEmpty().map { value ->
         when {
-            value == null || !value.isFinite() -> null
+            value == null || !isPlausibleTemperature(value) -> null
             fahrenheit -> (value * 9.0 / 5.0 + 32.0).takeIf { it.isFinite() }
             else -> value
         }

@@ -1,5 +1,6 @@
 package nl.misterverhoef.lekkerweertje.ui.weather
 
+import nl.misterverhoef.lekkerweertje.isPlausibleTemperature
 import nl.misterverhoef.lekkerweertje.data.weather.DailyWeather
 import nl.misterverhoef.lekkerweertje.data.weather.DailyUnits
 import java.time.LocalDate
@@ -26,6 +27,8 @@ fun dailyChartValues(daily: DailyWeather?, metric: DailyChartMetric, fahrenheit:
     return source.map { value ->
         when {
             value == null || !value.isFinite() -> null
+            metric in listOf(DailyChartMetric.MaximumTemperature, DailyChartMetric.MinimumTemperature) &&
+                !isPlausibleTemperature(value) -> null
             metric == DailyChartMetric.Precipitation && value < 0.0 -> null
             metric == DailyChartMetric.PrecipitationProbability && (value < 0.0 || value > 100.0) -> null
             metric != DailyChartMetric.Precipitation && metric != DailyChartMetric.PrecipitationProbability && fahrenheit -> (value * 9.0 / 5.0 + 32.0).takeIf { it.isFinite() }

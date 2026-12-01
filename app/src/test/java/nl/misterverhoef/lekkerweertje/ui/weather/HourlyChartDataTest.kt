@@ -67,10 +67,18 @@ class HourlyChartDataTest {
         assertEquals(listOf(9.0, null, 11.0), alignHourlyTemperatureValues(hourly, listOf("2026-11-26T09:00", "2026-11-26T10:00", "2026-11-26T11:00")))
     }
 
-    @Test fun filtersInvalidValuesAndConvertsToFahrenheit() {
-        val hourly = HourlyWeather(listOf("2026-11-26T09:00", "2026-11-26T10:00", "invalid"), listOf(0.0, Double.NaN, 4.0), null, null, null, null, null)
-        assertEquals(listOf(32.0, null, null), alignHourlyTemperatureValues(hourly, listOf("2026-11-26T09:00", "2026-11-26T10:00", "2026-11-26T11:00"), fahrenheit = true))
-        assertEquals(listOf(null, null), alignHourlyTemperatureValues(null, listOf("2026-11-26T09:00", "2026-11-26T10:00")))
+    @Test fun filtersInvalidAndImplausibleHourlyTemperaturesAndConvertsToFahrenheit() {
+        val hourly = HourlyWeather(
+            listOf("2026-11-26T09:00", "2026-11-26T10:00", "2026-11-26T11:00", "invalid"),
+            listOf(0.0, Double.NaN, 101.0, 4.0), null, null, null, null, null
+        )
+        val targets = listOf("2026-11-26T09:00", "2026-11-26T10:00", "2026-11-26T11:00", "2026-11-26T12:00")
+        assertEquals(listOf(32.0, null, null, null), alignHourlyTemperatureValues(hourly, targets, fahrenheit = true))
+        assertEquals(listOf(-100.0, 100.0), alignHourlyTemperatureValues(
+            HourlyWeather(listOf("2026-11-26T09:00", "2026-11-26T10:00"), listOf(-100.0, 100.0), null, null, null, null, null),
+            targets.take(2)
+        ))
+        assertEquals(listOf(null, null), alignHourlyTemperatureValues(null, targets.take(2)))
     }
 
 

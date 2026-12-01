@@ -1,5 +1,6 @@
 package nl.misterverhoef.lekkerweertje.data.weather
 
+import nl.misterverhoef.lekkerweertje.isPlausibleTemperature
 import android.content.Context
 import com.google.gson.Gson
 import com.google.gson.JsonParser
@@ -19,8 +20,8 @@ internal fun hasUsableForecastData(forecast: ForecastResponse): Boolean {
         runCatching { LocalDateTime.parse(it) }.isSuccess
     } ?: true
     val hasCurrent = current != null && hasValidCurrentTime && (
-        current.temperature?.isFinite() == true ||
-            current.apparentTemperature?.isFinite() == true ||
+        current.temperature?.let { isPlausibleTemperature(it) } == true ||
+            current.apparentTemperature?.let { isPlausibleTemperature(it) } == true ||
             current.precipitation?.let { it.isFinite() && it >= 0.0 } == true ||
             current.weatherCode?.let { it in 0..99 } == true ||
             current.windSpeed?.let { it.isFinite() && it >= 0.0 } == true ||
@@ -32,7 +33,7 @@ internal fun hasUsableForecastData(forecast: ForecastResponse): Boolean {
             val timestamp = hourly.time?.getOrNull(index)
             val validTime = timestamp?.let { runCatching { LocalDateTime.parse(it) }.isSuccess } == true
             validTime && (
-                hourly.temperature?.getOrNull(index)?.isFinite() == true ||
+                hourly.temperature?.getOrNull(index)?.let { isPlausibleTemperature(it) } == true ||
                     hourly.precipitationProbability?.getOrNull(index)?.let { it in 0..100 } == true ||
                     hourly.precipitation?.getOrNull(index)?.let { it.isFinite() && it >= 0.0 } == true ||
                     hourly.weatherCode?.getOrNull(index)?.let { it in 0..99 } == true ||
@@ -47,8 +48,8 @@ internal fun hasUsableForecastData(forecast: ForecastResponse): Boolean {
             val validDate = date?.let { runCatching { LocalDate.parse(it) }.isSuccess } == true
             validDate && (
                 daily.weatherCode?.getOrNull(index)?.let { it in 0..99 } == true ||
-                    daily.maxTemperature?.getOrNull(index)?.isFinite() == true ||
-                    daily.minTemperature?.getOrNull(index)?.isFinite() == true ||
+                    daily.maxTemperature?.getOrNull(index)?.let { isPlausibleTemperature(it) } == true ||
+                    daily.minTemperature?.getOrNull(index)?.let { isPlausibleTemperature(it) } == true ||
                     daily.precipitationProbabilityMax?.getOrNull(index)?.let { it in 0..100 } == true ||
                     daily.precipitationSum?.getOrNull(index)?.let { it.isFinite() && it >= 0.0 } == true
                 )
