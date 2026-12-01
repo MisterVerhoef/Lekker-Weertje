@@ -1,6 +1,7 @@
 package nl.misterverhoef.lekkerweertje.data.weather
 
 import nl.misterverhoef.lekkerweertje.isPlausibleTemperature
+import nl.misterverhoef.lekkerweertje.isPlausibleWindSpeedKmh
 import android.content.Context
 import com.google.gson.Gson
 import com.google.gson.JsonParser
@@ -24,7 +25,7 @@ internal fun hasUsableForecastData(forecast: ForecastResponse): Boolean {
             current.apparentTemperature?.let { isPlausibleTemperature(it) } == true ||
             current.precipitation?.let { it.isFinite() && it >= 0.0 } == true ||
             current.weatherCode?.let { it in 0..99 } == true ||
-            current.windSpeed?.let { it.isFinite() && it >= 0.0 } == true ||
+            current.windSpeed?.let { isPlausibleWindSpeedKmh(it) } == true ||
             current.windDirection?.let { it in 0..360 } == true ||
             current.relativeHumidity?.let { it in 0..100 } == true
         )
@@ -37,7 +38,7 @@ internal fun hasUsableForecastData(forecast: ForecastResponse): Boolean {
                     hourly.precipitationProbability?.getOrNull(index)?.let { it in 0..100 } == true ||
                     hourly.precipitation?.getOrNull(index)?.let { it.isFinite() && it >= 0.0 } == true ||
                     hourly.weatherCode?.getOrNull(index)?.let { it in 0..99 } == true ||
-                    hourly.windSpeed?.getOrNull(index)?.let { it.isFinite() && it >= 0.0 } == true ||
+                    hourly.windSpeed?.getOrNull(index)?.let { isPlausibleWindSpeedKmh(it) } == true ||
                     hourly.windDirection?.getOrNull(index)?.let { it in 0..360 } == true
                 )
         }

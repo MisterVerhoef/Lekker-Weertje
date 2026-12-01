@@ -60,6 +60,17 @@ class WeatherFormattingTest {
  @Test fun windFormattingConvertsUnits() {
   assertEquals("Bft 5",formatWind(36.0,WindUnit.Beaufort));assertEquals("36 km/u",formatWind(36.0,WindUnit.Kmh));assertEquals("10.0 m/s",formatWind(36.0,WindUnit.Ms));assertEquals("22.4 mph",formatWind(36.0,WindUnit.Mph))
  }
+ @Test fun plausibleWindSpeedBoundsAreInclusiveAndRejectNonFiniteValues() {
+  assertEquals(true, isPlausibleWindSpeedKmh(0.0))
+  assertEquals(true, isPlausibleWindSpeedKmh(MAX_PLAUSIBLE_WIND_SPEED_KMH))
+  assertEquals(false, isPlausibleWindSpeedKmh(-0.01))
+  assertEquals(false, isPlausibleWindSpeedKmh(MAX_PLAUSIBLE_WIND_SPEED_KMH + 0.01))
+  assertEquals(false, isPlausibleWindSpeedKmh(Double.NaN))
+  assertEquals(false, isPlausibleWindSpeedKmh(Double.POSITIVE_INFINITY))
+  assertEquals("500 km/u", formatWind(MAX_PLAUSIBLE_WIND_SPEED_KMH, WindUnit.Kmh))
+  assertEquals("—", formatWind(MAX_PLAUSIBLE_WIND_SPEED_KMH + 0.01, WindUnit.Kmh))
+  assertEquals(null, formatModelWind(MAX_PLAUSIBLE_WIND_SPEED_KMH + 0.01, 180, WindUnit.Kmh))
+ }
  @Test fun windFormattingNormalizesNegativeZeroForAllUnits() {
   assertEquals("0 km/u", formatWind(-0.0, WindUnit.Kmh))
   assertEquals("0.0 m/s", formatWind(-0.0, WindUnit.Ms))

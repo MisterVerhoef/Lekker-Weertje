@@ -1,6 +1,7 @@
 package nl.misterverhoef.lekkerweertje.data.weather
 
 import com.google.gson.Gson
+import nl.misterverhoef.lekkerweertje.MAX_PLAUSIBLE_WIND_SPEED_KMH
 import com.google.gson.GsonBuilder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -216,12 +217,36 @@ class ForecastCacheTest {
             CurrentWeather(null, null, null, 0.0, null, null, null),
             CurrentWeather(null, null, null, null, 99, null, null),
             CurrentWeather(null, null, null, null, null, 0.0, null),
+            CurrentWeather(null, null, null, null, null, MAX_PLAUSIBLE_WIND_SPEED_KMH, null),
             CurrentWeather(null, null, null, null, null, null, 360),
         )
         observations.forEach { observation ->
             val forecast = ForecastResponse(observation, null, null, null, null, null, null)
             assertTrue(hasUsableForecastData(forecast))
         }
+    }
+
+    @Test
+    fun cacheRejectsImplausibleWindSpeedsWhenTheyAreTheOnlyData() {
+        val invalidCurrent = ForecastResponse(
+            current = CurrentWeather("2026-11-25T16:00", null, null, null, null, MAX_PLAUSIBLE_WIND_SPEED_KMH + 0.01, null),
+            hourly = null, daily = null, currentUnits = null, hourlyUnits = null, dailyUnits = null, timezone = null
+        )
+        val invalidHourly = ForecastResponse(
+            current = null,
+            hourly = HourlyWeather(listOf("2026-11-25T16:00"), null, null, null, null, listOf(MAX_PLAUSIBLE_WIND_SPEED_KMH + 0.01), null),
+            daily = null, currentUnits = null, hourlyUnits = null, dailyUnits = null, timezone = null
+        )
+        val validCurrentBoundary = ForecastResponse(
+            current = CurrentWeather("2026-11-25T16:00", null, null, null, null, MAX_PLAUSIBLE_WIND_SPEED_KMH, null),
+            hourly = null, daily = null, currentUnits = null, hourlyUnits = null, dailyUnits = null, timezone = null
+        )
+
+        listOf(invalidCurrent, invalidHourly).forEach { forecast ->
+            assertFalse(hasUsableForecastData(forecast))
+            assertNull(parseCachedForecast(Gson().toJson(CachedForecast(forecast, 123L)), nowMillis = 123L))
+        }
+        assertTrue(hasUsableForecastData(validCurrentBoundary))
     }
 
     @Test

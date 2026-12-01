@@ -181,6 +181,16 @@ class HourlyChartDataTest {
         assertEquals(listOf(0, 90, null, null, null), alignHourlyWindDirection(hourly, targets))
     }
 
+    @Test fun hourlyWindAlignmentEnforcesPlausibleSpeedRangeAndKeepsBoundary() {
+        val hourly = HourlyWeather(
+            listOf("2026-11-26T09:00", "2026-11-26T10:00", "2026-11-26T11:00", "2026-11-26T12:00"),
+            null, null, null, null,
+            listOf(0.0, 500.0, 500.01, -1.0), null
+        )
+        val targets = listOf("2026-11-26T09:00", "2026-11-26T10:00", "2026-11-26T11:00", "2026-11-26T12:00")
+        assertEquals(listOf(0.0, 500.0, null, null), alignHourlyWindSpeed(hourly, targets))
+    }
+
     @Test fun windAlignmentReturnsMissingValuesForNullForecast() {
         val targets = listOf("2026-11-26T09:00", "2026-11-26T10:00")
         assertEquals(listOf(null, null), alignHourlyWindSpeed(null, targets))

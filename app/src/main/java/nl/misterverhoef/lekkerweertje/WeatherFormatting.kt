@@ -6,6 +6,11 @@ internal enum class WindUnit { Beaufort, Kmh, Mph, Ms }
 internal fun isPlausibleTemperature(celsius: Double): Boolean =
     celsius.isFinite() && celsius in -100.0..100.0
 
+// Open-Meteo's requested wind unit is km/h; values above this ceiling are unusable weather data.
+internal const val MAX_PLAUSIBLE_WIND_SPEED_KMH = 500.0
+internal fun isPlausibleWindSpeedKmh(kmh: Double): Boolean =
+    kmh.isFinite() && kmh in 0.0..MAX_PLAUSIBLE_WIND_SPEED_KMH
+
 internal fun formatTemp(celsius: Double, unit: TemperatureUnit): String {
     if (!isPlausibleTemperature(celsius)) return "—"
     val value = if (unit == TemperatureUnit.Fahrenheit) (celsius * 9 / 5) + 32 else celsius
@@ -29,7 +34,7 @@ internal fun beaufort(kmh: Double): Int = when {
  else -> 12
 }
 internal fun formatWind(kmh: Double, unit: WindUnit): String {
- if (!kmh.isFinite() || kmh < 0.0) return "—"
+ if (!isPlausibleWindSpeedKmh(kmh)) return "—"
  // Normalize negative zero so formatted decimal units don't display "-0.0".
  val normalizedKmh = if (kmh == 0.0) 0.0 else kmh
  val converted = when (unit) {

@@ -1,6 +1,7 @@
 package nl.misterverhoef.lekkerweertje.ui.weather
 
 import nl.misterverhoef.lekkerweertje.isPlausibleTemperature
+import nl.misterverhoef.lekkerweertje.isPlausibleWindSpeedKmh
 import nl.misterverhoef.lekkerweertje.data.weather.HourlyWeather
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -125,7 +126,7 @@ fun alignHourlyWindSpeed(hourly: HourlyWeather?, targetTimes: List<String>): Lis
     val byTime = linkedMapOf<String, Double?>()
     hourly?.time.orEmpty().forEachIndexed { index, time ->
         if (runCatching { LocalDateTime.parse(time) }.isSuccess && time !in byTime) {
-            val speed = hourly?.windSpeed?.getOrNull(index)?.takeIf { it.isFinite() && it >= 0.0 }
+            val speed = hourly?.windSpeed?.getOrNull(index)?.takeIf { isPlausibleWindSpeedKmh(it) }
             if (speed != null) byTime[time] = speed
         }
     }
