@@ -29,6 +29,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -90,7 +91,13 @@ class AlertsViewModel(application:Application):AndroidViewModel(application){
      }
     }
     if(requestId!=refreshGeneration)return@launch
-    flow.value=flow.value.copy(items=AlertParsing.filterAndSort(all),loading=false,error=errors.takeIf{it.isNotEmpty()}?.joinToString("\n"),refreshed=java.time.Instant.now().toString())
+    val succeeded=errors.size<selected.size
+    flow.value=flow.value.copy(
+     items=if(succeeded)AlertParsing.filterAndSort(all) else flow.value.items,
+     loading=false,
+     error=errors.takeIf{it.isNotEmpty()}?.joinToString("\n"),
+     refreshed=if(succeeded)java.time.Instant.now().toString() else flow.value.refreshed
+    )
    }catch(e:CancellationException){
     throw e
    }catch(e:Exception){
@@ -102,6 +109,13 @@ class AlertsViewModel(application:Application):AndroidViewModel(application){
 private val subdued=Color(0xFFD0E7F7);private val aqua=Color(0xFF83D8FF)
 @Composable fun AlertsScreen(vm:AlertsViewModel=viewModel()){
  val s by vm.state.collectAsState()
+ var clockNowMillis by remember { mutableStateOf(System.currentTimeMillis()) }
+ LaunchedEffect(Unit) {
+  while (true) {
+   delay(60_000L)
+   clockNowMillis = System.currentTimeMillis()
+  }
+ }
  LaunchedEffect(Unit){if(s.items.isEmpty()&&!s.loading&&s.error==null)vm.refresh()}
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
   Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("Weerwaarschuwingen",fontSize=24.sp,fontWeight=FontWeight.Bold);Text("MeteoAlarm · officiële nationale bronnen",color=subdued,fontSize=12.sp)};IconButton(onClick=vm::refresh,enabled=!s.loading){Icon(Icons.Default.Refresh,"Verversen",tint=aqua)}}
@@ -112,6 +126,7 @@ private val subdued=Color(0xFFD0E7F7);private val aqua=Color(0xFF83D8FF)
    if(!s.loading&&s.items.isEmpty()&&s.error==null)Text("Geen actieve waarschuwingen voor de geselecteerde landen",color=subdued)
    if(s.items.isNotEmpty()){Text(s.items.size.toString()+" waarschuwing(en)",color=aqua,fontWeight=FontWeight.SemiBold);s.items.forEach{AlertCard(it)}}
    Text("Opgehaald (lokale tijd): "+formatAlertDateTime(s.refreshed ?: ""),color=subdued,fontSize=10.sp)
+   if(isAlertFeedStale(s.refreshed, clockNowMillis)) Text("Feed mogelijk verouderd · laatste succesvolle update is meer dan 30 minuten geleden",color=Color(0xFFFFD166),fontSize=11.sp)
   }
   AlertPanel{Text("Bron & disclaimer",fontWeight=FontWeight.SemiBold);Text("EUMETNET – MeteoAlarm, gebaseerd op waarschuwingen van nationale meteorologische diensten. Feedvertragingen zijn mogelijk. Controleer altijd de officiële bron; dit is geen vervanging van NL-Alert of andere officiële veiligheidskanalen.",color=subdued,fontSize=12.sp);Text("MeteoAlarm · meteoalarm.org · voorwaarden: meteoalarm.org/en/live/page/terms-and-conditions",color=aqua,fontSize=10.sp)}
   Spacer(Modifier.height(8.dp))

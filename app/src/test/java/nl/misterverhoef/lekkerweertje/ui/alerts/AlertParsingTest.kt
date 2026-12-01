@@ -1,6 +1,7 @@
 package nl.misterverhoef.lekkerweertje.ui.alerts
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -119,6 +120,18 @@ class AlertParsingTest {
         assertEquals("28-11-2026 13:00", formatAlertDateTime("2026-11-28T13:00:00+01:00", amsterdam))
         assertEquals("Onbekend", formatAlertDateTime(""))
         assertEquals("Onbekend", formatAlertDateTime("invalid", amsterdam))
+    }
+
+    @Test fun alertFeedStaleStatusUsesThirtyMinuteThresholdAndHandlesUnknownTimes() {
+        val now = java.time.Instant.parse("2026-12-01T12:00:00Z").toEpochMilli()
+        val threshold = ALERT_FEED_STALE_AFTER_MILLIS
+
+        assertFalse(isAlertFeedStale(java.time.Instant.ofEpochMilli(now - threshold + 1).toString(), now))
+        assertTrue(isAlertFeedStale(java.time.Instant.ofEpochMilli(now - threshold).toString(), now))
+        assertTrue(isAlertFeedStale("2026-12-01T11:00:00+00:00", now))
+        assertFalse(isAlertFeedStale(java.time.Instant.ofEpochMilli(now + 60_000).toString(), now))
+        assertFalse(isAlertFeedStale(null, now))
+        assertFalse(isAlertFeedStale("invalid timestamp", now))
     }
 
     @Test fun alertSourceLinksOnlyAllowHttpsHostsWithoutCredentials() {

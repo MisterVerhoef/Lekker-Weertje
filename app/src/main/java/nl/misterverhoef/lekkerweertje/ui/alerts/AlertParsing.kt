@@ -1,18 +1,31 @@
 package nl.misterverhoef.lekkerweertje.ui.alerts
 
+import java.net.URI
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.net.URI
 import javax.xml.parsers.DocumentBuilderFactory
 import org.w3c.dom.Element
 
-internal fun formatAlertDateTime(raw: String, zoneId: ZoneId = ZoneId.systemDefault()): String {
-    val value = raw.trim().takeIf { it.isNotEmpty() } ?: return "Onbekend"
-    val instant = runCatching { Instant.parse(value) }.getOrNull()
+private fun parseAlertInstant(raw: String): Instant? {
+    val value = raw.trim().takeIf { it.isNotEmpty() } ?: return null
+    return runCatching { Instant.parse(value) }.getOrNull()
         ?: runCatching { OffsetDateTime.parse(value).toInstant() }.getOrNull()
-        ?: return "Onbekend"
+}
+
+internal const val ALERT_FEED_STALE_AFTER_MILLIS = 30 * 60 * 1000L
+
+internal fun isAlertFeedStale(refreshed: String?, nowMillis: Long = System.currentTimeMillis()): Boolean {
+    val refreshedMillis = refreshed?.let(::parseAlertInstant)
+        ?.let { runCatching { it.toEpochMilli() }.getOrNull() } ?: return false
+    if (refreshedMillis > nowMillis) return false
+    val elapsed = runCatching { Math.subtractExact(nowMillis, refreshedMillis) }.getOrDefault(Long.MAX_VALUE)
+    return elapsed >= ALERT_FEED_STALE_AFTER_MILLIS
+}
+
+internal fun formatAlertDateTime(raw: String, zoneId: ZoneId = ZoneId.systemDefault()): String {
+    val instant = parseAlertInstant(raw) ?: return "Onbekend"
     return instant.atZone(zoneId).format(DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm"))
 }
 
