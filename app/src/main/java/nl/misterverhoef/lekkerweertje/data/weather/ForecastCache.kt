@@ -15,7 +15,10 @@ data class CachedForecast(
 
 internal fun hasUsableForecastData(forecast: ForecastResponse): Boolean {
     val current = forecast.current
-    val hasCurrent = current != null && (
+    val hasValidCurrentTime = current?.time?.let {
+        runCatching { LocalDateTime.parse(it) }.isSuccess
+    } ?: true
+    val hasCurrent = current != null && hasValidCurrentTime && (
         current.temperature?.isFinite() == true ||
             current.apparentTemperature?.isFinite() == true ||
             current.precipitation?.let { it.isFinite() && it >= 0.0 } == true ||

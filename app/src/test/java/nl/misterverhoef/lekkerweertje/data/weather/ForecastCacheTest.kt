@@ -183,6 +183,32 @@ class ForecastCacheTest {
     }
 
     @Test
+    fun cacheRejectsCurrentObservationWithMalformedTimestampEvenWhenMeasurementsAreValid() {
+        val forecast = ForecastResponse(
+            current = CurrentWeather(
+                time = "not-a-timestamp",
+                temperature = 12.4,
+                apparentTemperature = null,
+                precipitation = null,
+                weatherCode = null,
+                windSpeed = null,
+                windDirection = null,
+                relativeHumidity = null
+            ),
+            hourly = null,
+            daily = null,
+            currentUnits = null,
+            hourlyUnits = null,
+            dailyUnits = null,
+            timezone = "Europe/Amsterdam"
+        )
+
+        assertFalse(hasUsableForecastData(forecast))
+        assertNull(parseCachedForecast(Gson().toJson(CachedForecast(forecast, 123L)), nowMillis = 123L))
+        assertTrue(runCatching { requireUsableForecastData(forecast) }.isFailure)
+    }
+
+    @Test
     fun cacheAcceptsFiniteTemperatureAndNonNegativePrecipitationOrWindIndividually() {
         val observations = listOf(
             CurrentWeather(null, 12.5, null, null, null, null, null),
