@@ -182,6 +182,19 @@ class HourlyChartDataTest {
         )
     }
 
+    @Test fun windAccessibilitySummaryTreatsDashAndTextPlaceholdersAsMissing() {
+        assertEquals(
+            "Uurlijkse wind. Geselecteerd: 10:00. Em-dash: geen gegevens; En-dash: geen gegevens; Hyphen: geen gegevens; N/A: geen gegevens; Model: 12 km/u. Gebruik vorige of volgende uur.",
+            hourlyWindAccessibilityDescription("10:00", listOf(
+                "Em-dash" to "—",
+                "En-dash" to " – ",
+                "Hyphen" to "-",
+                "N/A" to " n/a ",
+                "Model" to " 12 km/u "
+            ))
+        )
+    }
+
     @Test fun alignsWindByTimestampAndRejectsInvalidReadings() {
         val hourly = HourlyWeather(
             listOf("2026-11-26T09:00", "invalid", "2026-11-26T10:00", "2026-11-26T10:00", "2026-11-26T11:00", "2026-11-26T12:00"),

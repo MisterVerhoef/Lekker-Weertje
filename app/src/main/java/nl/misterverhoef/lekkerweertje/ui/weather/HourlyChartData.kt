@@ -122,8 +122,10 @@ fun hourlyTemperatureAccessibilityDescription(
 
 /** Includes selected wind readings in the chart's screen-reader description. */
 fun hourlyWindAccessibilityDescription(selectedTime: String, modelReadings: List<Pair<String, String?>>): String {
+    val missingPlaceholders = setOf("—", "–", "−", "-", "n/a", "na", "n.v.t.")
     val readings = modelReadings.joinToString("; ") { (model, reading) ->
-        "$model: ${reading?.takeIf { it.isNotBlank() } ?: "geen gegevens"}"
+        val normalized = reading?.trim()?.takeIf { it.isNotEmpty() && it.lowercase(java.util.Locale.ROOT) !in missingPlaceholders }
+        "$model: ${normalized ?: "geen gegevens"}"
     }
     return "Uurlijkse wind. Geselecteerd: $selectedTime. $readings. Gebruik vorige of volgende uur."
 }
