@@ -28,6 +28,13 @@ fun hourlyChartLabelIndices(timeCount: Int, labelCount: Int = 5): List<Int> {
     }.distinct()
 }
 
+/** Maps a tap's normalized plot fraction to the nearest available hourly point. */
+fun hourlyChartIndexFromFraction(fraction: Float, timeCount: Int): Int {
+    if (timeCount <= 1) return 0
+    val safeFraction = fraction.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
+    return (safeFraction * (timeCount - 1)).roundToInt().coerceIn(0, timeCount - 1)
+}
+
 /** Returns the next forecast hours from the current hour in the forecast's local timezone. */
 fun mergeNextHourlyChartTimes(
     hourlies: Iterable<HourlyWeather?>,

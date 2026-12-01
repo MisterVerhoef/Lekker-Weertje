@@ -88,7 +88,7 @@ internal fun HourlyWindComparisonChart(models: List<ModelForecast>, windUnit: Wi
                 val left = 8.dp.toPx()
                 val right = size.width - 8.dp.toPx()
                 val fraction = ((tap.x - left) / (size.width - left - right)).coerceIn(0f, 1f)
-                selectedHour = (fraction * times.lastIndex).toInt()
+                selectedHour = hourlyChartIndexFromFraction(fraction, times.size)
             }
         }.semantics {
             contentDescription = hourlyWindAccessibilityDescription(timeLabel, series.map { item -> item.model.title.substringBefore(" ") to formatModelWind(item.speeds.getOrNull(selectedIndex), item.directions.getOrNull(selectedIndex), windUnit) })

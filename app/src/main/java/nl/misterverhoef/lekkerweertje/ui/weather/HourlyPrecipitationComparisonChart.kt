@@ -30,7 +30,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
-import kotlin.math.roundToInt
 
 private data class PrecipitationProbabilitySeries(val model: ModelForecast, val color: Color, val values: List<Double?>)
 
@@ -75,7 +74,7 @@ fun HourlyPrecipitationComparisonChart(models: List<ModelForecast>) {
                                 val plotLeft = 4.dp.toPx()
                                 val plotRight = size.width - 4.dp.toPx()
                                 val fraction = ((tap.x - plotLeft) / (plotRight - plotLeft)).coerceIn(0f, 1f)
-                                selectedHour = (fraction * times.lastIndex).roundToInt()
+                                selectedHour = hourlyChartIndexFromFraction(fraction, times.size)
                             }
                         }
                         .semantics {

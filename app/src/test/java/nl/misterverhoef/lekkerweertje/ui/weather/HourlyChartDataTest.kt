@@ -44,6 +44,19 @@ class HourlyChartDataTest {
         assertEquals(listOf(0, 2, 4, 6), hourlyChartLabelIndices(7, 4))
     }
 
+    @Test fun hourlyTapFractionSelectsNearestPointAndClampsToPlotEdges() {
+        assertEquals(0, hourlyChartIndexFromFraction(-0.2f, 5))
+        assertEquals(0, hourlyChartIndexFromFraction(0f, 5))
+        assertEquals(1, hourlyChartIndexFromFraction(0.125f, 5))
+        assertEquals(2, hourlyChartIndexFromFraction(0.375f, 5))
+        assertEquals(3, hourlyChartIndexFromFraction(0.625f, 5))
+        assertEquals(4, hourlyChartIndexFromFraction(0.875f, 5))
+        assertEquals(4, hourlyChartIndexFromFraction(1.2f, 5))
+        assertEquals(0, hourlyChartIndexFromFraction(Float.NaN, 5))
+        assertEquals(0, hourlyChartIndexFromFraction(0.5f, 0))
+        assertEquals(0, hourlyChartIndexFromFraction(0.5f, 1))
+    }
+
     @Test fun forecastLocalNowUsesFallbackForInvalidOrMissingTimezoneAndTrimsValidZones() {
         val fallback = LocalDateTime.parse("2026-11-26T12:00")
         assertEquals(fallback, forecastLocalNow("not/a_timezone", fallback))

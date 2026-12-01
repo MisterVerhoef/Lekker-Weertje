@@ -70,7 +70,7 @@ fun HourlyModelComparisonChart(models: List<ModelForecast>, fahrenheit: Boolean)
                 val plotLeft = 8.dp.toPx()
                 val plotRight = size.width - 8.dp.toPx()
                 val fraction = ((tap.x - plotLeft) / (plotRight - plotLeft)).coerceIn(0f, 1f)
-                selectedHour = (fraction * (times.size - 1)).toInt()
+                selectedHour = hourlyChartIndexFromFraction(fraction, times.size)
             } }.semantics {
             contentDescription = hourlyTemperatureAccessibilityDescription(selectedTime, unit, series.map { item -> item.model.title.substringBefore(" ") to item.values.getOrNull(selectedIndex) })
             customActions = listOf(
