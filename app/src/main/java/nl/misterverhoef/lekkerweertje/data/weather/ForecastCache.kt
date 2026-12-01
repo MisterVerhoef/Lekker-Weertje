@@ -2,6 +2,7 @@ package nl.misterverhoef.lekkerweertje.data.weather
 
 import nl.misterverhoef.lekkerweertje.isPlausibleTemperature
 import nl.misterverhoef.lekkerweertje.isPlausibleWindSpeedKmh
+import nl.misterverhoef.lekkerweertje.isValidWmoWeatherCode
 import android.content.Context
 import com.google.gson.Gson
 import com.google.gson.JsonParser
@@ -24,7 +25,7 @@ internal fun hasUsableForecastData(forecast: ForecastResponse): Boolean {
         current.temperature?.let { isPlausibleTemperature(it) } == true ||
             current.apparentTemperature?.let { isPlausibleTemperature(it) } == true ||
             current.precipitation?.let { it.isFinite() && it >= 0.0 } == true ||
-            current.weatherCode?.let { it in 0..99 } == true ||
+            current.weatherCode?.let { isValidWmoWeatherCode(it) } == true ||
             current.windSpeed?.let { isPlausibleWindSpeedKmh(it) } == true ||
             current.windDirection?.let { it in 0..360 } == true ||
             current.relativeHumidity?.let { it in 0..100 } == true
@@ -37,7 +38,7 @@ internal fun hasUsableForecastData(forecast: ForecastResponse): Boolean {
                 hourly.temperature?.getOrNull(index)?.let { isPlausibleTemperature(it) } == true ||
                     hourly.precipitationProbability?.getOrNull(index)?.let { it in 0..100 } == true ||
                     hourly.precipitation?.getOrNull(index)?.let { it.isFinite() && it >= 0.0 } == true ||
-                    hourly.weatherCode?.getOrNull(index)?.let { it in 0..99 } == true ||
+                    hourly.weatherCode?.getOrNull(index)?.let { isValidWmoWeatherCode(it) } == true ||
                     hourly.windSpeed?.getOrNull(index)?.let { isPlausibleWindSpeedKmh(it) } == true ||
                     hourly.windDirection?.getOrNull(index)?.let { it in 0..360 } == true
                 )
@@ -52,7 +53,7 @@ internal fun hasUsableForecastData(forecast: ForecastResponse): Boolean {
             val hasConsistentTemperature = (maximum == null || minimum == null || minimum <= maximum) &&
                 (maximum != null || minimum != null)
             validDate && (
-                daily.weatherCode?.getOrNull(index)?.let { it in 0..99 } == true ||
+                daily.weatherCode?.getOrNull(index)?.let { isValidWmoWeatherCode(it) } == true ||
                     hasConsistentTemperature ||
                     daily.precipitationProbabilityMax?.getOrNull(index)?.let { it in 0..100 } == true ||
                     daily.precipitationSum?.getOrNull(index)?.let { it.isFinite() && it >= 0.0 } == true

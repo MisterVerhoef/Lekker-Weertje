@@ -65,12 +65,17 @@ internal fun formatPrecipitationProbability(percent: Int?): String =
 internal fun formatRelativeHumidity(percent: Int?): String =
     percent?.takeIf { it in 0..100 }?.let { "$it%" } ?: "—"
 
-internal fun wmoText(code:Int?):String = when(code) {
+internal fun isValidWmoWeatherCode(code: Int): Boolean = code in VALID_WMO_WEATHER_CODES
+private val VALID_WMO_WEATHER_CODES = setOf(
+    0, 1, 2, 3, 45, 48, 51, 53, 55, 56, 57, 61, 63, 65, 66, 67,
+    71, 73, 75, 77, 80, 81, 82, 85, 86, 95, 96, 99
+)
+internal fun wmoText(code:Int?):String = when(code?.takeIf(::isValidWmoWeatherCode)) {
  0->"Helder";1->"Overwegend helder";2->"Half bewolkt";3->"Bewolkt";45,48->"Mist"
  51,53,55->"Motregen";56,57->"IJzelmotregen";61,63,65->"Regen";66,67->"IJzel"
  71,73,75,77->"Sneeuw";80,81,82->"Regenbuien";85,86->"Sneeuwbuien";95,96,99->"Onweer";else->"Weer"
 }
-internal fun wmoEmoji(code:Int?):String = when(code) {
+internal fun wmoEmoji(code:Int?):String = when(code?.takeIf(::isValidWmoWeatherCode)) {
  0->"☀️";1,2->"🌤️";3->"☁️";45,48->"🌫️";51,53,55,56,57->"🌦️"
  61,63,65,66,67,80,81,82->"🌧️";71,73,75,77,85,86->"🌨️";95,96,99->"⛈️";else->"🌡️"
 }

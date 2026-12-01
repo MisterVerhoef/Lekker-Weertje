@@ -250,6 +250,34 @@ class ForecastCacheTest {
     }
 
     @Test
+    fun cacheRejectsUnknownWmoCodesWhenTheyAreTheOnlyMeasurement() {
+        val invalidCurrent = ForecastResponse(
+            current = CurrentWeather("2026-11-25T16:00", null, null, null, 4, null, null),
+            hourly = null, daily = null, currentUnits = null, hourlyUnits = null, dailyUnits = null, timezone = null
+        )
+        val invalidHourly = ForecastResponse(
+            current = null,
+            hourly = HourlyWeather(listOf("2026-11-25T16:00"), null, null, null, listOf(4), null, null),
+            daily = null, currentUnits = null, hourlyUnits = null, dailyUnits = null, timezone = null
+        )
+        val invalidDaily = ForecastResponse(
+            current = null, hourly = null,
+            daily = DailyWeather(listOf("2026-11-25"), listOf(4), null, null, null, null),
+            currentUnits = null, hourlyUnits = null, dailyUnits = null, timezone = null
+        )
+        val validBoundary = ForecastResponse(
+            current = CurrentWeather("2026-11-25T16:00", null, null, null, 99, null, null),
+            hourly = null, daily = null, currentUnits = null, hourlyUnits = null, dailyUnits = null, timezone = null
+        )
+
+        listOf(invalidCurrent, invalidHourly, invalidDaily).forEach { forecast ->
+            assertFalse(hasUsableForecastData(forecast))
+            assertNull(parseCachedForecast(Gson().toJson(CachedForecast(forecast, 123L)), nowMillis = 123L))
+        }
+        assertTrue(hasUsableForecastData(validBoundary))
+    }
+
+    @Test
     fun cacheAcceptsForecastWithHourlyOrDailyMeasurementsAndValidTimeData() {
         val hourlyForecast = ForecastResponse(
             current = null,

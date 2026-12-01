@@ -1,5 +1,7 @@
 package nl.misterverhoef.lekkerweertje
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 class WeatherFormattingTest {
  @Test fun relativeDataAgeFormattingHandlesBoundariesAndFutureTimestamps() {
@@ -146,5 +148,17 @@ class WeatherFormattingTest {
  @Test fun weatherCodesHaveLabelsAndIcons() {
   assertEquals("Helder",wmoText(0));assertEquals("Motregen",wmoText(53));assertEquals("Regenbuien",wmoText(81));assertEquals("Onweer",wmoText(99));assertEquals("Weer",wmoText(null))
   assertEquals("☀️",wmoEmoji(0));assertEquals("🌧️",wmoEmoji(65));assertEquals("⛈️",wmoEmoji(95));assertEquals("🌡️",wmoEmoji(null))
+ }
+ @Test fun weatherCodeValidationAcceptsOnlyDefinedWmoCodes() {
+  assertTrue(isValidWmoWeatherCode(0))
+  assertTrue(isValidWmoWeatherCode(48))
+  assertTrue(isValidWmoWeatherCode(67))
+  assertTrue(isValidWmoWeatherCode(99))
+  assertFalse(isValidWmoWeatherCode(4))
+  assertFalse(isValidWmoWeatherCode(50))
+  assertFalse(isValidWmoWeatherCode(87))
+  assertFalse(isValidWmoWeatherCode(100))
+  assertEquals("Weer", wmoText(4))
+  assertEquals("🌡️", wmoEmoji(4))
  }
 }
