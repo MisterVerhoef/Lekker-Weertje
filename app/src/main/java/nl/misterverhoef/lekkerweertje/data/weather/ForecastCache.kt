@@ -94,6 +94,31 @@ internal fun parseCachedForecast(
     return CachedForecast(forecast, savedAt)
 }
 
+internal const val MAX_FORECAST_CACHE_ENTRIES = 100
+
+/**
+ * Evicts malformed entries and the oldest saved forecasts so local storage stays bounded.
+ * The newest 100 valid entries cover 20 saved places across the default and four model caches.
+ */
+internal fun forecastCacheKeysToEvict(
+    entries: Map<String, String>,
+    maxEntries: Int = MAX_FORECAST_CACHE_ENTRIES,
+    nowMillis: Long = System.currentTimeMillis(),
+    gson: Gson = Gson()
+): Set<String> {
+    val validEntries = entries.mapNotNull { (key, json) ->
+        parseCachedForecast(json, gson, nowMillis)?.let { key to it.savedAtMillis }
+    }
+    val validKeys = validEntries.map { it.first }.toSet()
+    val invalidKeys = entries.keys - validKeys
+    val retainedKeys = validEntries
+        .sortedWith(compareByDescending<Pair<String, Long>> { it.second }.thenBy { it.first })
+        .take(maxEntries.coerceAtLeast(0))
+        .map { it.first }
+        .toSet()
+    return invalidKeys + (validKeys - retainedKeys)
+}
+
 internal fun isValidForecastCoordinates(latitude: Double, longitude: Double): Boolean =
     latitude.isFinite() && longitude.isFinite() &&
         latitude in -90.0..90.0 && longitude in -180.0..180.0
@@ -128,6 +153,14 @@ internal class ForecastCache(context: Context) {
     fun write(latitude: Double, longitude: Double, model: String?, forecast: ForecastResponse) {
         if (!isValidForecastCoordinates(latitude, longitude) || !hasUsableForecastData(forecast)) return
         val entry = CachedForecast(forecast, System.currentTimeMillis())
-        preferences.edit().putString(forecastCacheKey(latitude, longitude, model), gson.toJson(entry)).apply()
+        val key = forecastCacheKey(latitude, longitude, model)
+        val json = gson.toJson(entry)
+        val entries = preferences.all.mapNotNull { (existingKey, value) ->
+            if (existingKey.startsWith("forecast_")) (value as? String)?.let { existingKey to it } else null
+        }.toMap() + (key to json)
+        val keysToEvict = forecastCacheKeysToEvict(entries, nowMillis = entry.savedAtMillis, gson = gson)
+        val editor = preferences.edit().putString(key, json)
+        keysToEvict.forEach(editor::remove)
+        editor.apply()
     }
 }

@@ -415,6 +415,43 @@ class ForecastCacheTest {
     }
 
     @Test
+    fun cacheEvictionKeepsNewestValidEntriesAndRemovesMalformedOrFutureEntries() {
+        val now = 500L
+        val entries = mapOf(
+            "forecast_old" to cacheEntry(100L),
+            "forecast_middle" to cacheEntry(200L),
+            "forecast_recent" to cacheEntry(300L),
+            "forecast_newest" to cacheEntry(400L),
+            "forecast_malformed" to "not json",
+            "forecast_future" to cacheEntry(now + CACHE_FUTURE_TIMESTAMP_TOLERANCE_MILLIS + 1L)
+        )
+
+        assertEquals(
+            setOf("forecast_old", "forecast_middle", "forecast_malformed", "forecast_future"),
+            forecastCacheKeysToEvict(entries, maxEntries = 2, nowMillis = now)
+        )
+    }
+
+    @Test
+    fun cacheEvictionWithZeroCapacityRemovesAllEntries() {
+        val entries = mapOf("forecast_a" to cacheEntry(100L), "forecast_b" to cacheEntry(200L))
+        assertEquals(setOf("forecast_a", "forecast_b"), forecastCacheKeysToEvict(entries, maxEntries = 0, nowMillis = 300L))
+    }
+
+    private fun cacheEntry(savedAtMillis: Long): String {
+        val forecast = ForecastResponse(
+            current = CurrentWeather("2026-11-25T16:00", 12.4, null, null, null, null, null),
+            hourly = null,
+            daily = null,
+            currentUnits = null,
+            hourlyUnits = null,
+            dailyUnits = null,
+            timezone = "Europe/Amsterdam"
+        )
+        return Gson().toJson(CachedForecast(forecast, savedAtMillis))
+    }
+
+    @Test
     fun forecastCoordinatesMustBeFiniteAndWithinGeographicBounds() {
         assertTrue(isValidForecastCoordinates(52.1, 5.2))
         assertTrue(isValidForecastCoordinates(-90.0, -180.0))
