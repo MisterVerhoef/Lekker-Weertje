@@ -433,6 +433,20 @@ class ForecastCacheTest {
     }
 
     @Test
+    fun cacheEvictionRemovesEntriesWithUnexpectedPreferenceTypes() {
+        val entries: Map<String, Any?> = mapOf(
+            "forecast_valid" to cacheEntry(200L),
+            "forecast_wrong_type" to 42,
+            "forecast_null" to null
+        )
+
+        assertEquals(
+            setOf("forecast_wrong_type", "forecast_null"),
+            forecastCacheKeysToEvict(entries, maxEntries = 1, nowMillis = 300L)
+        )
+    }
+
+    @Test
     fun cacheEvictionWithZeroCapacityRemovesAllEntries() {
         val entries = mapOf("forecast_a" to cacheEntry(100L), "forecast_b" to cacheEntry(200L))
         assertEquals(setOf("forecast_a", "forecast_b"), forecastCacheKeysToEvict(entries, maxEntries = 0, nowMillis = 300L))

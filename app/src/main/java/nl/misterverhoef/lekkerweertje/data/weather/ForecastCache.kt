@@ -101,13 +101,14 @@ internal const val MAX_FORECAST_CACHE_ENTRIES = 100
  * The newest 100 valid entries cover 20 saved places across the default and four model caches.
  */
 internal fun forecastCacheKeysToEvict(
-    entries: Map<String, String>,
+    entries: Map<String, Any?>,
     maxEntries: Int = MAX_FORECAST_CACHE_ENTRIES,
     nowMillis: Long = System.currentTimeMillis(),
     gson: Gson = Gson()
 ): Set<String> {
-    val validEntries = entries.mapNotNull { (key, json) ->
-        parseCachedForecast(json, gson, nowMillis)?.let { key to it.savedAtMillis }
+    val validEntries = entries.mapNotNull { (key, value) ->
+        (value as? String)?.let { parseCachedForecast(it, gson, nowMillis) }
+            ?.let { key to it.savedAtMillis }
     }
     val validKeys = validEntries.map { it.first }.toSet()
     val invalidKeys = entries.keys - validKeys
@@ -155,9 +156,7 @@ internal class ForecastCache(context: Context) {
         val entry = CachedForecast(forecast, System.currentTimeMillis())
         val key = forecastCacheKey(latitude, longitude, model)
         val json = gson.toJson(entry)
-        val entries = preferences.all.mapNotNull { (existingKey, value) ->
-            if (existingKey.startsWith("forecast_")) (value as? String)?.let { existingKey to it } else null
-        }.toMap() + (key to json)
+        val entries = preferences.all.filterKeys { it.startsWith("forecast_") } + (key to json)
         val keysToEvict = forecastCacheKeysToEvict(entries, nowMillis = entry.savedAtMillis, gson = gson)
         val editor = preferences.edit().putString(key, json)
         keysToEvict.forEach(editor::remove)
