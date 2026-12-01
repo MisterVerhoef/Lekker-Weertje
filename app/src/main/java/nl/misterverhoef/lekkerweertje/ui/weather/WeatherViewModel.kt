@@ -30,6 +30,16 @@ internal class LatestModelRequest {
     fun isCurrent(requestId: Int): Boolean = requestId == generation
 }
 
+internal fun shouldRefreshModelsAfterLocationRefresh(
+    previousLatitude: Double,
+    previousLongitude: Double,
+    newLatitude: Double,
+    newLongitude: Double,
+    hasExistingModelState: Boolean
+): Boolean = !hasExistingModelState ||
+    previousLatitude != newLatitude ||
+    previousLongitude != newLongitude
+
 data class ModelForecast(
     val id: String,
     val title: String,
@@ -98,27 +108,37 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun refresh(latitude: Double = this.latitude, longitude: Double = this.longitude, label: String = _state.value.locationLabel) {
+        val previousLatitude = this.latitude
+        val previousLongitude = this.longitude
+        val previousState = _state.value
+        val refreshModelsForLocation = shouldRefreshModelsAfterLocationRefresh(
+            previousLatitude = previousLatitude,
+            previousLongitude = previousLongitude,
+            newLatitude = latitude,
+            newLongitude = longitude,
+            hasExistingModelState = previousState.models.isNotEmpty()
+        )
         this.latitude = latitude
         this.longitude = longitude
         val requestId = latestForecastRequest.begin()
         forecastRefreshJob?.cancel()
         forecastRefreshJob = viewModelScope.launch {
             val cachedMain = repository.cached(latitude, longitude)
-            val cachedModels = modelCatalog.map { (id, title, description) ->
+            val cachedModels = if (refreshModelsForLocation) modelCatalog.map { (id, title, description) ->
                 val cached = repository.cached(latitude, longitude, id)
                 ModelForecast(id, title, description, cached?.forecast, usingCache = cached != null, updatedAtMillis = cached?.savedAtMillis, selected = id in selectedModelIds())
-            }
+            } else previousState.models
             if (!latestForecastRequest.isCurrent(requestId)) return@launch
             _state.value = WeatherUiState(
                 loading = true,
                 forecast = cachedMain?.forecast,
                 locationLabel = label,
-                modelsLoading = true,
+                modelsLoading = refreshModelsForLocation || previousState.modelsLoading,
                 models = cachedModels,
                 usingCache = cachedMain != null,
                 lastUpdatedMillis = cachedMain?.savedAtMillis
             )
-            refreshModels()
+            if (refreshModelsForLocation) refreshModels()
             try {
                 val result = repository.load(latitude, longitude)
                 if (!latestForecastRequest.isCurrent(requestId)) return@launch
