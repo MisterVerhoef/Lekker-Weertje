@@ -10,6 +10,7 @@ import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import kotlin.math.roundToInt
 import java.math.RoundingMode
+import java.util.Locale
 
 fun mergeHourlyChartTimes(hourlies: Iterable<HourlyWeather?>): List<String> =
     hourlies.flatMap { it?.time.orEmpty() }
@@ -106,15 +107,27 @@ fun hourlyPrecipitationAccessibilityDescription(
 }
 
 /** Includes selected temperature readings in the chart's screen-reader description. */
+private fun isPlausibleHourlyTemperatureAccessibilityValue(value: Double, unit: String): Boolean {
+    if (!value.isFinite()) return false
+    return when (unit.trim().uppercase(Locale.ROOT)) {
+        "°F", "F", "FAHRENHEIT" -> value in -148.0..212.0
+        else -> isPlausibleTemperature(value)
+    }
+}
+
 fun hourlyTemperatureAccessibilityDescription(
     selectedTime: String,
     unit: String,
     modelValues: List<Pair<String, Double?>>,
     locale: java.util.Locale = java.util.Locale.getDefault()
 ): String {
+    val formatter = DecimalFormat("0.0", DecimalFormatSymbols(locale)).apply {
+        isGroupingUsed = false
+        roundingMode = RoundingMode.HALF_UP
+    }
     val readings = modelValues.joinToString("; ") { (model, value) ->
-        val formatted = value?.takeIf { it.isFinite() }
-            ?.let { DecimalFormat("0.0", DecimalFormatSymbols(locale)).apply { isGroupingUsed = false; roundingMode = RoundingMode.HALF_UP }.format(it) + unit } ?: "geen gegevens"
+        val formatted = value?.takeIf { isPlausibleHourlyTemperatureAccessibilityValue(it, unit) }
+            ?.let { formatter.format(if (it == 0.0) 0.0 else it) + unit } ?: "geen gegevens"
         "$model: $formatted"
     }
     return "Uurlijkse temperatuur. Geselecteerd: $selectedTime. $readings. Gebruik vorige of volgende uur."

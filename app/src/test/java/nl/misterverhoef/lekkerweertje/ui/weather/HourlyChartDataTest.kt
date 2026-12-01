@@ -222,4 +222,29 @@ class HourlyChartDataTest {
         assertEquals(listOf(null, null), alignHourlyWindSpeed(null, targets))
         assertEquals(listOf(null, null), alignHourlyWindDirection(null, targets))
     }
+    @Test fun hourlyTemperatureAccessibilityRejectsImplausibleCelsiusValues() {
+        assertEquals(
+            "Uurlijkse temperatuur. Geselecteerd: 09:00. Minimum: -100.0°C; Maximum: 100.0°C; Too cold: geen gegevens; Too hot: geen gegevens. Gebruik vorige of volgende uur.",
+            hourlyTemperatureAccessibilityDescription("09:00", "°C", listOf(
+                "Minimum" to -100.0,
+                "Maximum" to 100.0,
+                "Too cold" to -100.01,
+                "Too hot" to 100.01
+            ), Locale.US)
+        )
+    }
+
+    @Test fun hourlyTemperatureAccessibilityUsesFahrenheitBoundsAndNormalizesNegativeZero() {
+        assertEquals(
+            "Uurlijkse temperatuur. Geselecteerd: 10:00. Minimum: -148.0°F; Maximum: 212.0°F; Too cold: geen gegevens; Too hot: geen gegevens; Zero: 0.0°F. Gebruik vorige of volgende uur.",
+            hourlyTemperatureAccessibilityDescription("10:00", "°F", listOf(
+                "Minimum" to -148.0,
+                "Maximum" to 212.0,
+                "Too cold" to -148.01,
+                "Too hot" to 212.01,
+                "Zero" to -0.0
+            ), Locale.US)
+        )
+    }
+
 }
