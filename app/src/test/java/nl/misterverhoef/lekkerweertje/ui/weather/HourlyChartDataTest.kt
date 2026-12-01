@@ -154,6 +154,13 @@ class HourlyChartDataTest {
         )
     }
 
+    @Test fun windAccessibilitySummaryTreatsBlankReadingsAsMissing() {
+        assertEquals(
+            "Uurlijkse wind. Geselecteerd: 10:00. Model: geen gegevens; Model2: geen gegevens. Gebruik vorige of volgende uur.",
+            hourlyWindAccessibilityDescription("10:00", listOf("Model" to "", "Model2" to "   "))
+        )
+    }
+
     @Test fun alignsWindByTimestampAndRejectsInvalidReadings() {
         val hourly = HourlyWeather(
             listOf("2026-11-26T09:00", "invalid", "2026-11-26T10:00", "2026-11-26T10:00", "2026-11-26T11:00", "2026-11-26T12:00"),
