@@ -18,12 +18,12 @@ class WeatherRepository(context: Context) {
         withContext(Dispatchers.IO) { cache.read(latitude, longitude, model) }
 
     suspend fun load(latitude: Double, longitude: Double): ForecastResponse =
-        api.forecast(latitude = latitude, longitude = longitude).also {
+        requireUsableForecastData(api.forecast(latitude = latitude, longitude = longitude)).also {
             withContext(Dispatchers.IO) { cache.write(latitude, longitude, null, it) }
         }
 
     suspend fun loadModel(latitude: Double, longitude: Double, model: String): ForecastResponse =
-        api.forecast(latitude = latitude, longitude = longitude, models = model).also {
+        requireUsableForecastData(api.forecast(latitude = latitude, longitude = longitude, models = model)).also {
             withContext(Dispatchers.IO) { cache.write(latitude, longitude, model, it) }
         }
 }

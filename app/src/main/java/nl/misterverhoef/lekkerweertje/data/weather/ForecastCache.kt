@@ -4,7 +4,9 @@ import android.content.Context
 import com.google.gson.Gson
 import com.google.gson.JsonParser
 import java.util.Locale
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.io.IOException
 
 data class CachedForecast(
     val forecast: ForecastResponse,
@@ -14,8 +16,7 @@ data class CachedForecast(
 internal fun hasUsableForecastData(forecast: ForecastResponse): Boolean {
     val current = forecast.current
     val hasCurrent = current != null && (
-        current.time?.let { runCatching { LocalDateTime.parse(it) }.isSuccess } == true ||
-            current.temperature?.isFinite() == true ||
+        current.temperature?.isFinite() == true ||
             current.apparentTemperature?.isFinite() == true ||
             current.precipitation?.let { it.isFinite() && it >= 0.0 } == true ||
             current.weatherCode?.let { it in 0..99 } == true ||
@@ -23,9 +24,39 @@ internal fun hasUsableForecastData(forecast: ForecastResponse): Boolean {
             current.windDirection?.let { it in 0..360 } == true ||
             current.relativeHumidity?.let { it in 0..100 } == true
         )
-    val hasHourly = forecast.hourly?.time?.isNotEmpty() == true
-    val hasDaily = forecast.daily?.time?.isNotEmpty() == true
+    val hasHourly = forecast.hourly?.let { hourly ->
+        hourly.time.orEmpty().indices.any { index ->
+            val timestamp = hourly.time?.getOrNull(index)
+            val validTime = timestamp?.let { runCatching { LocalDateTime.parse(it) }.isSuccess } == true
+            validTime && (
+                hourly.temperature?.getOrNull(index)?.isFinite() == true ||
+                    hourly.precipitationProbability?.getOrNull(index)?.let { it in 0..100 } == true ||
+                    hourly.precipitation?.getOrNull(index)?.let { it.isFinite() && it >= 0.0 } == true ||
+                    hourly.weatherCode?.getOrNull(index)?.let { it in 0..99 } == true ||
+                    hourly.windSpeed?.getOrNull(index)?.let { it.isFinite() && it >= 0.0 } == true ||
+                    hourly.windDirection?.getOrNull(index)?.let { it in 0..360 } == true
+                )
+        }
+    } == true
+    val hasDaily = forecast.daily?.let { daily ->
+        daily.time.orEmpty().indices.any { index ->
+            val date = daily.time?.getOrNull(index)
+            val validDate = date?.let { runCatching { LocalDate.parse(it) }.isSuccess } == true
+            validDate && (
+                daily.weatherCode?.getOrNull(index)?.let { it in 0..99 } == true ||
+                    daily.maxTemperature?.getOrNull(index)?.isFinite() == true ||
+                    daily.minTemperature?.getOrNull(index)?.isFinite() == true ||
+                    daily.precipitationProbabilityMax?.getOrNull(index)?.let { it in 0..100 } == true ||
+                    daily.precipitationSum?.getOrNull(index)?.let { it.isFinite() && it >= 0.0 } == true
+                )
+        }
+    } == true
     return hasCurrent || hasHourly || hasDaily
+}
+
+internal fun requireUsableForecastData(forecast: ForecastResponse): ForecastResponse {
+    if (!hasUsableForecastData(forecast)) throw IOException("Open-Meteo gaf geen bruikbare weergegevens terug.")
+    return forecast
 }
 
 internal const val CACHE_FUTURE_TIMESTAMP_TOLERANCE_MILLIS = 5 * 60 * 1000L
