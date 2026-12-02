@@ -166,6 +166,7 @@ class AlertParsingTest {
         assertTrue(isAlertFeedStale(java.time.Instant.ofEpochMilli(now - threshold).toString(), now))
         assertTrue(isAlertFeedStale("2026-12-01T11:00:00+00:00", now))
         assertFalse(isAlertFeedStale(java.time.Instant.ofEpochMilli(now + 60_000).toString(), now))
+        assertTrue(isAlertFeedStale(java.time.Instant.ofEpochMilli(now + threshold + 1).toString(), now))
         assertFalse(isAlertFeedStale(null, now))
         assertFalse(isAlertFeedStale("invalid timestamp", now))
     }

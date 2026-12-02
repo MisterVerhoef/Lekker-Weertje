@@ -16,6 +16,7 @@ private fun parseAlertInstant(raw: String): Instant? {
 }
 
 internal const val ALERT_FEED_STALE_AFTER_MILLIS = 30 * 60 * 1000L
+internal const val ALERT_FEED_CLOCK_SKEW_TOLERANCE_MILLIS = ALERT_FEED_STALE_AFTER_MILLIS
 
 /** Normalizes the persisted country selection without trusting its SharedPreferences type. */
 internal fun normalizeAlertCountryCodes(
@@ -44,7 +45,12 @@ internal fun normalizeAlertCountryCodes(
 internal fun isAlertFeedStale(refreshed: String?, nowMillis: Long = System.currentTimeMillis()): Boolean {
     val refreshedMillis = refreshed?.let(::parseAlertInstant)
         ?.let { runCatching { it.toEpochMilli() }.getOrNull() } ?: return false
-    if (refreshedMillis > nowMillis) return false
+    // A clock correction can move the device time behind the last successful refresh.
+    // Treat a timestamp more than one stale window in the future as potentially outdated,
+    // while tolerating small clock skew.
+    val futureDelta = runCatching { Math.subtractExact(refreshedMillis, nowMillis) }.getOrDefault(Long.MAX_VALUE)
+    if (futureDelta > ALERT_FEED_CLOCK_SKEW_TOLERANCE_MILLIS) return true
+    if (futureDelta > 0L) return false
     val elapsed = runCatching { Math.subtractExact(nowMillis, refreshedMillis) }.getOrDefault(Long.MAX_VALUE)
     return elapsed >= ALERT_FEED_STALE_AFTER_MILLIS
 }
