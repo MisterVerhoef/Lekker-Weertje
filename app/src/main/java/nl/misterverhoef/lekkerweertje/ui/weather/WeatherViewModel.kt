@@ -93,10 +93,9 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
 
     private fun selectedModelIds(): Set<String> {
         val availableIds = modelCatalog.map { it.first }
-        val stored = availableIds.filter { modelPreferences.getBoolean(it, true) }.toSet()
-        val normalized = normalizeSelectedModelIds(stored, availableIds)
-        if (normalized != stored) persistSelectedModelIds(normalized)
-        return normalized
+        val selection = readModelPreferenceSelection(modelPreferences.all, availableIds)
+        if (selection.requiresRepair) persistSelectedModelIds(selection.selectedIds)
+        return selection.selectedIds
     }
 
     fun setModelEnabled(id: String, enabled: Boolean) {

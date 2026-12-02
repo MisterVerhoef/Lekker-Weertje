@@ -42,4 +42,35 @@ class ModelSelectionTest {
     @Test fun selectionContainingOnlyUnknownIdsRecoversToFirstAvailableModel() {
         assertEquals(setOf("knmi"), updateSelectedModelIds(setOf("obsolete"), "obsolete", false, available))
     }
+
+    @Test fun missingModelPreferencesKeepAllModelsEnabledByDefault() {
+        val result = readModelPreferenceSelection(emptyMap(), orderedAvailable)
+        assertEquals(setOf("knmi", "icon", "ecmwf", "gfs"), result.selectedIds)
+        assertEquals(false, result.requiresRepair)
+    }
+
+    @Test fun malformedModelPreferenceTypesUseDefaultsAndRequestRepair() {
+        val result = readModelPreferenceSelection(
+            mapOf("knmi" to "false", "icon" to false, "ecmwf" to 1, "gfs" to null),
+            orderedAvailable
+        )
+        assertEquals(setOf("knmi", "ecmwf", "gfs"), result.selectedIds)
+        assertEquals(true, result.requiresRepair)
+    }
+
+    @Test fun emptyPersistedModelSelectionIsRecoveredAndMarkedForRepair() {
+        val result = readModelPreferenceSelection(
+            mapOf("knmi" to false, "icon" to false, "ecmwf" to false, "gfs" to false),
+            orderedAvailable
+        )
+        assertEquals(setOf("knmi"), result.selectedIds)
+        assertEquals(true, result.requiresRepair)
+    }
+
+    @Test fun malformedPreferencesWithNoAvailableModelsNeedNoRepair() {
+        val result = readModelPreferenceSelection(mapOf("obsolete" to "bad"), emptyList())
+        assertEquals(emptySet<String>(), result.selectedIds)
+        assertEquals(false, result.requiresRepair)
+    }
+
 }
