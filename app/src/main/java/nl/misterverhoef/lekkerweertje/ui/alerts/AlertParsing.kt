@@ -37,6 +37,15 @@ internal fun safeAlertLink(raw: String): String? {
     return uri.toASCIIString()
 }
 
+private data class AlertDeduplicationKey(
+    val identifier: String? = null,
+    val title: String? = null,
+    val event: String? = null,
+    val area: String? = null,
+    val expires: String? = null,
+    val countryCode: String? = null
+)
+
 internal object AlertParsing {
     fun urgencyRank(urgency: String): Int = when (urgency.trim().lowercase()) {
         "immediate" -> 4
@@ -70,8 +79,18 @@ internal object AlertParsing {
                 !isExpired(it.expires, now)
         }
             .distinctBy { alert ->
-                alert.id.trim().takeIf { it.isNotEmpty() }
-                    ?: listOf(alert.title.trim(), alert.event.trim(), alert.area.trim(), alert.expires.trim()).joinToString("|")
+                val identifier = alert.id.trim().takeIf { it.isNotEmpty() }
+                if (identifier != null) {
+                    AlertDeduplicationKey(identifier = identifier)
+                } else {
+                    AlertDeduplicationKey(
+                        title = alert.title.trim(),
+                        event = alert.event.trim(),
+                        area = alert.area.trim(),
+                        expires = alert.expires.trim(),
+                        countryCode = alert.countryCode.trim().uppercase(java.util.Locale.ROOT)
+                    )
+                }
             }
                         .sortedWith(compareByDescending<WeatherAlert> { severityRank(it.severity) }
                 .thenByDescending { urgencyRank(it.urgency) }

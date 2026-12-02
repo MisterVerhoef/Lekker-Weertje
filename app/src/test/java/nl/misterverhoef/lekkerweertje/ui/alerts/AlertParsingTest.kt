@@ -66,6 +66,28 @@ class AlertParsingTest {
         assertEquals(listOf("Wind warning", "Rain warning"), result.map { it.title })
     }
 
+    @Test fun fallbackDeduplicationKeepsMatchingAlertsFromDifferentCountries() {
+        val netherlands = alert("", "Wind warning", "Severe").copy(
+            event = "Wind", area = "Border region", expires = "2026-12-02T12:00:00Z", countryCode = "NL"
+        )
+        val belgium = netherlands.copy(countryCode = "BE")
+
+        val result = AlertParsing.filterAndSort(listOf(netherlands, belgium))
+
+        assertEquals(setOf("NL", "BE"), result.map { it.countryCode }.toSet())
+    }
+
+    @Test fun fallbackDeduplicationUsesStructuredFieldsInsteadOfDelimiterJoinedText() {
+        val first = alert("", "Wind|rain", "Severe").copy(
+            event = "warning", area = "Utrecht", expires = "2026-12-02T12:00:00Z"
+        )
+        val second = alert("", "Wind", "Severe").copy(
+            event = "rain|warning", area = "Utrecht", expires = "2026-12-02T12:00:00Z"
+        )
+
+        assertEquals(2, AlertParsing.filterAndSort(listOf(first, second)).size)
+    }
+
     @Test fun identifiersAreTrimmedForDeduplication() {
         val result = AlertParsing.filterAndSort(listOf(
             alert("id-1", "Original", "Severe"),
