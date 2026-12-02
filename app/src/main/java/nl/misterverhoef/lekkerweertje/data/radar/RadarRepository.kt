@@ -162,7 +162,7 @@ internal class RadarRepository {
                         if (!name.isNullOrBlank()) {
                             val default = parser.getAttributeValue(null, "default")
                             val values = expandDimension(parser.nextText().trim())
-                            stack.last().dimensions[name.lowercase()] = RadarDimension(name, default, values)
+                            stack.last().dimensions[RadarParsing.dimensionKey(name)] = RadarDimension(name, default, values)
                         }
                     }
                 }

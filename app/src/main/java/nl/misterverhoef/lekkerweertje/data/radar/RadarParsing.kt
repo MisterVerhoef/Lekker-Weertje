@@ -27,6 +27,9 @@ internal object RadarParsing {
         else -> 1
     }
 
+    /** Normalizes WMS dimension map keys independently of the device language. */
+    fun dimensionKey(name: String): String = name.lowercase(Locale.ROOT)
+
     fun expandDimension(raw: String): List<String> {
         if (raw.isBlank()) return emptyList()
         if (raw.contains(',')) {

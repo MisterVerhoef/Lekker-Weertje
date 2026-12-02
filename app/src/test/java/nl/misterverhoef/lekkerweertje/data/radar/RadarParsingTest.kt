@@ -22,6 +22,8 @@ class RadarParsingTest {
             assertEquals(-8, RadarParsing.layerScore(RadarLayer("HISTORICAL", "", emptyMap(), null)))
             assertEquals(5, RadarParsing.dimensionPriority("TIME"))
             assertEquals(4, RadarParsing.dimensionPriority("LEADTIME"))
+            assertEquals("time", RadarParsing.dimensionKey("TIME"))
+            assertEquals("leadtime", RadarParsing.dimensionKey("LEADTIME"))
         } finally {
             Locale.setDefault(previous)
         }
