@@ -166,6 +166,20 @@ class AlertParsingTest {
         assertEquals(null, safeAlertLink("not a url"))
     }
 
+    @Test fun alertCountryPreferencesRejectWrongTypesAndNormalizeValidCodes() {
+        val available = setOf("NL", "BE", "DE")
+
+        assertEquals(setOf("NL"), normalizeAlertCountryCodes(null, available))
+        assertEquals(setOf("NL"), normalizeAlertCountryCodes("BE", available))
+        assertEquals(setOf("NL"), normalizeAlertCountryCodes(listOf("BE"), available))
+        assertEquals(setOf("NL"), normalizeAlertCountryCodes(setOf("FR"), available))
+        assertEquals(
+            setOf("BE", "DE"),
+            normalizeAlertCountryCodes(setOf<Any?>(" be ", "DE", "FR", 7), available)
+        )
+        assertEquals(emptySet<String>(), normalizeAlertCountryCodes(setOf("BE"), emptySet()))
+    }
+
     @Test fun urgencyRankingIsCaseAndWhitespaceInsensitive() {
         assertEquals(AlertParsing.urgencyRank("immediate"), AlertParsing.urgencyRank(" IMMEDIATE "))
     }

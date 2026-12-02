@@ -17,6 +17,30 @@ private fun parseAlertInstant(raw: String): Instant? {
 
 internal const val ALERT_FEED_STALE_AFTER_MILLIS = 30 * 60 * 1000L
 
+/** Normalizes the persisted country selection without trusting its SharedPreferences type. */
+internal fun normalizeAlertCountryCodes(
+    value: Any?,
+    availableCodes: Set<String>,
+    fallbackCode: String = "NL"
+): Set<String> {
+    val normalizedAvailable = availableCodes
+        .map { it.trim().uppercase(Locale.ROOT) }
+        .filter { it.isNotEmpty() }
+        .toSet()
+    val stored = (value as? Set<*>)
+        ?.filterIsInstance<String>()
+        ?.map { it.trim().uppercase(Locale.ROOT) }
+        ?.filter { it in normalizedAvailable }
+        ?.toSet()
+        .orEmpty()
+    return stored.ifEmpty {
+        fallbackCode.trim().uppercase(Locale.ROOT)
+            .takeIf { it in normalizedAvailable }
+            ?.let(::setOf)
+            .orEmpty()
+    }
+}
+
 internal fun isAlertFeedStale(refreshed: String?, nowMillis: Long = System.currentTimeMillis()): Boolean {
     val refreshedMillis = refreshed?.let(::parseAlertInstant)
         ?.let { runCatching { it.toEpochMilli() }.getOrNull() } ?: return false

@@ -58,11 +58,19 @@ data class AlertsState(val selectedCodes:Set<String> = setOf("NL"),val items:Lis
 class AlertsViewModel(application:Application):AndroidViewModel(application){
  private val repo=AlertRepository()
  private val prefs=application.getSharedPreferences("weather_settings",Application.MODE_PRIVATE)
- private val saved=prefs.getStringSet("alert_countries",setOf("NL"))?.filter { code -> countries.any{it.code==code} }?.toSet().orEmpty().ifEmpty{setOf("NL")}
+ private val storedCountryPreference = prefs.all["alert_countries"]
+ private val saved = normalizeAlertCountryCodes(storedCountryPreference, countries.map { it.code }.toSet())
  private val flow=MutableStateFlow(AlertsState(selectedCodes=saved))
  val state=flow.asStateFlow()
  private var refreshJob: Job? = null
  private var refreshGeneration = 0
+
+ init {
+  // Repair malformed or obsolete values so future reads always see a valid String set.
+  if (storedCountryPreference != saved) {
+   prefs.edit().putStringSet("alert_countries", saved).apply()
+  }
+ }
 
  fun toggle(c:AlertCountry){
   val selected=flow.value.selectedCodes.toMutableSet()
