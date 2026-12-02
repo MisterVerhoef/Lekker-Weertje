@@ -96,6 +96,9 @@ internal object AlertParsing {
         else -> 0
     }
 
+    /** Uses locale-independent casing for the severity label shown in the UI. */
+    fun severityLabel(severity: String): String = severity.trim().uppercase(Locale.ROOT)
+
     fun filterAndSort(alerts: List<WeatherAlert>, nowMillis: Long = System.currentTimeMillis()): List<WeatherAlert> {
         val now = Instant.ofEpochMilli(nowMillis)
         return alerts.filter {

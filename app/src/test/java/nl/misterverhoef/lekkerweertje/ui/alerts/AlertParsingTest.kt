@@ -261,6 +261,8 @@ class AlertParsingTest {
             assertEquals(4, AlertParsing.urgencyRank("IMMEDIATE"))
             assertEquals(4, AlertParsing.certaintyRank("OBSERVED"))
             assertEquals(3, AlertParsing.severityRank("SEVERE"))
+            assertEquals("SEVERE", AlertParsing.severityLabel("severe"))
+            assertEquals("MINOR", AlertParsing.severityLabel(" minor "))
 
             val feed = """
                 <feed xmlns="http://www.w3.org/2005/Atom" xmlns:CAP="urn:oasis:names:tc:emergency:cap:1.2">
