@@ -319,6 +319,25 @@ class AlertParsingTest {
         assertTrue(mergeAlertFeedResults(existing, emptyList(), emptySet()).isEmpty())
     }
 
+    @Test fun partialFeedRefreshDoesNotRetainExpiredCachedAlerts() {
+        val now = java.time.Instant.parse("2026-12-02T12:00:00Z").toEpochMilli()
+        val existing = listOf(
+            alert("expired-be", "Expired Belgium warning", "Severe").copy(
+                countryCode = "BE",
+                expires = "2026-12-02T11:59:59Z"
+            ),
+            alert("active-be", "Active Belgium warning", "Moderate").copy(
+                countryCode = "BE",
+                expires = "2026-12-02T12:00:01Z"
+            )
+        )
+
+        val merged = mergeAlertFeedResults(existing, emptyList(), setOf("BE"), now)
+
+        assertEquals(listOf("active-be"), merged.map { it.id })
+    }
+
+
     @Test fun completeFeedFailurePreservesLastKnownAlerts() {
         val existing = listOf(
             alert("old-nl", "Old Netherlands warning", "Severe").copy(countryCode = "NL"),
