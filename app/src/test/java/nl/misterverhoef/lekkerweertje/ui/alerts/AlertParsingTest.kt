@@ -73,7 +73,8 @@ class AlertParsingTest {
         )
         val belgium = netherlands.copy(countryCode = "BE")
 
-        val result = AlertParsing.filterAndSort(listOf(netherlands, belgium))
+        val fixedNow = java.time.Instant.parse("2026-12-02T11:00:00Z").toEpochMilli()
+        val result = AlertParsing.filterAndSort(listOf(netherlands, belgium), fixedNow)
 
         assertEquals(setOf("NL", "BE"), result.map { it.countryCode }.toSet())
     }
@@ -86,7 +87,8 @@ class AlertParsingTest {
             event = "rain|warning", area = "Utrecht", expires = "2026-12-02T12:00:00Z"
         )
 
-        assertEquals(2, AlertParsing.filterAndSort(listOf(first, second)).size)
+        val fixedNow = java.time.Instant.parse("2026-12-02T11:00:00Z").toEpochMilli()
+        assertEquals(2, AlertParsing.filterAndSort(listOf(first, second), fixedNow).size)
     }
 
     @Test fun identifiersAreTrimmedForDeduplication() {
