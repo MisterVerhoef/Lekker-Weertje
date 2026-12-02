@@ -350,3 +350,17 @@ class AlertParsingTest {
     }
 
 }
+
+    @Test fun alertCountryPreferenceNormalizationIsIndependentOfDefaultLocale() {
+        val previous = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("tr-TR"))
+
+            assertEquals(
+                setOf("IN", "NL"),
+                normalizeAlertCountryCodes(setOf(" in ", "nl"), setOf("IN", "NL", "BE"))
+            )
+        } finally {
+            Locale.setDefault(previous)
+        }
+    }
