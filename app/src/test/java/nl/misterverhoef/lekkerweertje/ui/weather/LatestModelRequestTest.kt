@@ -16,6 +16,16 @@ class LatestModelRequestTest {
     }
 
     @Test
+    fun invalidatingLocationRefreshMakesPreviousModelRequestStale() {
+        val tracker = LatestModelRequest()
+        val previousLocationRequest = tracker.begin()
+
+        tracker.invalidate()
+
+        assertFalse(tracker.isCurrent(previousLocationRequest))
+    }
+
+    @Test
     fun currentModelRefreshRemainsValidUntilAnotherBegins() {
         val tracker = LatestModelRequest()
         val request = tracker.begin()
