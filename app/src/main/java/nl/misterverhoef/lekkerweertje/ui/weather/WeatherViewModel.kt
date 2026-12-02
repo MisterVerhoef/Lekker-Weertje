@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import nl.misterverhoef.lekkerweertje.data.weather.ForecastResponse
 import nl.misterverhoef.lekkerweertje.data.weather.WeatherRepository
+import nl.misterverhoef.lekkerweertje.data.weather.forecastCacheKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -40,9 +41,13 @@ internal fun shouldRefreshModelsAfterLocationRefresh(
     newLatitude: Double,
     newLongitude: Double,
     hasExistingModelState: Boolean
-): Boolean = !hasExistingModelState ||
-    previousLatitude != newLatitude ||
-    previousLongitude != newLongitude
+): Boolean {
+    if (!hasExistingModelState) return true
+    // Match the forecast cache's coordinate precision so sub-meter GPS jitter
+    // does not trigger redundant model requests for the same cache entry.
+    return forecastCacheKey(previousLatitude, previousLongitude, null) !=
+        forecastCacheKey(newLatitude, newLongitude, null)
+}
 
 data class ModelForecast(
     val id: String,

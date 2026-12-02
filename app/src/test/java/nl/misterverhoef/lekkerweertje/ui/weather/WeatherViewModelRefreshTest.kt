@@ -52,4 +52,30 @@ class WeatherViewModelRefreshTest {
             )
         )
     }
+
+    @Test
+    fun subMeterLocationJitterDoesNotReloadModelsForTheSameCacheEntry() {
+        assertFalse(
+            shouldRefreshModelsAfterLocationRefresh(
+                previousLatitude = 52.0907,
+                previousLongitude = 5.1214,
+                newLatitude = 52.090704,
+                newLongitude = 5.121404,
+                hasExistingModelState = true
+            )
+        )
+    }
+
+    @Test
+    fun coordinateChangeBeyondCachePrecisionReloadsModels() {
+        assertTrue(
+            shouldRefreshModelsAfterLocationRefresh(
+                previousLatitude = 52.0907,
+                previousLongitude = 5.1214,
+                newLatitude = 52.09072,
+                newLongitude = 5.1214,
+                hasExistingModelState = true
+            )
+        )
+    }
 }
