@@ -50,9 +50,18 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** Uses the default wind unit when a persisted preference is missing or malformed. */
-internal fun parseWindUnitPreference(value: String?): WindUnit =
-    WindUnit.entries.firstOrNull { it.name.equals(value?.trim(), ignoreCase = true) } ?: WindUnit.Beaufort
+/** Uses safe defaults when persisted unit preferences are missing or malformed. */
+internal fun parseWindUnitPreference(value: Any?): WindUnit =
+    (value as? String)?.trim()?.let { storedValue ->
+        WindUnit.entries.firstOrNull { it.name.equals(storedValue, ignoreCase = true) }
+    } ?: WindUnit.Beaufort
+
+internal fun parseTemperatureUnitPreference(value: Any?): TemperatureUnit =
+    if ((value as? String)?.trim().equals("f", ignoreCase = true)) {
+        TemperatureUnit.Fahrenheit
+    } else {
+        TemperatureUnit.Celsius
+    }
 
 private val ocean = listOf(Color(0xFF075184), Color(0xFF07365D), Color(0xFF031B31))
 private val glass = Color.White.copy(alpha = .10f)
@@ -95,9 +104,9 @@ private fun WeatherApp() {
         else permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
     }
     val prefs = remember { context.getSharedPreferences("weather_settings", android.content.Context.MODE_PRIVATE) }
-    val initialTemperatureUnit = if (prefs.getString("temperature", "c") == "f") TemperatureUnit.Fahrenheit else TemperatureUnit.Celsius
+    val initialTemperatureUnit = parseTemperatureUnitPreference(prefs.all["temperature"])
     var temperatureUnit by remember { mutableStateOf(initialTemperatureUnit) }
-    var windUnit by remember { mutableStateOf(parseWindUnitPreference(prefs.getString("wind", "Beaufort"))) }
+    var windUnit by remember { mutableStateOf(parseWindUnitPreference(prefs.all["wind"])) }
     var tab by remember { mutableStateOf(Tab.Weather) }
     val city = state.locationLabel
     LaunchedEffect(Unit) { vm.refresh() }
