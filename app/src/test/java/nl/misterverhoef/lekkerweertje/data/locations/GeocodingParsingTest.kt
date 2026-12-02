@@ -75,6 +75,7 @@ class GeocodingParsingTest {
     @Test fun absentResultsReturnEmpty() {
         assertTrue(parseGeocodingResults(GeocodingResponse()).isEmpty())
     }
+
     @Test fun sanitizesPersistedFavoritesAndDropsInvalidOrDuplicateEntries() {
         val parsed = sanitizeSavedPlaces(listOf(
             GeoPlace(1, "  Utrecht  ", 52.09, 5.12, " Nederland ", " nl ", " Utrecht "),
@@ -118,4 +119,23 @@ class GeocodingParsingTest {
         assertEquals("coord:52.01000,5.01000", parsed.last().favoriteKey())
     }
 
+    @Test fun savedPlacesPreferenceRejectsUnexpectedTypesAndMalformedJson() {
+        assertEquals(null, parseSavedPlacesPreference(42))
+        assertEquals(null, parseSavedPlacesPreference("{"))
+        assertEquals(null, parseSavedPlacesPreference("null"))
+    }
+
+    @Test fun savedPlacesPreferenceSanitizesDecodedFavorites() {
+        val json = """[
+            {"id":1,"name":" Utrecht ","latitude":52.09,"longitude":5.12},
+            {"id":2,"name":" ","latitude":52.0,"longitude":5.0},
+            null
+        ]"""
+
+        val parsed = parseSavedPlacesPreference(json)
+
+        assertEquals(1, parsed?.size)
+        assertEquals("Utrecht", parsed?.single()?.name)
+        assertTrue(parseSavedPlacesPreference("[]")!!.isEmpty())
+    }
 }
