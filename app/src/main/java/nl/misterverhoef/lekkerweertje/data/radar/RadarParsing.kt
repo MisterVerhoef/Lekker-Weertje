@@ -74,11 +74,13 @@ internal object RadarParsing {
     fun frameLabel(dimension: RadarDimension, value: String, index: Int, now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()): String {
         val instant = parseInstant(value)
         if (instant != null) {
-            val minutes = Duration.between(now, instant).toMinutes()
-            return when {
-                kotlin.math.abs(minutes) <= 2 -> "Nu"
-                minutes > 0 -> "+$minutes min"
-                else -> instant.atZone(zone).format(DateTimeFormatter.ofPattern("HH:mm"))
+            val difference = Duration.between(now, instant)
+            val nowWindow = Duration.ofMinutes(2)
+            if (difference >= nowWindow.negated() && difference <= nowWindow) return "Nu"
+            return if (!difference.isNegative) {
+                "+${difference.plusSeconds(30).toMinutes()} min"
+            } else {
+                instant.atZone(zone).format(DateTimeFormatter.ofPattern("HH:mm"))
             }
         }
         val duration = runCatching { Duration.parse(value) }.getOrNull()

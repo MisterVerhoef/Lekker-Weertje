@@ -115,6 +115,15 @@ class RadarParsingTest {
         assertEquals("+5 min", RadarParsing.frameLabel(frames25, "opaque", 1, now, ZoneId.of("UTC")))
     }
 
+    @Test fun frameLabelsUseExactNowWindowAndRoundFutureMinutes() {
+        val dimension = RadarDimension("time", null, emptyList())
+        val now = Instant.parse("2026-01-01T12:00:00Z")
+
+        assertEquals("Nu", RadarParsing.frameLabel(dimension, now.plusSeconds(120).toString(), 0, now, ZoneId.of("UTC")))
+        assertEquals("+3 min", RadarParsing.frameLabel(dimension, now.plusSeconds(151).toString(), 0, now, ZoneId.of("UTC")))
+        assertEquals("11:57", RadarParsing.frameLabel(dimension, now.minusSeconds(179).toString(), 0, now, ZoneId.of("UTC")))
+    }
+
     @Test fun frameLabelsFormatNegativeLeadTimesWithoutDoublePlus() {
         val dimension = RadarDimension("leadtime", null, listOf("-PT10M", "-10"))
         assertEquals("-10 min", RadarParsing.frameLabel(dimension, "-PT10M", 0))
