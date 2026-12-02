@@ -27,6 +27,10 @@ internal class LatestModelRequest {
 
     fun begin(): Int = ++generation
 
+    fun invalidate() {
+        generation++
+    }
+
     fun isCurrent(requestId: Int): Boolean = requestId == generation
 }
 
@@ -118,6 +122,11 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
             newLongitude = longitude,
             hasExistingModelState = previousState.models.isNotEmpty()
         )
+        if (refreshModelsForLocation) {
+            // Invalidate the previous location's model response before any cache I/O can suspend.
+            latestModelRequest.invalidate()
+            modelRefreshJob?.cancel()
+        }
         this.latitude = latitude
         this.longitude = longitude
         val requestId = latestForecastRequest.begin()
