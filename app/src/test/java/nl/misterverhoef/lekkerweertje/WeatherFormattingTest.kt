@@ -161,4 +161,16 @@ class WeatherFormattingTest {
   assertEquals("Weer", wmoText(4))
   assertEquals("🌡️", wmoEmoji(4))
  }
+
+ @Test fun decimalWindFormattingUsesAndRestoresTheDeviceLocale() {
+  val previousLocale = java.util.Locale.getDefault()
+  try {
+   java.util.Locale.setDefault(java.util.Locale.GERMANY)
+   assertEquals("10,0 m/s", formatWind(36.0, WindUnit.Ms))
+   assertEquals("22,4 mph", formatWind(36.0, WindUnit.Mph))
+  } finally {
+   java.util.Locale.setDefault(previousLocale)
+  }
+ }
+
 }
