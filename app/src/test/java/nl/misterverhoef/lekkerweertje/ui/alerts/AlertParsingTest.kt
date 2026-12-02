@@ -1,5 +1,6 @@
 package nl.misterverhoef.lekkerweertje.ui.alerts
 
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -233,6 +234,35 @@ class AlertParsingTest {
             assertTrue("Expected unsafe XML to be rejected", false)
         } catch (_: Exception) {
             // Secure parser rejects the DOCTYPE.
+        }
+    }
+
+    @Test fun alertParsingAndRankingAreIndependentOfDefaultLocale() {
+        val previous = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("tr-TR"))
+
+            assertEquals(4, AlertParsing.urgencyRank("IMMEDIATE"))
+            assertEquals(4, AlertParsing.certaintyRank("OBSERVED"))
+            assertEquals(3, AlertParsing.severityRank("SEVERE"))
+
+            val feed = """
+                <feed xmlns="http://www.w3.org/2005/Atom" xmlns:CAP="urn:oasis:names:tc:emergency:cap:1.2">
+                  <entry>
+                    <title>Wind warning</title>
+                    <CAP:IDENTIFIER>locale-warning</CAP:IDENTIFIER>
+                    <CAP:SEVERITY>SEVERE</CAP:SEVERITY>
+                    <CAP:URGENCY>IMMEDIATE</CAP:URGENCY>
+                    <CAP:CERTAINTY>OBSERVED</CAP:CERTAINTY>
+                  </entry>
+                </feed>
+            """.trimIndent()
+
+            val parsed = AlertParsing.parseFeed(feed)
+            assertEquals(listOf("locale-warning"), parsed.map { it.id })
+            assertEquals("SEVERE", parsed.single().severity)
+        } finally {
+            Locale.setDefault(previous)
         }
     }
 }

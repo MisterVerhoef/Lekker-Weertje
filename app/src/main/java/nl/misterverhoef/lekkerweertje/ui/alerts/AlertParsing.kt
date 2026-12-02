@@ -5,6 +5,7 @@ import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import javax.xml.parsers.DocumentBuilderFactory
 import org.w3c.dom.Element
 
@@ -47,7 +48,7 @@ private data class AlertDeduplicationKey(
 )
 
 internal object AlertParsing {
-    fun urgencyRank(urgency: String): Int = when (urgency.trim().lowercase()) {
+    fun urgencyRank(urgency: String): Int = when (urgency.trim().lowercase(Locale.ROOT)) {
         "immediate" -> 4
         "expected" -> 3
         "future" -> 2
@@ -55,7 +56,7 @@ internal object AlertParsing {
         else -> 0
     }
 
-    fun certaintyRank(certainty: String): Int = when (certainty.trim().lowercase()) {
+    fun certaintyRank(certainty: String): Int = when (certainty.trim().lowercase(Locale.ROOT)) {
         "observed" -> 4
         "likely" -> 3
         "possible" -> 2
@@ -63,7 +64,7 @@ internal object AlertParsing {
         else -> 0
     }
 
-    fun severityRank(severity: String): Int = when (severity.trim().lowercase()) {
+    fun severityRank(severity: String): Int = when (severity.trim().lowercase(Locale.ROOT)) {
         "extreme" -> 4
         "severe" -> 3
         "moderate" -> 2
@@ -96,8 +97,8 @@ internal object AlertParsing {
                 .thenByDescending { urgencyRank(it.urgency) }
                 .thenByDescending { certaintyRank(it.certainty) }
                 .thenByDescending { sentTimestamp(it.sent) }
-                .thenBy { it.title.trim().lowercase() }
-                .thenBy { it.area.trim().lowercase() }
+                .thenBy { it.title.trim().lowercase(Locale.ROOT) }
+                .thenBy { it.area.trim().lowercase(Locale.ROOT) }
                 .thenBy { it.id.trim() })
     }
 
@@ -137,7 +138,7 @@ internal object AlertParsing {
             val descendants = entry.getElementsByTagName("*")
             for (j in 0 until descendants.length) {
                 val element = descendants.item(j) as? Element ?: continue
-                val name = (element.localName ?: element.tagName.substringAfter(':')).lowercase()
+                val name = (element.localName ?: element.tagName.substringAfter(':')).lowercase(Locale.ROOT)
                 if (name == "link") {
                     val href = element.getAttribute("href")
                     val type = element.getAttribute("type")
