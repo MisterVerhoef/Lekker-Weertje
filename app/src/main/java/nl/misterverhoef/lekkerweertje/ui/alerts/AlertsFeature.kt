@@ -89,22 +89,24 @@ class AlertsViewModel(application:Application):AndroidViewModel(application){
    try{
     val all=mutableListOf<WeatherAlert>()
     val errors=mutableListOf<String>()
+    val failedCountryCodes=mutableSetOf<String>()
     selected.forEach{country->
      try{
       all+=repo.fetch(country).map{it.copy(countryCode=country.code)}
      }catch(e:CancellationException){
       throw e
      }catch(e:Exception){
+      failedCountryCodes+=country.code
       errors+=country.label+": "+(e.message?: "Feed niet bereikbaar")
      }
     }
     if(requestId!=refreshGeneration)return@launch
-    val succeeded=errors.size<selected.size
+    val allFeedsSucceeded=failedCountryCodes.isEmpty()
     flow.value=flow.value.copy(
-     items=if(succeeded)AlertParsing.filterAndSort(all) else flow.value.items,
+     items=mergeAlertFeedResults(flow.value.items, all, failedCountryCodes),
      loading=false,
      error=errors.takeIf{it.isNotEmpty()}?.joinToString("\n"),
-     refreshed=if(succeeded)java.time.Instant.now().toString() else flow.value.refreshed
+     refreshed=if(allFeedsSucceeded)java.time.Instant.now().toString() else flow.value.refreshed
     )
    }catch(e:CancellationException){
     throw e
@@ -130,11 +132,11 @@ private val subdued=Color(0xFFD0E7F7);private val aqua=Color(0xFF83D8FF)
   Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){countries.forEach{FilterChip(selected=it.code in s.selectedCodes,onClick={vm.toggle(it)},label={Text(it.label)})}}
   AlertPanel{
    if(s.loading&&s.items.isEmpty())Row(verticalAlignment=Alignment.CenterVertically){CircularProgressIndicator(Modifier.size(20.dp),strokeWidth=2.dp);Spacer(Modifier.width(8.dp));Text("Feed ophalen…",color=subdued)}
-   if(s.error!=null){Text(if(s.items.isEmpty())"Waarschuwingen niet beschikbaar" else "Niet alle feeds konden worden opgehaald",fontWeight=FontWeight.Bold);Text(s.error?: "",color=subdued,fontSize=12.sp);TextButton(onClick=vm::refresh){Text("Opnieuw proberen")}}
+   if(s.error!=null){Text(if(s.items.isEmpty())"Waarschuwingen niet beschikbaar" else "Niet alle feeds konden worden opgehaald; laatst bekende waarschuwingen blijven staan",fontWeight=FontWeight.Bold);Text(s.error?: "",color=subdued,fontSize=12.sp);TextButton(onClick=vm::refresh){Text("Opnieuw proberen")}}
    if(!s.loading&&s.items.isEmpty()&&s.error==null)Text("Geen actieve waarschuwingen voor de geselecteerde landen",color=subdued)
    if(s.items.isNotEmpty()){Text(s.items.size.toString()+" waarschuwing(en)",color=aqua,fontWeight=FontWeight.SemiBold);s.items.forEach{AlertCard(it)}}
-   Text("Opgehaald (lokale tijd): "+formatAlertDateTime(s.refreshed ?: ""),color=subdued,fontSize=10.sp)
-   if(isAlertFeedStale(s.refreshed, clockNowMillis)) Text("Feed mogelijk verouderd · laatste succesvolle update is meer dan 30 minuten geleden",color=Color(0xFFFFD166),fontSize=11.sp)
+   Text("Laatste volledige update (lokale tijd): "+formatAlertDateTime(s.refreshed ?: ""),color=subdued,fontSize=10.sp)
+   if(isAlertFeedStale(s.refreshed, clockNowMillis)) Text("Feedset mogelijk verouderd · laatste volledige update is meer dan 30 minuten geleden",color=Color(0xFFFFD166),fontSize=11.sp)
   }
   AlertPanel{Text("Bron & disclaimer",fontWeight=FontWeight.SemiBold);Text("EUMETNET – MeteoAlarm, gebaseerd op waarschuwingen van nationale meteorologische diensten. Feedvertragingen zijn mogelijk. Controleer altijd de officiële bron; dit is geen vervanging van NL-Alert of andere officiële veiligheidskanalen.",color=subdued,fontSize=12.sp);Text("MeteoAlarm · meteoalarm.org · voorwaarden: meteoalarm.org/en/live/page/terms-and-conditions",color=aqua,fontSize=10.sp)}
   Spacer(Modifier.height(8.dp))

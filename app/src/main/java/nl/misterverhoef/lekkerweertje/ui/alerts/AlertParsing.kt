@@ -202,3 +202,21 @@ internal object AlertParsing {
         return filterAndSort(alerts, nowMillis)
     }
 }
+
+
+/** Keeps the last known alerts for countries whose feed failed during a partial refresh. */
+internal fun mergeAlertFeedResults(
+    existing: List<WeatherAlert>,
+    fresh: List<WeatherAlert>,
+    failedCountryCodes: Set<String>,
+    nowMillis: Long = System.currentTimeMillis()
+): List<WeatherAlert> {
+    val failedCodes = failedCountryCodes
+        .map { it.trim().uppercase(Locale.ROOT) }
+        .filter { it.isNotEmpty() }
+        .toSet()
+    val retained = existing.filter {
+        it.countryCode.trim().uppercase(Locale.ROOT) in failedCodes
+    }
+    return AlertParsing.filterAndSort(fresh + retained, nowMillis)
+}

@@ -295,4 +295,39 @@ class AlertParsingTest {
             Locale.setDefault(previous)
         }
     }
+
+    @Test fun partialFeedRefreshKeepsLastKnownAlertsOnlyForFailedCountries() {
+        val existing = listOf(
+            alert("old-nl", "Old Netherlands warning", "Severe").copy(countryCode = "NL"),
+            alert("old-be", "Old Belgium warning", "Moderate").copy(countryCode = "BE"),
+            alert("old-de", "Old Germany warning", "Minor").copy(countryCode = "DE")
+        )
+        val fresh = listOf(
+            alert("new-nl", "New Netherlands warning", "Extreme").copy(countryCode = "NL")
+        )
+
+        val merged = mergeAlertFeedResults(existing, fresh, setOf(" be "))
+
+        assertEquals(setOf("new-nl", "old-be"), merged.map { it.id }.toSet())
+    }
+
+    @Test fun successfulEmptyFeedRemovesItsPreviousAlerts() {
+        val existing = listOf(
+            alert("old-nl", "Old Netherlands warning", "Severe").copy(countryCode = "NL")
+        )
+
+        assertTrue(mergeAlertFeedResults(existing, emptyList(), emptySet()).isEmpty())
+    }
+
+    @Test fun completeFeedFailurePreservesLastKnownAlerts() {
+        val existing = listOf(
+            alert("old-nl", "Old Netherlands warning", "Severe").copy(countryCode = "NL"),
+            alert("old-be", "Old Belgium warning", "Moderate").copy(countryCode = "BE")
+        )
+
+        val merged = mergeAlertFeedResults(existing, emptyList(), setOf("NL", "BE"))
+
+        assertEquals(setOf("old-nl", "old-be"), merged.map { it.id }.toSet())
+    }
+
 }
