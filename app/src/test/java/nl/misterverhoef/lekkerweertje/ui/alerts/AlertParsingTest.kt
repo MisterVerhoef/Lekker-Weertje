@@ -349,7 +349,6 @@ class AlertParsingTest {
         assertEquals(setOf("old-nl", "old-be"), merged.map { it.id }.toSet())
     }
 
-}
 
     @Test fun alertCountryPreferenceNormalizationIsIndependentOfDefaultLocale() {
         val previous = Locale.getDefault()
@@ -364,3 +363,6 @@ class AlertParsingTest {
             Locale.setDefault(previous)
         }
     }
+
+}
+
