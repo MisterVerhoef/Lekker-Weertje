@@ -6,12 +6,13 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 internal const val MAX_RADAR_DIMENSION_VALUES = 500
 
 internal object RadarParsing {
     fun layerScore(layer: RadarLayer): Int {
-        val text = "${layer.name} ${layer.title}".lowercase()
+        val text = "${layer.name} ${layer.title}".lowercase(Locale.ROOT)
         var score = 0
         if ("precip" in text || "rain" in text || "neerslag" in text) score += 4
         if ("radar" in text) score += 3
@@ -20,7 +21,7 @@ internal object RadarParsing {
         return score
     }
 
-    fun dimensionPriority(name: String): Int = when (name.lowercase()) {
+    fun dimensionPriority(name: String): Int = when (name.lowercase(Locale.ROOT)) {
         "time" -> 5
         "leadtime", "lead_time", "forecast_time", "step", "forecast_period" -> 4
         else -> 1

@@ -2,6 +2,7 @@ package nl.misterverhoef.lekkerweertje.data.radar
 
 import java.time.Instant
 import java.time.ZoneId
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -10,6 +11,20 @@ class RadarParsingTest {
         assertEquals(12, RadarParsing.layerScore(RadarLayer("rain_radar_forecast", "Precipitation nowcast", emptyMap(), null)))
         assertEquals(-8, RadarParsing.layerScore(RadarLayer("historical", "Archive", emptyMap(), null)))
         assertEquals(0, RadarParsing.layerScore(RadarLayer("temperature", "Temperature", emptyMap(), null)))
+    }
+
+    @Test fun layerRankingAndDimensionPriorityAreIndependentOfDefaultLocale() {
+        val previous = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("tr-TR"))
+
+            assertEquals(12, RadarParsing.layerScore(RadarLayer("PRECIPITATION_RADAR_FORECAST", "", emptyMap(), null)))
+            assertEquals(-8, RadarParsing.layerScore(RadarLayer("HISTORICAL", "", emptyMap(), null)))
+            assertEquals(5, RadarParsing.dimensionPriority("TIME"))
+            assertEquals(4, RadarParsing.dimensionPriority("LEADTIME"))
+        } finally {
+            Locale.setDefault(previous)
+        }
     }
 
     @Test fun dimensionPriorityRecognizesTimeAndForecastSteps() {
