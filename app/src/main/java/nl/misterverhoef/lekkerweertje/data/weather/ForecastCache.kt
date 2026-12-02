@@ -94,6 +94,14 @@ internal fun parseCachedForecast(
     return CachedForecast(forecast, savedAt)
 }
 
+/** Safely decodes a preference value without assuming SharedPreferences stored a String. */
+internal fun parseCachedForecastPreference(
+    value: Any?,
+    gson: Gson = Gson(),
+    nowMillis: Long = System.currentTimeMillis()
+): CachedForecast? =
+    (value as? String)?.let { parseCachedForecast(it, gson, nowMillis) }
+
 internal const val MAX_FORECAST_CACHE_ENTRIES = 100
 
 /**
@@ -145,9 +153,11 @@ internal class ForecastCache(context: Context) {
     fun read(latitude: Double, longitude: Double, model: String?): CachedForecast? {
         if (!isValidForecastCoordinates(latitude, longitude)) return null
         val key = forecastCacheKey(latitude, longitude, model)
-        val json = preferences.getString(key, null) ?: return null
-        val cached = parseCachedForecast(json, gson)
-        if (cached == null) preferences.edit().remove(key).apply()
+        // Read through the untyped preference map: getString() throws when a damaged
+        // or older entry was stored with a different SharedPreferences value type.
+        val entries = preferences.all
+        val cached = parseCachedForecastPreference(entries[key], gson)
+        if (key in entries && cached == null) preferences.edit().remove(key).apply()
         return cached
     }
 

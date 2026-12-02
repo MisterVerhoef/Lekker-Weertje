@@ -415,6 +415,14 @@ class ForecastCacheTest {
     }
 
     @Test
+    fun cacheReadDecodingRejectsUnexpectedPreferenceTypesAndAcceptsValidJson() {
+        assertNull(parseCachedForecastPreference(42, nowMillis = 300L))
+        assertNull(parseCachedForecastPreference(true, nowMillis = 300L))
+        assertNull(parseCachedForecastPreference(null, nowMillis = 300L))
+        assertEquals(200L, parseCachedForecastPreference(cacheEntry(200L), nowMillis = 300L)?.savedAtMillis)
+    }
+
+    @Test
     fun cacheEvictionKeepsNewestValidEntriesAndRemovesMalformedOrFutureEntries() {
         val now = 500L
         val entries = mapOf(
