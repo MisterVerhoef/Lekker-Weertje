@@ -364,5 +364,14 @@ class AlertParsingTest {
         }
     }
 
-}
 
+    @Test fun alertCountryPreferencesTrimNormalizeAndDeduplicateCodes() {
+        val normalized = normalizeAlertCountryCodes(
+            setOf(" nl ", "NL", " be ", "BE", "FR"),
+            setOf("NL", "BE", "DE")
+        )
+
+        assertEquals(setOf("NL", "BE"), normalized)
+    }
+
+}
