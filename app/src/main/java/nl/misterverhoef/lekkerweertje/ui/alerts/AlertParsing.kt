@@ -109,7 +109,10 @@ internal object AlertParsing {
             .distinctBy { alert ->
                 val identifier = alert.id.trim().takeIf { it.isNotEmpty() }
                 if (identifier != null) {
-                    AlertDeduplicationKey(identifier = identifier)
+                    AlertDeduplicationKey(
+                        identifier = identifier,
+                        countryCode = alert.countryCode.trim().uppercase(Locale.ROOT)
+                    )
                 } else {
                     AlertDeduplicationKey(
                         title = alert.title.trim(),
