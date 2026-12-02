@@ -100,6 +100,17 @@ class AlertParsingTest {
         assertEquals("Original", result.single().title)
     }
 
+    @Test fun duplicateIdentifiersAreScopedToCountry() {
+        val netherlands = alert("shared-id", "Wind warning", "Severe").copy(countryCode = "NL")
+        val duplicateNetherlands = netherlands.copy(title = "Duplicate copy")
+        val belgium = netherlands.copy(countryCode = "BE")
+
+        val result = AlertParsing.filterAndSort(listOf(netherlands, duplicateNetherlands, belgium))
+
+        assertEquals(2, result.size)
+        assertEquals(setOf("NL", "BE"), result.map { it.countryCode }.toSet())
+    }
+
     @Test fun alertsWithEqualSeverityAreOrderedByUrgency() {
         val result = listOf(
             alert("future", "Future", "Severe").copy(urgency = "Future"),
