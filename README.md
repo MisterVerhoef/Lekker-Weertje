@@ -30,7 +30,7 @@ gradle lintDebug
 gradle assembleDebug
 ```
 
-On successful CI runs, the workflow publishes the **debug APK** a SHA-256 checksum, and a `build-metadata.txt` provenance manifest as a short-lived validation artifact (7-day retention). CI verifies the checksum before upload. The manifest records repository, branch, commit SHA, workflow, run number/ID and UTC generation time. After downloading and extracting the artifact, run `sha256sum -c app-debug.apk.sha256` in the directory containing the APK and checksum, then inspect `build-metadata.txt` to confirm the expected branch and commit. This is for smoke-testing the build only; it is not a signed or release-ready APK.
+On successful CI runs, the workflow publishes the **debug APK** a SHA-256 checksum, and a `build-metadata.txt` provenance manifest as a short-lived validation artifact (7-day retention). CI verifies the checksum and asserts that every provenance field matches the actual GitHub run context; it also validates the UTC timestamp format before upload. The manifest records repository, branch, commit SHA, workflow, run number/ID and UTC generation time. After downloading and extracting the artifact, run `sha256sum -c app-debug.apk.sha256` in the directory containing the APK and checksum, then inspect `build-metadata.txt` to confirm the expected branch and commit. This is for smoke-testing the build only; it is not a signed or release-ready APK.
 
 ## Data sources and terms
 
