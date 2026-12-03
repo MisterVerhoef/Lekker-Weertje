@@ -5,6 +5,7 @@ CI can run JVM unit tests, Android lint and build the debug APK. The following r
 ## Release configuration
 - [ ] Confirm application ID and intended version name/code.
 - [ ] Build and install a release variant; verify shrinking/obfuscation if enabled.
+- [ ] For candidate CI builds, download the temporary debug APK artifact and verify its SHA-256 checksum against the accompanying file before smoke-testing; treat it as a debug validation package only (7-day CI retention), never as the signed distribution APK.
 - [ ] Configure signing through protected CI secrets or a secure local keystore. Never commit keystore files, passwords or signing keys.
 - [x] Android backups preserve general settings, but exclude saved favorite locations (`saved_locations.xml`) and coordinate-keyed forecast cache (`forecast_cache_v1.xml`) from cloud backups and device transfers.
 - [ ] Confirm target API requirements for the intended distribution channel.
