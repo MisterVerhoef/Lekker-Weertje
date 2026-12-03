@@ -11,7 +11,8 @@ CI can run JVM unit tests, Android lint and build the debug APK. The following r
 - [ ] Create production app icon, screenshots, listing text and store assets.
 
 ## Privacy, providers and attribution
-- [ ] Publish and link a privacy policy explaining optional location access, when coordinates are sent to Open-Meteo, local cache storage, and third-party radar/warning requests. A working draft with required operator/contact placeholders is available in [PRIVACY_POLICY_DRAFT.md](PRIVACY_POLICY_DRAFT.md); it is not publish-ready until completed and reviewed.
+- [ ] Complete and review [PRIVACY_POLICY_DRAFT.md](PRIVACY_POLICY_DRAFT.md): replace every bracketed placeholder, confirm provider privacy/terms URLs and actual data flows, and obtain appropriate legal/privacy review.
+- [ ] Publish the final policy at a stable public HTTPS URL; verify it opens without sign-in and link that exact URL from the app's privacy/source screen and the distribution listing. Do not ship while the draft or placeholders remain.
 - [ ] Review current Open-Meteo forecast and Geocoding terms, attribution, quotas and model availability for the planned distribution; confirm the free API is appropriate for non-commercial use.
 - [ ] Verify that location search sends only the entered place/postcode, only on explicit submit; favorite places remain local.
 - [ ] Reconfirm KNMI radar dataset terms/CC BY 4.0 attribution and WMS shared rate limits.
