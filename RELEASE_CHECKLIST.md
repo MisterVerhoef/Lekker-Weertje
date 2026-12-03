@@ -15,11 +15,13 @@ CI can run JVM unit tests, Android lint and build the debug APK. The following r
 - [ ] Publish the final policy at a stable public HTTPS URL; verify it opens without sign-in and link that exact URL from the app's privacy/source screen and the distribution listing. Do not ship while the draft or placeholders remain.
 - [ ] Review current Open-Meteo forecast and Geocoding terms, attribution, quotas and model availability for the planned distribution; confirm the free API is appropriate for non-commercial use.
 - [ ] Verify that location search sends only the entered place/postcode, only on explicit submit; favorite places remain local.
+- [ ] Reconcile the policy against the manifest and runtime behavior: location permission prompts, all outbound endpoints, payloads, local storage, Android backup/transfer behavior, and whether any analytics/crash SDK is present. Document discrepancies and resolve them before release.
 - [ ] Reconfirm KNMI radar dataset terms/CC BY 4.0 attribution and WMS shared rate limits.
 - [ ] Reconfirm MeteoAlarm terms, attribution and feed limitations.
 - [ ] Verify no secrets, debug endpoints or unnecessary permissions are included in the release package.
 
 ## Manual device verification
+- [ ] Record device/OS/build, date, tester, outcome and any issue in [RELEASE_VALIDATION_RECORD.md](RELEASE_VALIDATION_RECORD.md); do not mark a scenario complete without observed evidence.
 - [ ] Fresh install: initial forecast, loading and empty/error states.
 - [ ] Location: grant approximate, grant precise, deny, deny permanently; tap-to-request behavior; null/failed location fallback is clearly communicated.
 - [ ] Location picker: search by city/postcode, no autocomplete, no results/error/loading states, select a favorite, add/remove favorites and verify persistence after restart; verify geocoding failure does not prevent forecasts for saved places.
