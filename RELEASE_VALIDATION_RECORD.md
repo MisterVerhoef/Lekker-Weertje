@@ -17,6 +17,19 @@ Use one dated copy/section per candidate release. This is a human-observed test 
 - Provider terms review date and evidence links (Open-Meteo / KNMI / MeteoAlarm):
 - Attribution verification evidence:
 
+## Provider evidence ledger
+
+Populate this ledger from the checked-out implementation and the providers' current official documentation on the actual review date. Record the full request path/feed (including query/path pattern, but never real coordinates, user search text, tokens or IPs), exact legal/privacy source URL, date/time checked (UTC), licence/attribution, quota/rate-limit, retention/privacy findings, evidence link or archived reference, and release decision. A provider landing page or an earlier README statement is not proof of current terms. Mark unknown items **Blocked**; do not infer them.
+
+| Integration | Endpoint/feed pattern observed in source | Official terms/privacy evidence | Checked (UTC) | Licence/attribution and quota | Retention/privacy finding | Decision / evidence |
+|---|---|---|---|---|---|---|
+| Open-Meteo forecast | `https://api.open-meteo.com/v1/forecast` | | | | | |
+| Open-Meteo geocoding | Verify base URL and `/v1/search` in current source | | | | | |
+| KNMI radar WMS | `https://anonymous.api.dataplatform.knmi.nl/wms/adaguc-server`; dataset `radar_forecast_2.0a` | | | | | |
+| MeteoAlarm | Verify selected country slug/feed URL pattern in current source (NL/BE/DE) | | | | | |
+
+Do not mark provider review complete until the actual endpoints in source, runtime requests, attribution shown in-app, current terms and the privacy-policy wording reconcile. If a legal interpretation is uncertain, leave the release decision blocked for qualified review.
+
 ## Scenario results
 
 For each scenario in [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md), record **Pass**, **Fail**, **Blocked** or **Not run**, plus concise evidence (observed behavior, screenshot/issue reference, and conditions). Do not include personal location data, account credentials, private keys or sensitive logs.

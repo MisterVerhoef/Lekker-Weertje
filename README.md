@@ -38,7 +38,7 @@ gradle assembleDebug
 
 ## Release readiness
 
-See [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md). Release signing, store assets, privacy-policy review and hands-on accessibility/device testing are not completed or claimed by CI.
+See [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md). Release signing, store assets, privacy-policy review, endpoint-by-endpoint provider evidence and hands-on accessibility/device testing are not completed or claimed by CI. The validation record contains a provider evidence ledger that must be populated from current official sources and reconciled with runtime behavior.
 
 ## Roadmap
 
