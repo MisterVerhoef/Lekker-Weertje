@@ -13,11 +13,12 @@ CI can run JVM unit tests, Android lint and build the debug APK. The following r
 ## Privacy, providers and attribution
 - [ ] Complete and review [PRIVACY_POLICY_DRAFT.md](PRIVACY_POLICY_DRAFT.md): replace every bracketed placeholder, confirm provider privacy/terms URLs and actual data flows, and obtain appropriate legal/privacy review.
 - [ ] Publish the final policy at a stable public HTTPS URL; verify it opens without sign-in and link that exact URL from the app's privacy/source screen and the distribution listing. Do not ship while the draft or placeholders remain.
-- [ ] Review current Open-Meteo forecast and Geocoding terms, attribution, quotas and model availability for the planned distribution; confirm the free API is appropriate for non-commercial use.
+- [ ] For every provider (Open-Meteo forecast/geocoding, KNMI WMS and MeteoAlarm), record the exact endpoint/feed or dataset, terms/attribution URL, date checked, applicable quota/licence and distribution decision in the validation record; recheck current Open-Meteo forecast and Geocoding terms, attribution, quotas and model availability and confirm the free API is appropriate for non-commercial use.
 - [ ] Verify that location search sends only the entered place/postcode, only on explicit submit; favorite places remain local.
 - [ ] Reconcile the policy against the manifest and runtime behavior: location permission prompts, all outbound endpoints, payloads, local storage, Android backup/transfer behavior, and whether any analytics/crash SDK is present. Document discrepancies and resolve them before release.
 - [ ] Reconfirm KNMI radar dataset terms/CC BY 4.0 attribution and WMS shared rate limits.
-- [ ] Reconfirm MeteoAlarm terms, attribution and feed limitations.
+- [ ] Reconfirm MeteoAlarm terms, attribution and feed limitations; record feed URLs, review date and any regional/availability caveats.
+- [ ] Verify attribution is visible in the relevant app screens and that each source's licence/terms evidence is linked or referenced in the validation record.
 - [ ] Verify no secrets, debug endpoints or unnecessary permissions are included in the release package.
 
 ## Manual device verification

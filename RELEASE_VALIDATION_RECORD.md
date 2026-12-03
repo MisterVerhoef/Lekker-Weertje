@@ -12,6 +12,10 @@ Use one dated copy/section per candidate release. This is a human-observed test 
 - Test date (UTC):
 - Device model / Android version / API level:
 - Distribution target:
+- Privacy policy public URL (final, no placeholders):
+- Privacy/manifest/runtime reconciliation evidence:
+- Provider terms review date and evidence links (Open-Meteo / KNMI / MeteoAlarm):
+- Attribution verification evidence:
 
 ## Scenario results
 
@@ -33,6 +37,7 @@ For each scenario in [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md), record **Pass
 | Current Android version | Not run | | |
 | Release variant, shrinking and signing | Not run | | |
 | Privacy/data-flow and provider terms review | Not run | | |
+| Provider endpoint, licence, quota and attribution evidence (Open-Meteo / KNMI / MeteoAlarm) | Not run | | |
 
 ## Blockers and disposition
 
