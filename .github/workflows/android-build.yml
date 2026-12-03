@@ -35,6 +35,19 @@ jobs:
           cd app/build/outputs/apk/debug
           sha256sum app-debug.apk > app-debug.apk.sha256
           sha256sum --check app-debug.apk.sha256
+      - name: Write build provenance manifest
+        run: |
+          cd app/build/outputs/apk/debug
+          {
+            echo "repository=${{ github.repository }}"
+            echo "branch=${{ github.ref_name }}"
+            echo "commit=${{ github.sha }}"
+            echo "workflow=${{ github.workflow }}"
+            echo "run_number=${{ github.run_number }}"
+            echo "run_id=${{ github.run_id }}"
+            echo "generated_at_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } > build-metadata.txt
+          test -s build-metadata.txt
       - name: Upload debug APK validation artifact
         uses: actions/upload-artifact@v4
         with:
@@ -42,5 +55,6 @@ jobs:
           path: |
             app/build/outputs/apk/debug/app-debug.apk
             app/build/outputs/apk/debug/app-debug.apk.sha256
+            app/build/outputs/apk/debug/build-metadata.txt
           retention-days: 7
           if-no-files-found: error
