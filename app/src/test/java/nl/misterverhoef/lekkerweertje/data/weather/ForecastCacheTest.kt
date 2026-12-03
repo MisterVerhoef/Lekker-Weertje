@@ -460,6 +460,19 @@ class ForecastCacheTest {
         assertEquals(setOf("forecast_a", "forecast_b"), forecastCacheKeysToEvict(entries, maxEntries = 0, nowMillis = 300L))
     }
 
+
+    @Test
+    fun cacheEvictionBreaksEqualTimestampTiesDeterministicallyByKey() {
+        val entries = mapOf(
+            "forecast_zeta" to cacheEntry(200L),
+            "forecast_alpha" to cacheEntry(200L),
+            "forecast_beta" to cacheEntry(200L)
+        )
+
+        assertEquals(setOf("forecast_beta", "forecast_zeta"),
+            forecastCacheKeysToEvict(entries, maxEntries = 1, nowMillis = 300L))
+    }
+
     private fun cacheEntry(savedAtMillis: Long): String {
         val forecast = ForecastResponse(
             current = CurrentWeather("2026-11-25T16:00", 12.4, null, null, null, null, null),
