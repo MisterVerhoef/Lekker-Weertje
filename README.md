@@ -30,6 +30,8 @@ gradle lintDebug
 gradle assembleDebug
 ```
 
+On successful CI runs, the workflow publishes the **debug APK** and a SHA-256 checksum as a short-lived validation artifact (7-day retention). This is for smoke-testing the build only; it is not a signed or release-ready APK.
+
 ## Data sources and terms
 
 - **Forecast and geocoding:** Open-Meteo APIs, no API key for this MVP. NOAA GFS is included through Open-Meteo's `ncep_gfs_global` model (global coverage, approximately 13 km, 6-hourly cycles). Open-Meteo attribution applies; review the current terms and attribution before distribution. Geocoding is global, language-aware and based on GeoNames. Searches are sent only when the user submits; favorites are stored on-device. The free API is non-commercial and has published shared limits (10,000/day, 5,000/hour, 600/minute); CC BY 4.0 attribution is required. Review current terms before distributing. Forecast data is not official warning information.
