@@ -138,4 +138,20 @@ class GeocodingParsingTest {
         assertEquals("Utrecht", parsed?.single()?.name)
         assertTrue(parseSavedPlacesPreference("[]")!!.isEmpty())
     }
+
+    @Test fun acceptsCoordinatesAtGeographicBoundariesAndRejectsValuesOutsideThem() {
+        val parsed = parseGeocodingResults(GeocodingResponse(listOf(
+            GeocodingResult(1, "North Pole", 90.0, 0.0),
+            GeocodingResult(2, "South Pole", -90.0, 0.0),
+            GeocodingResult(3, "Date line east", 0.0, 180.0),
+            GeocodingResult(4, "Date line west", 0.0, -180.0),
+            GeocodingResult(5, "Beyond north", 90.000001, 0.0),
+            GeocodingResult(6, "Beyond west", 0.0, -180.000001)
+        )))
+
+        assertEquals(
+            listOf("North Pole", "South Pole", "Date line east", "Date line west"),
+            parsed.map { it.name }
+        )
+    }
 }
