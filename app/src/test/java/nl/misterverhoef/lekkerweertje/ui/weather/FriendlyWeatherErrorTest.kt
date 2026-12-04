@@ -146,6 +146,27 @@ class FriendlyWeatherErrorTest {
         assertEquals("De weerserver heeft een storing. Probeer het later opnieuw.", friendlyWeatherError(root))
     }
 
+    @Test fun dnsFailureTakesPriorityOverNestedTimeout() {
+        val error = IOException("wrapper", SocketTimeoutException("timeout"))
+        error.cause!!.initCause(UnknownHostException("dns"))
+
+        assertEquals("Geen internetverbinding of de weerserver is niet bereikbaar.", friendlyWeatherError(error))
+    }
+
+    @Test fun timeoutTakesPriorityOverNestedServerFailure() {
+        val error = IOException("wrapper", httpError(503))
+        error.cause!!.initCause(SocketTimeoutException("timeout"))
+
+        assertEquals("De weerserver reageert te langzaam. Probeer het opnieuw.", friendlyWeatherError(error))
+    }
+
+    @Test fun requestTimeoutTakesPriorityOverNestedRateLimit() {
+        val error = IOException("wrapper", httpError(429))
+        error.cause!!.initCause(httpError(408))
+
+        assertEquals("De weerserver reageert te langzaam. Probeer het opnieuw.", friendlyWeatherError(error))
+    }
+
     @Test fun unknownFailureUsesUsefulMessage() {
         assertEquals("API antwoord ongeldig", friendlyWeatherError(IllegalStateException("API antwoord ongeldig")))
     }
