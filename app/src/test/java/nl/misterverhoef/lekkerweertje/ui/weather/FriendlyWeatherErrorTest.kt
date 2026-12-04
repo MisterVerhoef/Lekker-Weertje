@@ -175,6 +175,27 @@ class FriendlyWeatherErrorTest {
         assertEquals("Weergegevens zijn tijdelijk niet beschikbaar.", friendlyWeatherError(IllegalStateException(" ")))
     }
 
+    @Test fun rateLimitTakesPriorityOverNestedServerFailure() {
+        val error = IOException("wrapper", httpError(503))
+        error.cause!!.initCause(httpError(429))
+
+        assertEquals("De weerserver heeft tijdelijk te veel verzoeken ontvangen. Probeer het later opnieuw.", friendlyWeatherError(error))
+    }
+
+    @Test fun serverFailureTakesPriorityOverNestedClientFailure() {
+        val error = IOException("wrapper", httpError(404))
+        error.cause!!.initCause(httpError(503))
+
+        assertEquals("De weerserver heeft een storing. Probeer het later opnieuw.", friendlyWeatherError(error))
+    }
+
+    @Test fun connectionRefusalTakesPriorityOverGenericIoFailure() {
+        val error = IOException("wrapper", IOException("generic"))
+        error.cause!!.initCause(ConnectException("refused"))
+
+        assertEquals("Verbinding met de weerserver kon niet worden gemaakt.", friendlyWeatherError(error))
+    }
+
     private fun httpError(code: Int): HttpException =
         HttpException(Response.error<Any>(code, okhttp3.ResponseBody.create(null, "sensitive raw body")))
 }
