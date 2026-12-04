@@ -47,8 +47,8 @@ private class AlertRepository {
  suspend fun fetch(c:AlertCountry)=withContext(Dispatchers.IO){
   val request=Request.Builder().url("https://feeds.meteoalarm.org/feeds/meteoalarm-legacy-atom-"+c.slug).header("User-Agent","LekkerWeertje-Android/0.2").build()
   client.newCall(request).execute().use { response ->
-   if(!response.isSuccessful) throw IOException("MeteoAlarm HTTP ${response.code()}")
-   parse(response.body()?.string() ?: throw IOException("Lege feed"))
+   if(!response.isSuccessful) throw IOException("MeteoAlarm HTTP ${response.code}")
+   parse(response.body.string() ?: throw IOException("Lege feed"))
   }
  }
  private fun parse(xml:String):List<WeatherAlert> = AlertParsing.parseFeed(xml)
