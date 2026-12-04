@@ -106,6 +106,46 @@ class FriendlyWeatherErrorTest {
         assertEquals("Geen internetverbinding of de weerserver is niet bereikbaar.", friendlyWeatherError(outer))
     }
 
+
+    @Test fun transportFailureAtMaximumCauseDepthIsRecognized() {
+        val root = IllegalStateException("root")
+        var current: Throwable = root
+        repeat(6) { index ->
+            val next = IllegalStateException("wrapper-$index")
+            current.initCause(next)
+            current = next
+        }
+        current.initCause(UnknownHostException())
+
+        assertEquals("Geen internetverbinding of de weerserver is niet bereikbaar.", friendlyWeatherError(root))
+    }
+
+    @Test fun transportFailureBeyondMaximumCauseDepthIsIgnoredSafely() {
+        val root = IllegalStateException("root")
+        var current: Throwable = root
+        repeat(8) { index ->
+            val next = IllegalStateException("wrapper-$index")
+            current.initCause(next)
+            current = next
+        }
+        current.initCause(UnknownHostException())
+
+        assertEquals("root", friendlyWeatherError(root))
+    }
+
+    @Test fun deeplyNestedHttpFailureAtBoundaryIsRecognized() {
+        val root = IllegalStateException("root")
+        var current: Throwable = root
+        repeat(6) { index ->
+            val next = IllegalStateException("wrapper-$index")
+            current.initCause(next)
+            current = next
+        }
+        current.initCause(httpError(503))
+
+        assertEquals("De weerserver heeft een storing. Probeer het later opnieuw.", friendlyWeatherError(root))
+    }
+
     @Test fun unknownFailureUsesUsefulMessage() {
         assertEquals("API antwoord ongeldig", friendlyWeatherError(IllegalStateException("API antwoord ongeldig")))
     }
