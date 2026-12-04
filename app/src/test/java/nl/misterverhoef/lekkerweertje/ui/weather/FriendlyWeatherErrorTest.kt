@@ -196,6 +196,41 @@ class FriendlyWeatherErrorTest {
         assertEquals("Verbinding met de weerserver kon niet worden gemaakt.", friendlyWeatherError(error))
     }
 
+    @Test fun httpFailureBeyondMaximumCauseDepthIsIgnoredSafely() {
+        val root = IllegalStateException("root")
+        var current: Throwable = root
+        repeat(7) { index ->
+            val next = IllegalStateException("wrapper-$index")
+            current.initCause(next)
+            current = next
+        }
+        current.initCause(httpError(503))
+
+        assertEquals("root", friendlyWeatherError(root))
+    }
+
+    @Test fun genericIoFailureAtMaximumCauseDepthUsesConnectionFallback() {
+        val root = IllegalStateException("root")
+        var current: Throwable = root
+        repeat(6) { index ->
+            val next = IllegalStateException("wrapper-$index")
+            current.initCause(next)
+            current = next
+        }
+        current.initCause(IOException("socket closed"))
+
+        assertEquals("Weergegevens konden niet worden opgehaald. Controleer je verbinding.", friendlyWeatherError(root))
+    }
+
+    @Test fun cyclicCauseChainStillRecognizesHttpRateLimit() {
+        val outer = IOException("wrapper")
+        val rateLimit = httpError(429)
+        outer.initCause(rateLimit)
+        rateLimit.initCause(outer)
+
+        assertEquals("De weerserver heeft tijdelijk te veel verzoeken ontvangen. Probeer het later opnieuw.", friendlyWeatherError(outer))
+    }
+
     private fun httpError(code: Int): HttpException =
         HttpException(Response.error<Any>(code, okhttp3.ResponseBody.create(null, "sensitive raw body")))
 }
