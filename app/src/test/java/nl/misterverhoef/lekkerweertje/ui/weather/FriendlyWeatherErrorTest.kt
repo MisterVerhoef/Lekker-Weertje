@@ -231,6 +231,27 @@ class FriendlyWeatherErrorTest {
         assertEquals("De weerserver heeft tijdelijk te veel verzoeken ontvangen. Probeer het later opnieuw.", friendlyWeatherError(outer))
     }
 
+    @Test fun dnsFailureTakesPriorityOverRateLimit() {
+        val error = IOException("wrapper", httpError(429))
+        error.cause!!.initCause(UnknownHostException("dns"))
+
+        assertEquals("Geen internetverbinding of de weerserver is niet bereikbaar.", friendlyWeatherError(error))
+    }
+
+    @Test fun dnsFailureTakesPriorityOverServerFailure() {
+        val error = IOException("wrapper", httpError(503))
+        error.cause!!.initCause(UnknownHostException("dns"))
+
+        assertEquals("Geen internetverbinding of de weerserver is niet bereikbaar.", friendlyWeatherError(error))
+    }
+
+    @Test fun connectionRefusalTakesPriorityOverHttpClientFailure() {
+        val error = IOException("wrapper", httpError(404))
+        error.cause!!.initCause(ConnectException("refused"))
+
+        assertEquals("Verbinding met de weerserver kon niet worden gemaakt.", friendlyWeatherError(error))
+    }
+
     private fun httpError(code: Int): HttpException =
         HttpException(Response.error<Any>(code, okhttp3.ResponseBody.create(null, "sensitive raw body")))
 }
