@@ -8,7 +8,14 @@ import retrofit2.HttpException
 
 /** Converts common transport failures into actionable Dutch UI messages without exposing raw stack details. */
 internal fun friendlyWeatherError(error: Throwable): String {
-    val causes = generateSequence(error) { it.cause }.take(8).toList()
+    val causes = mutableListOf<Throwable>()
+    var current: Throwable? = error
+    while (current != null && causes.size < 8) {
+        val next = current
+        if (causes.any { it === next }) break
+        causes.add(next)
+        current = next.cause
+    }
     return when {
         causes.any { it is UnknownHostException } ->
             "Geen internetverbinding of de weerserver is niet bereikbaar."

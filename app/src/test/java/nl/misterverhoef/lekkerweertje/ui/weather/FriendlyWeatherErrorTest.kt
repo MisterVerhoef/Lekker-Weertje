@@ -86,6 +86,26 @@ class FriendlyWeatherErrorTest {
         assertEquals("De weerserver kon het verzoek niet verwerken.", friendlyWeatherError(httpError(418)))
     }
 
+    @Test fun cyclicCauseChainReturnsOuterMessageWithoutLooping() {
+        val outer = IllegalStateException("outer")
+        val inner = IOException("inner")
+        outer.initCause(inner)
+        inner.initCause(outer)
+
+        assertEquals("outer", friendlyWeatherError(outer))
+    }
+
+    @Test fun cyclicCauseChainStillRecognizesNestedTransportFailure() {
+        val outer = IllegalStateException("outer")
+        val inner = IOException("inner")
+        val unknownHost = UnknownHostException()
+        outer.initCause(inner)
+        inner.initCause(unknownHost)
+        unknownHost.initCause(outer)
+
+        assertEquals("Geen internetverbinding of de weerserver is niet bereikbaar.", friendlyWeatherError(outer))
+    }
+
     @Test fun unknownFailureUsesUsefulMessage() {
         assertEquals("API antwoord ongeldig", friendlyWeatherError(IllegalStateException("API antwoord ongeldig")))
     }
