@@ -46,6 +46,18 @@ class FriendlyWeatherErrorTest {
         assertEquals("De weerserver heeft een storing. Probeer het later opnieuw.", friendlyWeatherError(IOException("wrapper", httpError(500))))
     }
 
+    @Test fun serverErrorBoundary599UsesTemporaryFailureMessage() {
+        assertEquals("De weerserver heeft een storing. Probeer het later opnieuw.", friendlyWeatherError(httpError(599)))
+    }
+
+    @Test fun unauthorizedHttpErrorDoesNotExposeRawResponseDetails() {
+        assertEquals("De weerserver kon het verzoek niet verwerken.", friendlyWeatherError(httpError(401)))
+    }
+
+    @Test fun notFoundHttpErrorDoesNotExposeRawResponseDetails() {
+        assertEquals("De weerserver kon het verzoek niet verwerken.", friendlyWeatherError(httpError(404)))
+    }
+
     @Test fun genericIoFailureUsesConnectionFallback() {
         assertEquals("Weergegevens konden niet worden opgehaald. Controleer je verbinding.", friendlyWeatherError(IOException("socket closed")))
     }
