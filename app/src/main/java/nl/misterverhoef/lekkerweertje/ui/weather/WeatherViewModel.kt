@@ -168,7 +168,7 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
                 if (latestForecastRequest.isCurrent(requestId)) {
                     _state.value = _state.value.copy(
                         loading = false,
-                        error = e.localizedMessage ?: "Verbinding maken is niet gelukt.",
+                        error = friendlyWeatherError(e),
                         usingCache = cachedMain != null,
                         lastUpdatedMillis = cachedMain?.savedAtMillis
                     )
@@ -202,7 +202,7 @@ class WeatherViewModel(application: Application) : AndroidViewModel(application)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        cached.copy(error = e.localizedMessage ?: "Model niet beschikbaar", selected = true)
+                        cached.copy(error = friendlyWeatherError(e), selected = true)
                     }
                 }
             }
