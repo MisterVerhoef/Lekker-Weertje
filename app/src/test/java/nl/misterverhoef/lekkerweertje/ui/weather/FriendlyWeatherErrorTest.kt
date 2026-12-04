@@ -26,6 +26,14 @@ class FriendlyWeatherErrorTest {
         assertEquals("De weerserver heeft tijdelijk te veel verzoeken ontvangen. Probeer het later opnieuw.", friendlyWeatherError(IOException("wrapper", httpError(429))))
     }
 
+    @Test fun requestTimeoutHasTimeoutMessage() {
+        assertEquals("De weerserver reageert te langzaam. Probeer het opnieuw.", friendlyWeatherError(httpError(408)))
+    }
+
+    @Test fun nestedRequestTimeoutHasTimeoutMessage() {
+        assertEquals("De weerserver reageert te langzaam. Probeer het opnieuw.", friendlyWeatherError(IOException("wrapper", httpError(408))))
+    }
+
     @Test fun rateLimitHasRetryLaterMessage() {
         assertEquals("De weerserver heeft tijdelijk te veel verzoeken ontvangen. Probeer het later opnieuw.", friendlyWeatherError(httpError(429)))
     }

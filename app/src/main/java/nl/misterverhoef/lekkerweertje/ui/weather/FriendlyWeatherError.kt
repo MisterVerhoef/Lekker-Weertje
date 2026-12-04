@@ -16,6 +16,8 @@ internal fun friendlyWeatherError(error: Throwable): String {
             "De weerserver reageert te langzaam. Probeer het opnieuw."
         causes.any { it is ConnectException } ->
             "Verbinding met de weerserver kon niet worden gemaakt."
+        causes.filterIsInstance<HttpException>().any { it.code() == 408 } ->
+            "De weerserver reageert te langzaam. Probeer het opnieuw."
         causes.filterIsInstance<HttpException>().any { it.code() == 429 } ->
             "De weerserver heeft tijdelijk te veel verzoeken ontvangen. Probeer het later opnieuw."
         causes.filterIsInstance<HttpException>().any { it.code() in 500..599 } ->
