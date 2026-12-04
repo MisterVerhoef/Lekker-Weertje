@@ -86,13 +86,13 @@ class FriendlyWeatherErrorTest {
         assertEquals("De weerserver kon het verzoek niet verwerken.", friendlyWeatherError(httpError(418)))
     }
 
-    @Test fun cyclicCauseChainReturnsOuterMessageWithoutLooping() {
+    @Test fun cyclicCauseChainUsesSafeIoFallbackWithoutLooping() {
         val outer = IllegalStateException("outer")
         val inner = IOException("inner")
         outer.initCause(inner)
         inner.initCause(outer)
 
-        assertEquals("outer", friendlyWeatherError(outer))
+        assertEquals("Weergegevens konden niet worden opgehaald. Controleer je verbinding.", friendlyWeatherError(outer))
     }
 
     @Test fun cyclicCauseChainStillRecognizesNestedTransportFailure() {
