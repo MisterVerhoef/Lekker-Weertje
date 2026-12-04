@@ -70,6 +70,22 @@ class FriendlyWeatherErrorTest {
         assertEquals("Weergegevens konden niet worden opgehaald. Controleer je verbinding.", friendlyWeatherError(IOException("socket closed")))
     }
 
+    @Test fun nestedUnknownHostHasConnectionMessage() {
+        assertEquals("Geen internetverbinding of de weerserver is niet bereikbaar.", friendlyWeatherError(IOException("wrapper", UnknownHostException())))
+    }
+
+    @Test fun nestedConnectionRefusedHasConnectionMessage() {
+        assertEquals("Verbinding met de weerserver kon niet worden gemaakt.", friendlyWeatherError(IOException("wrapper", ConnectException("refused"))))
+    }
+
+    @Test fun badGatewayHasTemporaryFailureMessage() {
+        assertEquals("De weerserver heeft een storing. Probeer het later opnieuw.", friendlyWeatherError(httpError(502)))
+    }
+
+    @Test fun unsupportedHttp418DoesNotExposeRawResponseDetails() {
+        assertEquals("De weerserver kon het verzoek niet verwerken.", friendlyWeatherError(httpError(418)))
+    }
+
     @Test fun unknownFailureUsesUsefulMessage() {
         assertEquals("API antwoord ongeldig", friendlyWeatherError(IllegalStateException("API antwoord ongeldig")))
     }
