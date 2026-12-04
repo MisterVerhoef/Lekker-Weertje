@@ -1,6 +1,7 @@
 package nl.misterverhoef.lekkerweertje.ui.weather
 
 import java.io.IOException
+import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import retrofit2.HttpException
@@ -17,6 +18,14 @@ class FriendlyWeatherErrorTest {
         assertEquals("De weerserver reageert te langzaam. Probeer het opnieuw.", friendlyWeatherError(IOException("wrapper", SocketTimeoutException())))
     }
 
+    @Test fun connectionRefusedHasConnectionMessage() {
+        assertEquals("Verbinding met de weerserver kon niet worden gemaakt.", friendlyWeatherError(ConnectException("refused")))
+    }
+
+    @Test fun nestedHttpRateLimitIsRecognized() {
+        assertEquals("De weerserver heeft tijdelijk te veel verzoeken ontvangen. Probeer het later opnieuw.", friendlyWeatherError(IOException("wrapper", httpError(429))))
+    }
+
     @Test fun rateLimitHasRetryLaterMessage() {
         assertEquals("De weerserver heeft tijdelijk te veel verzoeken ontvangen. Probeer het later opnieuw.", friendlyWeatherError(httpError(429)))
     }
@@ -27,6 +36,10 @@ class FriendlyWeatherErrorTest {
 
     @Test fun clientHttpErrorDoesNotExposeRawResponseDetails() {
         assertEquals("De weerserver kon het verzoek niet verwerken.", friendlyWeatherError(httpError(400)))
+    }
+
+    @Test fun genericIoFailureUsesConnectionFallback() {
+        assertEquals("Weergegevens konden niet worden opgehaald. Controleer je verbinding.", friendlyWeatherError(IOException("socket closed")))
     }
 
     @Test fun unknownFailureUsesUsefulMessage() {
