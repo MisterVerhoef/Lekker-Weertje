@@ -414,6 +414,45 @@ class ForecastCacheTest {
         assertEquals("forecast_0.00000_0.00000_best", roundedNegativeZero)
     }
 
+
+    @Test
+    fun cacheKeyUsesUsDecimalFormattingRegardlessOfDeviceLocale() {
+        val originalLocale = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale.GERMANY)
+            assertEquals(
+                "forecast_52.09070_5.12140_best",
+                forecastCacheKey(52.0907, 5.1214, null)
+            )
+        } finally {
+            java.util.Locale.setDefault(originalLocale)
+        }
+    }
+
+    @Test
+    fun cacheKeyRoundsCoordinatesIntoStableFiveDecimalBuckets() {
+        assertEquals(
+            forecastCacheKey(12.345671, -7.654321, null),
+            forecastCacheKey(12.345674, -7.654324, null)
+        )
+        assertNotEquals(
+            forecastCacheKey(12.345674, -7.654324, null),
+            forecastCacheKey(12.345676, -7.654326, null)
+        )
+    }
+
+    @Test
+    fun cacheKeyKeepsDistinctNamedModelsSeparateAfterTrimming() {
+        assertNotEquals(
+            forecastCacheKey(52.0907, 5.1214, "icon_eu"),
+            forecastCacheKey(52.0907, 5.1214, "ncep_gfs_global")
+        )
+        assertEquals(
+            forecastCacheKey(52.0907, 5.1214, "ncep_gfs_global"),
+            forecastCacheKey(52.0907, 5.1214, " ncep_gfs_global ")
+        )
+    }
+
     @Test
     fun cacheReadDecodingRejectsUnexpectedPreferenceTypesAndAcceptsValidJson() {
         assertNull(parseCachedForecastPreference(42, nowMillis = 300L))
