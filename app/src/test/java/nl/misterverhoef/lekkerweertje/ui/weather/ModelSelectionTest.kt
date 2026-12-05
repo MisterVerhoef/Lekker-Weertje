@@ -82,4 +82,19 @@ class ModelSelectionTest {
         assertEquals(setOf("knmi", "ecmwf", "gfs"), result.selectedIds)
         assertEquals(false, result.requiresRepair)
     }
+
+    @Test fun enablingAlreadySelectedModelIsIdempotent() {
+        val selected = setOf("knmi", "icon")
+        assertEquals(selected, updateSelectedModelIds(selected, "icon", true, available))
+    }
+
+    @Test fun disablingUnknownModelLeavesValidSelectionUnchanged() {
+        val selected = setOf("knmi", "ecmwf")
+        assertEquals(selected, updateSelectedModelIds(selected, "retired", false, available))
+    }
+
+    @Test fun updatingSelectionWithEmptyCatalogAlwaysReturnsEmpty() {
+        assertEquals(emptySet<String>(), updateSelectedModelIds(setOf("knmi"), "knmi", false, emptySet()))
+        assertEquals(emptySet<String>(), updateSelectedModelIds(emptySet(), "unknown", true, emptySet()))
+    }
 }
