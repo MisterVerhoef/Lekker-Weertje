@@ -619,6 +619,34 @@ class ForecastCacheTest {
         assertTrue(hasUsableForecastData(zeroAccumulation))
     }
 
+    @Test
+    fun forecastCoordinateValidationRejectsNonFiniteLatitude() {
+        assertFalse(isValidForecastCoordinates(Double.NaN, 0.0))
+        assertFalse(isValidForecastCoordinates(Double.POSITIVE_INFINITY, 0.0))
+        assertFalse(isValidForecastCoordinates(Double.NEGATIVE_INFINITY, 0.0))
+    }
+
+    @Test
+    fun forecastCoordinateValidationRejectsNonFiniteLongitude() {
+        assertFalse(isValidForecastCoordinates(0.0, Double.NaN))
+        assertFalse(isValidForecastCoordinates(0.0, Double.POSITIVE_INFINITY))
+        assertFalse(isValidForecastCoordinates(0.0, Double.NEGATIVE_INFINITY))
+    }
+
+    @Test
+    fun forecastCoordinateValidationAcceptsEquatorAndPrimeMeridian() {
+        assertTrue(isValidForecastCoordinates(0.0, 0.0))
+        assertTrue(isValidForecastCoordinates(-0.0, -0.0))
+    }
+
+    @Test
+    fun forecastCoordinateValidationRejectsBothSidesOfEachGeographicLimit() {
+        assertFalse(isValidForecastCoordinates(-90.000001, 0.0))
+        assertFalse(isValidForecastCoordinates(90.000001, 0.0))
+        assertFalse(isValidForecastCoordinates(0.0, -180.000001))
+        assertFalse(isValidForecastCoordinates(0.0, 180.000001))
+    }
+
     private fun cacheEntry(savedAtMillis: Long): String {
         val forecast = ForecastResponse(
             current = CurrentWeather("2026-11-25T16:00", 12.4, null, null, null, null, null),
