@@ -848,6 +848,42 @@ class ForecastCacheTest {
         assertTrue(hasUsableForecastData(forecast))
     }
 
+
+    @Test
+    fun cacheParserRejectsNonObjectJsonRoots() {
+        listOf("null", "[]", "123", "\"forecast\"").forEach { json ->
+            assertNull("root=$json", parseCachedForecast(json, nowMillis = 1_000L))
+        }
+    }
+
+    @Test
+    fun cacheParserRejectsNonObjectForecastPayloads() {
+        val payloads = listOf("null", "[]", "\"weather\"", "123")
+        payloads.forEach { payload ->
+            assertNull(
+                "forecast=$payload",
+                parseCachedForecast("""{"forecast":$payload,"savedAtMillis":123}""", nowMillis = 1_000L)
+            )
+        }
+    }
+
+    @Test
+    fun cacheParserRejectsSavedAtMillisOutsideSignedLongRange() {
+        val usableForecast = """{"current":{"time":"2026-11-25T16:00","temperature_2m":12.4}}"""
+        assertNull(
+            parseCachedForecast(
+                """{"forecast":$usableForecast,"savedAtMillis":9223372036854775808}""",
+                nowMillis = 1_000L
+            )
+        )
+        assertNull(
+            parseCachedForecast(
+                """{"forecast":$usableForecast,"savedAtMillis":-9223372036854775809}""",
+                nowMillis = 1_000L
+            )
+        )
+    }
+
     private fun cacheEntry(savedAtMillis: Long): String {
         val forecast = ForecastResponse(
             current = CurrentWeather("2026-11-25T16:00", 12.4, null, null, null, null, null),
