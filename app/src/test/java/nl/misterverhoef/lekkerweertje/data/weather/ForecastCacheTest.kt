@@ -647,6 +647,100 @@ class ForecastCacheTest {
         assertFalse(isValidForecastCoordinates(0.0, 180.000001))
     }
 
+
+    @Test
+    fun cacheRejectsHourlyMeasurementsWithoutAValidMatchingTimestamp() {
+        val forecast = ForecastResponse(
+            current = null,
+            hourly = HourlyWeather(
+                time = emptyList(),
+                temperature = listOf(12.5),
+                precipitation = null,
+                precipitationProbability = null,
+                weatherCode = null,
+                windSpeed = null,
+                windDirection = null
+            ),
+            daily = null,
+            currentUnits = null,
+            hourlyUnits = null,
+            dailyUnits = null,
+            timezone = null
+        )
+
+        assertFalse(hasUsableForecastData(forecast))
+        assertNull(parseCachedForecast(Gson().toJson(CachedForecast(forecast, 123L)), nowMillis = 123L))
+    }
+
+    @Test
+    fun cacheRejectsDailyMeasurementsWithoutAValidMatchingDate() {
+        val forecast = ForecastResponse(
+            current = null,
+            hourly = null,
+            daily = DailyWeather(
+                time = listOf("2026-02-30"),
+                weatherCode = null,
+                maxTemperature = listOf(15.0),
+                minTemperature = null,
+                precipitationProbabilityMax = null,
+                precipitationSum = null
+            ),
+            currentUnits = null,
+            hourlyUnits = null,
+            dailyUnits = null,
+            timezone = null
+        )
+
+        assertFalse(hasUsableForecastData(forecast))
+        assertNull(parseCachedForecast(Gson().toJson(CachedForecast(forecast, 123L)), nowMillis = 123L))
+    }
+
+    @Test
+    fun cacheDoesNotTreatContradictoryDailyTemperaturePairAsUsableByItself() {
+        val forecast = ForecastResponse(
+            current = null,
+            hourly = null,
+            daily = DailyWeather(
+                time = listOf("2026-11-25"),
+                weatherCode = null,
+                maxTemperature = listOf(5.0),
+                minTemperature = listOf(8.0),
+                precipitationProbabilityMax = null,
+                precipitationSum = null
+            ),
+            currentUnits = null,
+            hourlyUnits = null,
+            dailyUnits = null,
+            timezone = null
+        )
+
+        assertFalse(hasUsableForecastData(forecast))
+        assertNull(parseCachedForecast(Gson().toJson(CachedForecast(forecast, 123L)), nowMillis = 123L))
+    }
+
+    @Test
+    fun cacheStillAcceptsValidDailyProbabilityWhenTemperaturePairIsContradictory() {
+        val forecast = ForecastResponse(
+            current = null,
+            hourly = null,
+            daily = DailyWeather(
+                time = listOf("2026-11-25"),
+                weatherCode = null,
+                maxTemperature = listOf(5.0),
+                minTemperature = listOf(8.0),
+                precipitationProbabilityMax = listOf(40),
+                precipitationSum = null
+            ),
+            currentUnits = null,
+            hourlyUnits = null,
+            dailyUnits = null,
+            timezone = null
+        )
+
+        assertTrue(hasUsableForecastData(forecast))
+        assertEquals(123L, parseCachedForecast(Gson().toJson(CachedForecast(forecast, 123L)), nowMillis = 123L)?.savedAtMillis)
+    }
+
     private fun cacheEntry(savedAtMillis: Long): String {
         val forecast = ForecastResponse(
             current = CurrentWeather("2026-11-25T16:00", 12.4, null, null, null, null, null),
