@@ -97,4 +97,23 @@ class ModelSelectionTest {
         assertEquals(emptySet<String>(), updateSelectedModelIds(setOf("knmi"), "knmi", false, emptySet()))
         assertEquals(emptySet<String>(), updateSelectedModelIds(emptySet(), "unknown", true, emptySet()))
     }
+
+    @Test fun partialPreferencesDefaultMissingModelsToEnabled() {
+        val result = readModelPreferenceSelection(mapOf("icon" to false), orderedAvailable)
+        assertEquals(setOf("knmi", "ecmwf", "gfs"), result.selectedIds)
+        assertEquals(false, result.requiresRepair)
+    }
+
+    @Test fun preferencesForRetiredModelsDoNotOverrideCurrentDefaults() {
+        val result = readModelPreferenceSelection(mapOf("retired-model" to false), orderedAvailable)
+        assertEquals(setOf("knmi", "icon", "ecmwf", "gfs"), result.selectedIds)
+        assertEquals(false, result.requiresRepair)
+    }
+
+    @Test fun emptyCatalogDoesNotFlagStalePreferenceAsMalformed() {
+        val result = readModelPreferenceSelection(mapOf("retired-model" to "broken"), emptyList())
+        assertEquals(emptySet<String>(), result.selectedIds)
+        assertEquals(false, result.requiresRepair)
+    }
+
 }
