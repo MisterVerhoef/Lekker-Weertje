@@ -114,12 +114,15 @@ internal fun forecastCacheKeysToEvict(
     nowMillis: Long = System.currentTimeMillis(),
     gson: Gson = Gson()
 ): Set<String> {
-    val validEntries = entries.mapNotNull { (key, value) ->
+    // This helper may receive the full preferences map in future callers. Never
+    // classify unrelated settings as malformed forecast entries or evict them.
+    val cacheEntries = entries.filterKeys { it.startsWith("forecast_") }
+    val validEntries = cacheEntries.mapNotNull { (key, value) ->
         (value as? String)?.let { parseCachedForecast(it, gson, nowMillis) }
             ?.let { key to it.savedAtMillis }
     }
     val validKeys = validEntries.map { it.first }.toSet()
-    val invalidKeys = entries.keys - validKeys
+    val invalidKeys = cacheEntries.keys - validKeys
     val retainedKeys = validEntries
         .sortedWith(compareByDescending<Pair<String, Long>> { it.second }.thenBy { it.first })
         .take(maxEntries.coerceAtLeast(0))

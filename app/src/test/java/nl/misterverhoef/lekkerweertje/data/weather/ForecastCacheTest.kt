@@ -884,6 +884,41 @@ class ForecastCacheTest {
         )
     }
 
+    @Test
+    fun cacheEvictionIgnoresUnrelatedPreferenceKeys() {
+        val entries: Map<String, Any?> = mapOf(
+            "theme" to "dark",
+            "last_location_label" to 42,
+            "forecast_valid" to cacheEntry(200L),
+            "forecast_corrupt" to "not json"
+        )
+
+        assertEquals(
+            setOf("forecast_corrupt"),
+            forecastCacheKeysToEvict(entries, maxEntries = 5, nowMillis = 300L)
+        )
+    }
+
+    @Test
+    fun unrelatedPreferencesDoNotConsumeForecastCacheCapacity() {
+        val entries: Map<String, Any?> = mapOf(
+            "settings_blob" to "not a forecast",
+            "forecast_older" to cacheEntry(100L),
+            "forecast_newer" to cacheEntry(200L)
+        )
+
+        assertEquals(
+            setOf("forecast_older"),
+            forecastCacheKeysToEvict(entries, maxEntries = 1, nowMillis = 300L)
+        )
+    }
+
+    @Test
+    fun mapContainingOnlyUnrelatedPreferencesProducesNoEvictions() {
+        val entries: Map<String, Any?> = mapOf("theme" to "dark", "onboarding_complete" to true)
+        assertTrue(forecastCacheKeysToEvict(entries, maxEntries = 0, nowMillis = 300L).isEmpty())
+    }
+
     private fun cacheEntry(savedAtMillis: Long): String {
         val forecast = ForecastResponse(
             current = CurrentWeather("2026-11-25T16:00", 12.4, null, null, null, null, null),
