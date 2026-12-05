@@ -73,4 +73,13 @@ class ModelSelectionTest {
         assertEquals(false, result.requiresRepair)
     }
 
+
+    @Test fun unknownPreferenceKeysAreIgnoredWithoutRepairingKnownValues() {
+        val result = readModelPreferenceSelection(
+            mapOf("knmi" to true, "icon" to false, "ecmwf" to true, "gfs" to true, "retired-model" to "invalid"),
+            orderedAvailable
+        )
+        assertEquals(setOf("knmi", "ecmwf", "gfs"), result.selectedIds)
+        assertEquals(false, result.requiresRepair)
+    }
 }
