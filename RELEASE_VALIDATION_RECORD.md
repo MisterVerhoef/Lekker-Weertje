@@ -9,6 +9,7 @@ Use one dated copy/section per candidate release. This is a human-observed test 
 - CI run URL and result:
 - Expected repository / branch / candidate commit SHA:
 - Selected workflow run number / run ID:
+- GitHub Actions artifact archive digest (if exposed; distinct from APK checksum):
 - Debug APK SHA-256 (verified after download):
 - Artifact provenance fields checked against GitHub run (repository, branch, commit, workflow, run number, run ID): Not run
 - Checksum verification (`sha256sum -c`): Not run
