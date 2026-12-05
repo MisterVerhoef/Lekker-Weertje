@@ -512,6 +512,37 @@ class ForecastCacheTest {
             forecastCacheKeysToEvict(entries, maxEntries = 1, nowMillis = 300L))
     }
 
+    @Test
+    fun cacheEvictionTieBreakIsIndependentOfMapInsertionOrder() {
+        val firstOrder = linkedMapOf(
+            "forecast_zeta" to cacheEntry(200L),
+            "forecast_alpha" to cacheEntry(200L),
+            "forecast_beta" to cacheEntry(200L)
+        )
+        val reverseOrder = linkedMapOf(
+            "forecast_beta" to cacheEntry(200L),
+            "forecast_alpha" to cacheEntry(200L),
+            "forecast_zeta" to cacheEntry(200L)
+        )
+
+        val expectedEvictions = setOf("forecast_beta", "forecast_zeta")
+        assertEquals(expectedEvictions, forecastCacheKeysToEvict(firstOrder, maxEntries = 1, nowMillis = 300L))
+        assertEquals(expectedEvictions, forecastCacheKeysToEvict(reverseOrder, maxEntries = 1, nowMillis = 300L))
+    }
+
+    @Test
+    fun cacheEvictionTreatsNegativeCapacityAsZero() {
+        val entries = mapOf(
+            "forecast_valid_a" to cacheEntry(100L),
+            "forecast_valid_b" to cacheEntry(200L)
+        )
+
+        assertEquals(
+            entries.keys,
+            forecastCacheKeysToEvict(entries, maxEntries = -1, nowMillis = 300L)
+        )
+    }
+
     private fun cacheEntry(savedAtMillis: Long): String {
         val forecast = ForecastResponse(
             current = CurrentWeather("2026-11-25T16:00", 12.4, null, null, null, null, null),
