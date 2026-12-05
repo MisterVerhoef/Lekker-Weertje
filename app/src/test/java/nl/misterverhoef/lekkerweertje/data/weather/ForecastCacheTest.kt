@@ -741,6 +741,77 @@ class ForecastCacheTest {
         assertEquals(123L, parseCachedForecast(Gson().toJson(CachedForecast(forecast, 123L)), nowMillis = 123L)?.savedAtMillis)
     }
 
+    @Test
+    fun cacheDoesNotPairHourlyMeasurementWithAnotherRowsValidTimestamp() {
+        val forecast = ForecastResponse(
+            current = null,
+            hourly = HourlyWeather(
+                time = listOf("2026-11-25T16:00", "not-a-timestamp"),
+                temperature = listOf(null, 12.5),
+                precipitation = null,
+                precipitationProbability = null,
+                weatherCode = null,
+                windSpeed = null,
+                windDirection = null
+            ),
+            daily = null,
+            currentUnits = null,
+            hourlyUnits = null,
+            dailyUnits = null,
+            timezone = null
+        )
+
+        assertFalse(hasUsableForecastData(forecast))
+        assertNull(parseCachedForecast(Gson().toJson(CachedForecast(forecast, 123L)), nowMillis = 123L))
+    }
+
+    @Test
+    fun cacheDoesNotPairDailyMeasurementWithAnotherRowsValidDate() {
+        val forecast = ForecastResponse(
+            current = null,
+            hourly = null,
+            daily = DailyWeather(
+                time = listOf("2026-02-28", "2026-02-30"),
+                weatherCode = null,
+                maxTemperature = listOf(null, 15.0),
+                minTemperature = null,
+                precipitationProbabilityMax = null,
+                precipitationSum = null
+            ),
+            currentUnits = null,
+            hourlyUnits = null,
+            dailyUnits = null,
+            timezone = null
+        )
+
+        assertFalse(hasUsableForecastData(forecast))
+        assertNull(parseCachedForecast(Gson().toJson(CachedForecast(forecast, 123L)), nowMillis = 123L))
+    }
+
+    @Test
+    fun cacheKeepsValidHourlyRowUsableWhenNeighboringTimestampIsMalformed() {
+        val forecast = ForecastResponse(
+            current = null,
+            hourly = HourlyWeather(
+                time = listOf("2026-11-25T16:00", "not-a-timestamp"),
+                temperature = listOf(12.5, 99.0),
+                precipitation = null,
+                precipitationProbability = null,
+                weatherCode = null,
+                windSpeed = null,
+                windDirection = null
+            ),
+            daily = null,
+            currentUnits = null,
+            hourlyUnits = null,
+            dailyUnits = null,
+            timezone = null
+        )
+
+        assertTrue(hasUsableForecastData(forecast))
+        assertEquals(123L, parseCachedForecast(Gson().toJson(CachedForecast(forecast, 123L)), nowMillis = 123L)?.savedAtMillis)
+    }
+
     private fun cacheEntry(savedAtMillis: Long): String {
         val forecast = ForecastResponse(
             current = CurrentWeather("2026-11-25T16:00", 12.4, null, null, null, null, null),
