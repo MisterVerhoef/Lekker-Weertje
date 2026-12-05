@@ -117,3 +117,28 @@ class ModelSelectionTest {
     }
 
 }
+
+    @Test fun explicitTruePreferencesPreserveAllModelsWithoutRepair() {
+        val result = readModelPreferenceSelection(
+            mapOf("knmi" to true, "icon" to true, "ecmwf" to true, "gfs" to true),
+            orderedAvailable
+        )
+        assertEquals(setOf("knmi", "icon", "ecmwf", "gfs"), result.selectedIds)
+        assertEquals(false, result.requiresRepair)
+    }
+
+    @Test fun explicitFalseAndMissingPreferencesKeepMissingModelsEnabled() {
+        val result = readModelPreferenceSelection(mapOf("knmi" to false, "ecmwf" to false), orderedAvailable)
+        assertEquals(setOf("icon", "gfs"), result.selectedIds)
+        assertEquals(false, result.requiresRepair)
+    }
+
+    @Test fun malformedPreferenceDefaultsThatModelToEnabledButKeepsValidOptOuts() {
+        val result = readModelPreferenceSelection(
+            mapOf("knmi" to false, "icon" to "off", "ecmwf" to true),
+            orderedAvailable
+        )
+        assertEquals(setOf("icon", "ecmwf", "gfs"), result.selectedIds)
+        assertEquals(true, result.requiresRepair)
+    }
+}
