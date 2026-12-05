@@ -8,7 +8,10 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Serialize same-ref builds without cancelling a run that is already executing.
+  # The monitor batches changes into one commit, so queued runs should be rare;
+  # preserving completed validation evidence is preferable to cancellation.
+  cancel-in-progress: false
 
 jobs:
   build:
