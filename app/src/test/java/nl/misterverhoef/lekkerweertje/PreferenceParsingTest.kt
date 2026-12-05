@@ -33,4 +33,20 @@ class PreferenceParsingTest {
             assertEquals(TemperatureUnit.Celsius, parseTemperatureUnitPreference(value))
         }
     }
+
+    @Test
+    fun whitespaceOnlyWindPreferenceFallsBackToBeaufort() {
+        assertEquals(WindUnit.Beaufort, parseWindUnitPreference("   \\t "))
+    }
+
+    @Test
+    fun whitespaceOnlyTemperaturePreferenceFallsBackToCelsius() {
+        assertEquals(TemperatureUnit.Celsius, parseTemperatureUnitPreference("   \\t "))
+    }
+
+    @Test
+    fun unsupportedDisplayAliasesDoNotSilentlyChangeStoredUnits() {
+        assertEquals(WindUnit.Beaufort, parseWindUnitPreference("km/h"))
+        assertEquals(TemperatureUnit.Celsius, parseTemperatureUnitPreference("fahrenheit"))
+    }
 }
