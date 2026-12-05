@@ -6,16 +6,20 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  # Serialize same-ref builds without cancelling a run that is already executing.
-  # The monitor batches changes into one commit, so queued runs should be rare;
-  # preserving completed validation evidence is preferable to cancellation.
+  # GitHub keeps at most one running and one pending run per concurrency group.
+  # With cancel-in-progress false, the active run is preserved, but a newer
+  # push may supersede an older pending run. Batch edits to avoid that churn.
   cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
