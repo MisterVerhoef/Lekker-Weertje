@@ -942,4 +942,78 @@ class ForecastCacheTest {
         assertFalse(isValidForecastCoordinates(90.1, 5.2))
         assertFalse(isValidForecastCoordinates(52.1, -180.1))
     }
+
+    @Test
+    fun cacheRejectsDailyPrecipitationProbabilityOutsideZeroToHundred() {
+        listOf(-1, 101).forEach { probability ->
+            val forecast = ForecastResponse(
+                current = null,
+                hourly = null,
+                daily = DailyWeather(
+                    time = listOf("2026-11-25"),
+                    weatherCode = null,
+                    maxTemperature = null,
+                    minTemperature = null,
+                    precipitationProbabilityMax = listOf(probability),
+                    precipitationSum = null
+                ),
+                currentUnits = null,
+                hourlyUnits = null,
+                dailyUnits = null,
+                timezone = null
+            )
+            assertFalse("probability=$probability", hasUsableForecastData(forecast))
+            assertNull(parseCachedForecast(Gson().toJson(CachedForecast(forecast, 123L)), nowMillis = 123L))
+        }
+    }
+
+    @Test
+    fun cacheRejectsNegativeOrNonFiniteDailyPrecipitationAccumulation() {
+        listOf(-0.01, Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY).forEach { amount ->
+            val forecast = ForecastResponse(
+                current = null,
+                hourly = null,
+                daily = DailyWeather(
+                    time = listOf("2026-11-25"),
+                    weatherCode = null,
+                    maxTemperature = null,
+                    minTemperature = null,
+                    precipitationProbabilityMax = null,
+                    precipitationSum = listOf(amount)
+                ),
+                currentUnits = null,
+                hourlyUnits = null,
+                dailyUnits = null,
+                timezone = null
+            )
+            assertFalse("amount=$amount", hasUsableForecastData(forecast))
+            val json = GsonBuilder().serializeSpecialFloatingPointValues()
+                .create().toJson(CachedForecast(forecast, 123L))
+            assertNull(parseCachedForecast(json, nowMillis = 123L))
+        }
+    }
+
+    @Test
+    fun cacheAcceptsFiniteNonNegativeDailyPrecipitationAccumulation() {
+        listOf(0.0, 0.1, 250.0).forEach { amount ->
+            val forecast = ForecastResponse(
+                current = null,
+                hourly = null,
+                daily = DailyWeather(
+                    time = listOf("2026-11-25"),
+                    weatherCode = null,
+                    maxTemperature = null,
+                    minTemperature = null,
+                    precipitationProbabilityMax = null,
+                    precipitationSum = listOf(amount)
+                ),
+                currentUnits = null,
+                hourlyUnits = null,
+                dailyUnits = null,
+                timezone = null
+            )
+            assertTrue("amount=$amount", hasUsableForecastData(forecast))
+        }
+    }
+
 }
