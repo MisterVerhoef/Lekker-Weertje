@@ -812,6 +812,42 @@ class ForecastCacheTest {
         assertEquals(123L, parseCachedForecast(Gson().toJson(CachedForecast(forecast, 123L)), nowMillis = 123L)?.savedAtMillis)
     }
 
+    @Test
+    fun cacheKeepsValidCurrentObservationWhenHourlyAndDailyRowsAreMalformed() {
+        val forecast = ForecastResponse(
+            current = CurrentWeather("2026-11-25T16:00", 12.5, null, null, null, null, null),
+            hourly = HourlyWeather(listOf("bad-time"), listOf(14.0), null, null, null, null, null),
+            daily = DailyWeather(listOf("2026-02-30"), null, listOf(15.0), null, null, null),
+            currentUnits = null, hourlyUnits = null, dailyUnits = null, timezone = null
+        )
+
+        assertTrue(hasUsableForecastData(forecast))
+    }
+
+    @Test
+    fun cacheKeepsValidHourlyObservationWhenCurrentAndDailyRowsAreMalformed() {
+        val forecast = ForecastResponse(
+            current = CurrentWeather("bad-time", 12.5, null, null, null, null, null),
+            hourly = HourlyWeather(listOf("2026-11-25T16:00"), listOf(14.0), null, null, null, null, null),
+            daily = DailyWeather(listOf("2026-02-30"), null, listOf(15.0), null, null, null),
+            currentUnits = null, hourlyUnits = null, dailyUnits = null, timezone = null
+        )
+
+        assertTrue(hasUsableForecastData(forecast))
+    }
+
+    @Test
+    fun cacheKeepsValidDailyObservationWhenCurrentAndHourlyRowsAreMalformed() {
+        val forecast = ForecastResponse(
+            current = CurrentWeather("bad-time", 12.5, null, null, null, null, null),
+            hourly = HourlyWeather(listOf("bad-time"), listOf(14.0), null, null, null, null, null),
+            daily = DailyWeather(listOf("2026-11-25"), null, null, null, null, listOf(0.0)),
+            currentUnits = null, hourlyUnits = null, dailyUnits = null, timezone = null
+        )
+
+        assertTrue(hasUsableForecastData(forecast))
+    }
+
     private fun cacheEntry(savedAtMillis: Long): String {
         val forecast = ForecastResponse(
             current = CurrentWeather("2026-11-25T16:00", 12.4, null, null, null, null, null),
