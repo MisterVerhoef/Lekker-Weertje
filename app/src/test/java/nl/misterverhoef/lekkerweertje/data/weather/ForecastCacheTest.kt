@@ -543,6 +543,82 @@ class ForecastCacheTest {
         )
     }
 
+    @Test
+    fun cacheAcceptsHourlyPrecipitationProbabilityAtBothValidBoundaries() {
+        val forecast = ForecastResponse(
+            current = null,
+            hourly = HourlyWeather(
+                time = listOf("2026-11-25T16:00", "2026-11-25T17:00"),
+                temperature = null,
+                precipitation = null,
+                precipitationProbability = listOf(0, 100),
+                weatherCode = null,
+                windSpeed = null,
+                windDirection = null
+            ),
+            daily = null,
+            currentUnits = null,
+            hourlyUnits = null,
+            dailyUnits = null,
+            timezone = "Europe/Amsterdam"
+        )
+
+        assertTrue(hasUsableForecastData(forecast))
+    }
+
+    @Test
+    fun cacheRejectsHourlyPrecipitationProbabilityOutsideZeroToHundred() {
+        listOf(-1, 101).forEach { probability ->
+            val forecast = ForecastResponse(
+                current = null,
+                hourly = HourlyWeather(
+                    time = listOf("2026-11-25T16:00"),
+                    temperature = null,
+                    precipitation = null,
+                    precipitationProbability = listOf(probability),
+                    weatherCode = null,
+                    windSpeed = null,
+                    windDirection = null
+                ),
+                daily = null,
+                currentUnits = null,
+                hourlyUnits = null,
+                dailyUnits = null,
+                timezone = null
+            )
+            assertFalse("probability=$probability", hasUsableForecastData(forecast))
+        }
+    }
+
+    @Test
+    fun cacheAcceptsDailyPrecipitationProbabilityAndZeroAccumulationAsUsableData() {
+        val probabilityOnly = ForecastResponse(
+            current = null,
+            hourly = null,
+            daily = DailyWeather(
+                time = listOf("2026-11-25"),
+                weatherCode = null,
+                maxTemperature = null,
+                minTemperature = null,
+                precipitationProbabilityMax = listOf(100),
+                precipitationSum = null
+            ),
+            currentUnits = null,
+            hourlyUnits = null,
+            dailyUnits = null,
+            timezone = null
+        )
+        val zeroAccumulation = probabilityOnly.copy(
+            daily = probabilityOnly.daily?.copy(
+                precipitationProbabilityMax = null,
+                precipitationSum = listOf(0.0)
+            )
+        )
+
+        assertTrue(hasUsableForecastData(probabilityOnly))
+        assertTrue(hasUsableForecastData(zeroAccumulation))
+    }
+
     private fun cacheEntry(savedAtMillis: Long): String {
         val forecast = ForecastResponse(
             current = CurrentWeather("2026-11-25T16:00", 12.4, null, null, null, null, null),
