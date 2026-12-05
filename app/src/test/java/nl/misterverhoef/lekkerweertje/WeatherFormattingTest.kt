@@ -173,4 +173,35 @@ class WeatherFormattingTest {
   }
  }
 
+
+ @Test fun compassSectorTransitionsCoverAllSixteenBoundaries() {
+  val transitions = listOf(
+   12 to "NNO", 34 to "NO", 57 to "ONO", 79 to "O",
+   102 to "OZO", 124 to "ZO", 147 to "ZZO", 169 to "Z",
+   192 to "ZZW", 214 to "ZW", 237 to "WZW", 259 to "W",
+   282 to "WNW", 304 to "NW", 327 to "NNW", 349 to "N"
+  )
+  transitions.forEach { (degree, expected) ->
+   assertEquals("at $degree degrees", expected, windDir(degree))
+  }
+ }
+
+ @Test fun compassSectorTransitionsKeepThePreviousDirectionBeforeEachBoundary() {
+  val transitions = listOf(
+   12 to "N", 34 to "NNO", 57 to "NO", 79 to "ONO",
+   102 to "O", 124 to "OZO", 147 to "ZO", 169 to "ZZO",
+   192 to "Z", 214 to "ZZW", 237 to "ZW", 259 to "WZW",
+   282 to "W", 304 to "WNW", 327 to "NW", 349 to "NNW"
+  )
+  transitions.forEach { (boundary, expected) ->
+   assertEquals("before $boundary degrees", expected, windDir(boundary - 1))
+  }
+ }
+
+ @Test fun compassDirectionIsInvariantUnderFullTurnsAndNegativeWraparound() {
+  listOf(-720, -360, 0, 360, 720).forEach { assertEquals("N", windDir(it)) }
+  listOf(-315, 45, 405, 765).forEach { assertEquals("NO", windDir(it)) }
+  listOf(-90, 270, 630).forEach { assertEquals("W", windDir(it)) }
+ }
+
 }
