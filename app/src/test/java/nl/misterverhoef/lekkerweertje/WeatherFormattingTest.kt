@@ -277,4 +277,32 @@ class WeatherFormattingTest {
   }
  }
 
+
+ @Test fun temperatureFormattingRoundsHalfValuesConsistently() {
+  assertEquals("13°C", formatTemp(12.5, TemperatureUnit.Celsius))
+  assertEquals("0°C", formatTemp(-0.5, TemperatureUnit.Celsius))
+  assertEquals("-13°C", formatTemp(-12.5, TemperatureUnit.Celsius))
+  assertEquals("33°F", formatTemp(0.5, TemperatureUnit.Fahrenheit))
+  assertEquals("32°F", formatTemp(-0.5, TemperatureUnit.Fahrenheit))
+ }
+
+ @Test fun fahrenheitConversionUsesCelsiusInputAndExpectedReferencePoints() {
+  assertEquals("32°F", formatTemp(0.0, TemperatureUnit.Fahrenheit))
+  assertEquals("50°F", formatTemp(10.0, TemperatureUnit.Fahrenheit))
+  assertEquals("68°F", formatTemp(20.0, TemperatureUnit.Fahrenheit))
+  assertEquals("86°F", formatTemp(30.0, TemperatureUnit.Fahrenheit))
+  assertEquals("-40°F", formatTemp(-40.0, TemperatureUnit.Fahrenheit))
+ }
+
+ @Test fun temperatureFormattingIncludesPlausibleInclusiveLimits() {
+  assertEquals("-100°C", formatTemp(-100.0, TemperatureUnit.Celsius))
+  assertEquals("100°C", formatTemp(100.0, TemperatureUnit.Celsius))
+  assertEquals("-148°F", formatTemp(-100.0, TemperatureUnit.Fahrenheit))
+  assertEquals("212°F", formatTemp(100.0, TemperatureUnit.Fahrenheit))
+ }
+
+ @Test fun temperatureFormattingDoesNotLeakNegativeZero() {
+  assertEquals("0°C", formatTemp(-0.0, TemperatureUnit.Celsius))
+  assertEquals("32°F", formatTemp(-0.0, TemperatureUnit.Fahrenheit))
+ }
 }
