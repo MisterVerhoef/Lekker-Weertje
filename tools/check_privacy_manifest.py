@@ -34,6 +34,16 @@ def missing_sensitive_exclusions(parent):
     return SENSITIVE_PREFS - excluded_paths(parent)
 
 
+def declared_permissions(manifest):
+    """Collect permission declarations across Android's supported manifest tags."""
+    tags = {"uses-permission", "uses-permission-sdk-23"}
+    return {
+        node.get(ANDROID + "name")
+        for node in manifest
+        if node.tag in tags
+    }
+
+
 def permission_drift(actual):
     return actual ^ EXPECTED_PERMISSIONS
 
@@ -44,10 +54,13 @@ def cleartext_enabled(application):
 
 def main():
     manifest = ET.parse(MANIFEST).getroot()
-    permissions = {
-        node.get(ANDROID + "name")
-        for node in manifest.findall("uses-permission")
-    }
+    declarations = [
+        node for node in manifest
+        if node.tag in {"uses-permission", "uses-permission-sdk-23"}
+    ]
+    if any(not node.get(ANDROID + "name") for node in declarations):
+        fail("permission declaration is missing android:name")
+    permissions = declared_permissions(manifest)
     drift = permission_drift(permissions)
     if drift:
         fail(f"permission allowlist drifted; differences {sorted(drift)}")
