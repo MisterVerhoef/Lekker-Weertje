@@ -36,7 +36,7 @@ class PreferenceParsingTest {
 
     @Test
     fun whitespaceOnlyWindPreferenceFallsBackToBeaufort() {
-        assertEquals(WindUnit.Beaufort, parseWindUnitPreference("   \\t "))
+        assertEquals(WindUnit.Beaufort, parseWindUnitPreference("   \t "))
     }
 
     @Test
