@@ -374,4 +374,41 @@ class WeatherFormattingTest {
   }
  }
 
+
+ @Test fun windSpeedFormattingIsMonotonicAcrossEverySupportedIntegerKmh() {
+  var previousKmh = -1
+  var previousMs = -1.0
+  var previousMph = -1.0
+  var previousBeaufort = -1
+  (0..500).forEach { kmh ->
+   val kmhText = formatWind(kmh.toDouble(), WindUnit.Kmh).removeSuffix(" km/u").toInt()
+   val msText = formatWind(kmh.toDouble(), WindUnit.Ms).removeSuffix(" m/s").replace(',', '.').toDouble()
+   val mphText = formatWind(kmh.toDouble(), WindUnit.Mph).removeSuffix(" mph").replace(',', '.').toDouble()
+   val bftText = formatWind(kmh.toDouble(), WindUnit.Beaufort).removePrefix("Bft ").toInt()
+   assertTrue("km/h must not decrease at $kmh", kmhText >= previousKmh)
+   assertTrue("m/s must not decrease at $kmh", msText >= previousMs)
+   assertTrue("mph must not decrease at $kmh", mphText >= previousMph)
+   assertTrue("Beaufort must not decrease at $kmh", bftText >= previousBeaufort)
+   previousKmh = kmhText; previousMs = msText; previousMph = mphText; previousBeaufort = bftText
+  }
+ }
+
+ @Test fun modelWindFormattingAcceptsEveryInclusiveSpeedAndRejectsOutsideRange() {
+  (0..500).forEach { speed ->
+   assertEquals("$speed km/u", formatModelWind(speed.toDouble(), null, WindUnit.Kmh))
+  }
+  assertEquals(null, formatModelWind(-0.001, null, WindUnit.Kmh))
+  assertEquals(null, formatModelWind(500.001, null, WindUnit.Kmh))
+  assertEquals(null, formatModelWind(Double.NEGATIVE_INFINITY, null, WindUnit.Kmh))
+ }
+
+ @Test fun beaufortWindFormattingUsesStableScaleAtAllOfficialThresholds() {
+  val thresholds = listOf(1.0 to 1, 6.0 to 2, 12.0 to 3, 20.0 to 4, 29.0 to 5,
+   39.0 to 6, 50.0 to 7, 62.0 to 8, 75.0 to 9, 89.0 to 10, 103.0 to 11, 118.0 to 12)
+  thresholds.forEach { (kmh, expected) ->
+   assertEquals("at $kmh km/h", "Bft $expected", formatWind(kmh, WindUnit.Beaufort))
+   if (kmh > 0) assertEquals("below $kmh km/h", "Bft ${expected - 1}", formatWind(kmh - 0.001, WindUnit.Beaufort))
+  }
+ }
+
 }
