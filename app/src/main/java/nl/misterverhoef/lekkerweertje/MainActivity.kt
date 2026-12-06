@@ -216,7 +216,7 @@ private fun Home(state: WeatherUiState, city: String, temperatureUnit: Temperatu
             Text("Geen verbinding · toont laatst opgeslagen weer", fontWeight = FontWeight.SemiBold)
             Text(state.error ?: "", color = muted, fontSize = 11.sp)
         }
-        Glass {
+        WeatherHero {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text("HET WEER NU", color = tint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -412,6 +412,22 @@ private fun SettingsPage(
         Glass { Text(body, color = muted) }
     }
 }
+@Composable private fun WeatherHero(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(28.dp))
+            .background(
+                Brush.linearGradient(
+                    listOf(Color(0xFF126A9A).copy(alpha = .42f), Color(0xFF082B4A).copy(alpha = .72f), Color(0xFF031B31).copy(alpha = .88f))
+                )
+            )
+            .border(1.dp, tint.copy(alpha = .34f), RoundedCornerShape(28.dp))
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+        content = content
+    )
+}
+
 @Composable private fun Glass(content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.verticalGradient(listOf(Color.White.copy(alpha=.14f),Color.White.copy(alpha=.06f)))).border(1.dp,edge,RoundedCornerShape(24.dp)).padding(15.dp), content=content)
 }
