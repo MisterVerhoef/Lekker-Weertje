@@ -31,7 +31,7 @@ class PrivacyManifestGuardTest(unittest.TestCase):
         )
         self.assertEqual(
             permission_drift(declared_permissions(root)),
-            {"android.permission.CAMERA"},
+            EXPECTED_PERMISSIONS | {"android.permission.CAMERA"},
         )
 
     def test_supported_permission_tags_are_collected(self):
