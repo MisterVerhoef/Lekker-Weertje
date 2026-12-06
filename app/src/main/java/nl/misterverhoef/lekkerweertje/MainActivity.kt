@@ -113,7 +113,7 @@ private fun WeatherApp() {
     LaunchedEffect(Unit) { vm.refresh() }
     MaterialTheme(colorScheme = darkColorScheme(primary = tint, background = ocean.last(), surface = ocean[1])) {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(ocean))) {
-            Scaffold(containerColor = Color.Transparent, bottomBar = {
+            Scaffold(containerColor = Color.Transparent, contentColor = Color.White, bottomBar = {
                 Surface(color = glass, shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, edge), modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                     NavigationBar(
                         containerColor = Color.Transparent,
@@ -155,7 +155,7 @@ private fun WeatherApp() {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(Icons.Default.LocationOn, null, tint = tint, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(5.dp)); Text(city, maxLines = 1); Text("  · zoek locatie", color = muted, fontSize = 11.sp)
+                            Spacer(Modifier.width(5.dp)); Text(city, modifier = Modifier.weight(1f), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis); Text(" · Zoek", color = muted, fontSize = 11.sp, maxLines = 1, softWrap = false)
                         }
                         IconButton(onClick = { requestLocation() }) {
                             Icon(Icons.Default.MyLocation, contentDescription = "Gebruik mijn huidige locatie", tint = tint)
