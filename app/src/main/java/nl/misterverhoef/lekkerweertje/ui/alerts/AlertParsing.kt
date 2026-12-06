@@ -9,7 +9,7 @@ import java.util.Locale
 import javax.xml.parsers.DocumentBuilderFactory
 import org.w3c.dom.Element
 
-private fun parseAlertInstant(raw: String): Instant? {
+private fun DocumentBuilderFactory.setFeatureIfSupported(name: String, value: Boolean) {\n    runCatching { setFeature(name, value) }\n}\n\nprivate fun parseAlertInstant(raw: String): Instant? {
     val value = raw.trim().takeIf { it.isNotEmpty() } ?: return null
     return runCatching { Instant.parse(value) }.getOrNull()
         ?: runCatching { OffsetDateTime.parse(value).toInstant() }.getOrNull()
@@ -157,12 +157,14 @@ internal object AlertParsing {
     fun parseFeed(xml: String, nowMillis: Long = System.currentTimeMillis()): List<WeatherAlert> {
         val factory = DocumentBuilderFactory.newInstance().apply {
             isNamespaceAware = true
-            setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-            setFeature("http://xml.org/sax/features/external-general-entities", false)
-            setFeature("http://xml.org/sax/features/external-parameter-entities", false)
-            setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
-            setXIncludeAware(false)
-            isExpandEntityReferences = false
+            // Android's XML parser varies by API/provider. Unsupported optional
+            // hardening features must not abort parsing an otherwise valid feed.
+            setFeatureIfSupported("http://apache.org/xml/features/disallow-doctype-decl", true)
+            setFeatureIfSupported("http://xml.org/sax/features/external-general-entities", false)
+            setFeatureIfSupported("http://xml.org/sax/features/external-parameter-entities", false)
+            setFeatureIfSupported("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
+            runCatching { setXIncludeAware(false) }
+            runCatching { isExpandEntityReferences = false }
         }
         val document = factory.newDocumentBuilder().parse(org.xml.sax.InputSource(java.io.StringReader(xml)))
         val entries = document.getElementsByTagNameNS("*", "entry")
