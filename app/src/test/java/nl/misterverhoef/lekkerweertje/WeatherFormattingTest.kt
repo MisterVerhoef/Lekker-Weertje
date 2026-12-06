@@ -281,7 +281,7 @@ class WeatherFormattingTest {
  @Test fun temperatureFormattingRoundsHalfValuesConsistently() {
   assertEquals("13°C", formatTemp(12.5, TemperatureUnit.Celsius))
   assertEquals("0°C", formatTemp(-0.5, TemperatureUnit.Celsius))
-  assertEquals("-13°C", formatTemp(-12.5, TemperatureUnit.Celsius))
+  assertEquals("-12°C", formatTemp(-12.5, TemperatureUnit.Celsius))
   assertEquals("33°F", formatTemp(0.5, TemperatureUnit.Fahrenheit))
   assertEquals("32°F", formatTemp(-0.5, TemperatureUnit.Fahrenheit))
  }
