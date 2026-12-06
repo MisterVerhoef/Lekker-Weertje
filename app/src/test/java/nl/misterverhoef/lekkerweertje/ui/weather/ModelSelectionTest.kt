@@ -73,7 +73,6 @@ class ModelSelectionTest {
         assertEquals(false, result.requiresRepair)
     }
 
-
     @Test fun unknownPreferenceKeysAreIgnoredWithoutRepairingKnownValues() {
         val result = readModelPreferenceSelection(
             mapOf("knmi" to true, "icon" to false, "ecmwf" to true, "gfs" to true, "retired-model" to "invalid"),
@@ -116,7 +115,6 @@ class ModelSelectionTest {
         assertEquals(false, result.requiresRepair)
     }
 
-
     @Test fun explicitTruePreferencesPreserveAllModelsWithoutRepair() {
         val result = readModelPreferenceSelection(
             mapOf("knmi" to true, "icon" to true, "ecmwf" to true, "gfs" to true),
@@ -139,5 +137,22 @@ class ModelSelectionTest {
         )
         assertEquals(setOf("icon", "ecmwf", "gfs"), result.selectedIds)
         assertEquals(true, result.requiresRepair)
+    }
+
+    @Test fun normalizationDropsRetiredIdsButPreservesEveryValidChoice() {
+        assertEquals(setOf("icon", "ecmwf"), normalizeSelectedModelIds(setOf("retired", "icon", "ecmwf"), orderedAvailable))
+    }
+
+    @Test fun enablingModelAlsoRemovesStaleIdsFromPersistedSelection() {
+        assertEquals(setOf("knmi", "gfs"), updateSelectedModelIds(setOf("knmi", "retired"), "gfs", true, available))
+    }
+
+    @Test fun disablingUnselectedModelDoesNotAlterCurrentSelection() {
+        val selected = setOf("knmi", "gfs")
+        assertEquals(selected, updateSelectedModelIds(selected, "icon", false, available))
+    }
+
+    @Test fun disablingOneOfSeveralValidModelsDropsStaleIdsAndKeepsRemainingModels() {
+        assertEquals(setOf("ecmwf", "gfs"), updateSelectedModelIds(setOf("knmi", "ecmwf", "gfs", "retired"), "knmi", false, available))
     }
 }
