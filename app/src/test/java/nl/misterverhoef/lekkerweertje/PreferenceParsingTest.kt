@@ -45,6 +45,28 @@ class PreferenceParsingTest {
     }
 
     @Test
+    fun everyPersistedWindEnumNameRoundTrips() {
+        WindUnit.entries.forEach { unit ->
+            assertEquals(unit, parseWindUnitPreference(unit.name))
+        }
+    }
+
+    @Test
+    fun validWindEnumNamesAllowSurroundingWhitespace() {
+        WindUnit.entries.forEach { unit ->
+            assertEquals(unit, parseWindUnitPreference("  ${unit.name}  "))
+        }
+    }
+
+    @Test
+    fun temperaturePreferenceOnlyAcceptsSingleLetterPersistedValues() {
+        assertEquals(TemperatureUnit.Fahrenheit, parseTemperatureUnitPreference("F"))
+        assertEquals(TemperatureUnit.Celsius, parseTemperatureUnitPreference("C"))
+        assertEquals(TemperatureUnit.Celsius, parseTemperatureUnitPreference("°C"))
+        assertEquals(TemperatureUnit.Celsius, parseTemperatureUnitPreference("°F"))
+    }
+
+    @Test
     fun unsupportedDisplayAliasesDoNotSilentlyChangeStoredUnits() {
         assertEquals(WindUnit.Beaufort, parseWindUnitPreference("km/h"))
         assertEquals(TemperatureUnit.Celsius, parseTemperatureUnitPreference("fahrenheit"))
