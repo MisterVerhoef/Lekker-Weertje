@@ -328,7 +328,6 @@ class WeatherFormattingTest {
   assertEquals("—", formatWind(500.01, WindUnit.Beaufort))
  }
 
-}
 
  @Test fun precipitationProbabilityFormattingPreservesEveryValidPercentage() {
   (0..100).forEach { percent ->
@@ -348,3 +347,5 @@ class WeatherFormattingTest {
    assertEquals("—", formatRelativeHumidity(invalid))
   }
  }
+
+}
