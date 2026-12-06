@@ -30,35 +30,53 @@ def excluded_paths(parent):
     }
 
 
-manifest = ET.parse(MANIFEST).getroot()
-permissions = {
-    node.get(ANDROID + "name")
-    for node in manifest.findall("uses-permission")
-}
-if permissions != EXPECTED_PERMISSIONS:
-    fail(f"permission allowlist drifted; found {sorted(permissions)}")
-app = manifest.find("application")
-if app is None:
-    fail("application element missing")
-if app.get(ANDROID + "allowBackup") != "true":
-    fail("backup behavior must remain explicitly configured")
-if app.get(ANDROID + "fullBackupContent") != "@xml/backup_rules":
-    fail("fullBackupContent must reference backup_rules")
-if app.get(ANDROID + "dataExtractionRules") != "@xml/data_extraction_rules":
-    fail("dataExtractionRules must reference data_extraction_rules")
-if app.get(ANDROID + "usesCleartextTraffic", "false").lower() == "true":
-    fail("cleartext HTTP must not be enabled")
+def missing_sensitive_exclusions(parent):
+    return SENSITIVE_PREFS - excluded_paths(parent)
 
-full = ET.parse(FULL_BACKUP).getroot()
-if not SENSITIVE_PREFS.issubset(excluded_paths(full)):
-    fail("legacy full backup must exclude saved locations and coordinate forecast cache")
 
-rules = ET.parse(EXTRACTION).getroot()
-for section_name in ("cloud-backup", "device-transfer"):
-    section = rules.find(section_name)
-    if section is None:
-        fail(f"{section_name} rules missing")
-    if not SENSITIVE_PREFS.issubset(excluded_paths(section)):
-        fail(f"{section_name} must exclude saved locations and coordinate forecast cache")
+def permission_drift(actual):
+    return actual ^ EXPECTED_PERMISSIONS
 
-print("Privacy manifest checks passed: permission allowlist, HTTPS-only policy, and backup exclusions.")
+
+def cleartext_enabled(application):
+    return application.get(ANDROID + "usesCleartextTraffic", "false").lower() == "true"
+
+
+def main():
+    manifest = ET.parse(MANIFEST).getroot()
+    permissions = {
+        node.get(ANDROID + "name")
+        for node in manifest.findall("uses-permission")
+    }
+    drift = permission_drift(permissions)
+    if drift:
+        fail(f"permission allowlist drifted; differences {sorted(drift)}")
+    app = manifest.find("application")
+    if app is None:
+        fail("application element missing")
+    if app.get(ANDROID + "allowBackup") != "true":
+        fail("backup behavior must remain explicitly configured")
+    if app.get(ANDROID + "fullBackupContent") != "@xml/backup_rules":
+        fail("fullBackupContent must reference backup_rules")
+    if app.get(ANDROID + "dataExtractionRules") != "@xml/data_extraction_rules":
+        fail("dataExtractionRules must reference data_extraction_rules")
+    if cleartext_enabled(app):
+        fail("cleartext HTTP must not be enabled")
+
+    full = ET.parse(FULL_BACKUP).getroot()
+    if missing_sensitive_exclusions(full):
+        fail("legacy full backup must exclude saved locations and coordinate forecast cache")
+
+    rules = ET.parse(EXTRACTION).getroot()
+    for section_name in ("cloud-backup", "device-transfer"):
+        section = rules.find(section_name)
+        if section is None:
+            fail(f"{section_name} rules missing")
+        if missing_sensitive_exclusions(section):
+            fail(f"{section_name} must exclude saved locations and coordinate forecast cache")
+
+    print("Privacy manifest checks passed: permission allowlist, HTTPS-only policy, and backup exclusions.")
+
+
+if __name__ == "__main__":
+    main()
