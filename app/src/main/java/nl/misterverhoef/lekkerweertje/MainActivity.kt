@@ -41,6 +41,7 @@ import nl.misterverhoef.lekkerweertje.ui.weather.HourlyPrecipitationComparisonCh
 import nl.misterverhoef.lekkerweertje.ui.weather.HourlyWindComparisonChart
 import nl.misterverhoef.lekkerweertje.ui.weather.formatCurrentPrecipitation
 import nl.misterverhoef.lekkerweertje.ui.radar.RadarScreen
+import nl.misterverhoef.lekkerweertje.ui.radar.RadarPreviewCard
 import nl.misterverhoef.lekkerweertje.ui.alerts.AlertsScreen
 
 class MainActivity : ComponentActivity() {
@@ -173,7 +174,7 @@ private fun WeatherApp() {
                         onDismiss = { showLocationPicker = false }
                     )
                     when(tab) {
-                        Tab.Weather -> Home(state, city, temperatureUnit, windUnit, onRefresh = { vm.refresh(label = city) })
+                        Tab.Weather -> Home(state, city, temperatureUnit, windUnit, onRefresh = { vm.refresh(label = city) }, onOpenRadar = { tab = Tab.Radar })
                         Tab.Models -> ModelsPage(state.models, state.modelsLoading, temperatureUnit == TemperatureUnit.Fahrenheit, windUnit, vm::setModelEnabled, vm::refreshSelectedModels)
                         Tab.Radar -> RadarScreen()
                         Tab.Alerts -> AlertsScreen()
@@ -191,7 +192,7 @@ private fun WeatherApp() {
 }
 
 @Composable
-private fun Home(state: WeatherUiState, city: String, temperatureUnit: TemperatureUnit, windUnit: WindUnit, onRefresh: () -> Unit) {
+private fun Home(state: WeatherUiState, city: String, temperatureUnit: TemperatureUnit, windUnit: WindUnit, onRefresh: () -> Unit, onOpenRadar: () -> Unit) {
     val c = state.forecast?.current
     val h = state.forecast?.hourly
     val d = state.forecast?.daily
@@ -215,15 +216,19 @@ private fun Home(state: WeatherUiState, city: String, temperatureUnit: Temperatu
             Text("Geen verbinding · toont laatst opgeslagen weer", fontWeight = FontWeight.SemiBold)
             Text(state.error ?: "", color = muted, fontSize = 11.sp)
         }
-        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(temp, fontSize = 82.sp, fontWeight = FontWeight.Light)
-                Text("Voelt als $feels", color = muted, fontSize = 17.sp)
-                Text(desc, fontSize = 20.sp, fontWeight = FontWeight.Medium)
-                Text("Max $high   Min $low", color = muted)
+        Glass {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("HET WEER NU", color = tint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(temp, fontSize = 76.sp, fontWeight = FontWeight.Light, lineHeight = 78.sp)
+                    Text(desc, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Voelt als $feels", color = muted, fontSize = 14.sp)
+                    Text("↑ $high   ·   ↓ $low", color = muted, fontSize = 13.sp)
+                }
+                Text(wmoEmoji(c?.weatherCode), fontSize = 78.sp)
             }
-            Text(wmoEmoji(c?.weatherCode), fontSize = 75.sp)
         }
+        RadarPreviewCard(onOpenRadar = onOpenRadar)
         Glass {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {

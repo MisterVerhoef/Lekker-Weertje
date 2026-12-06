@@ -61,7 +61,7 @@ fun RadarScreen(viewModel: RadarViewModel = viewModel()) {
     var playing by remember { mutableStateOf(false) }
     var sliderValue by remember(state.frameIndex) { mutableFloatStateOf(state.frameIndex.toFloat()) }
 
-    LaunchedEffect(Unit) { viewModel.refresh() }
+    LaunchedEffect(Unit) { if (state.image == null && !state.loading) viewModel.refresh() }
     LaunchedEffect(playing, state.frames.size, state.frameIndex) {
         if (playing && state.frames.size > 1) {
             delay(1_500)
@@ -176,6 +176,56 @@ fun RadarScreen(viewModel: RadarViewModel = viewModel()) {
             )
         }
         Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+fun RadarPreviewCard(onOpenRadar: () -> Unit, viewModel: RadarViewModel = viewModel()) {
+    val state by viewModel.state.collectAsState()
+    LaunchedEffect(Unit) {
+        if (state.image == null && !state.loading) viewModel.refresh()
+    }
+    RadarCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Neerslagkaart", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text("KNMI radar · korte-termijnverwachting", color = radarMuted, fontSize = 12.sp)
+            }
+            TextButton(onClick = onOpenRadar) { Text("Bekijk radar", color = radarTint) }
+        }
+        if (state.image != null) {
+            Box(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                    .background(Color(0xFF061B2B)).border(1.dp, radarBorder, RoundedCornerShape(18.dp))
+            ) {
+                RadarImage(state.image!!)
+                Text(
+                    "KNMI · ${state.frames.getOrNull(state.frameIndex) ?: "Actueel"}",
+                    Modifier.align(Alignment.BottomStart).padding(10.dp)
+                        .clip(RoundedCornerShape(10.dp)).background(Color(0xCC061B2B)).padding(horizontal = 10.dp, vertical = 6.dp),
+                    color = Color.White, fontSize = 11.sp
+                )
+            }
+        } else {
+            Box(
+                Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(18.dp))
+                    .background(Color(0xFF061B2B)),
+                contentAlignment = Alignment.Center
+            ) {
+                if (state.loading) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CircularProgressIndicator(color = radarTint)
+                        Text("Neerslagkaart laden…", color = radarMuted, fontSize = 12.sp)
+                    }
+                } else {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(state.error ?: "Radar tijdelijk niet beschikbaar", color = radarMuted, fontSize = 12.sp)
+                        TextButton(onClick = { viewModel.refresh() }) { Text("Opnieuw proberen", color = radarTint) }
+                    }
+                }
+            }
+        }
+        Text("Neerslagbeeld voor Nederland en omgeving · bron KNMI", color = radarMuted, fontSize = 11.sp)
     }
 }
 
