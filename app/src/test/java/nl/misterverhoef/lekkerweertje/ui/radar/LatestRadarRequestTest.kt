@@ -5,6 +5,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LatestRadarRequestTest {
+    @Test fun radarStateStartsIdleSoScreenCanTriggerInitialFetch() {
+        assertFalse(RadarUiState().loading)
+        assertNull(RadarUiState().image)
+    }
+
     @Test
     fun newerRequestInvalidatesOlderRequest() {
         val tracker = LatestRadarRequest()

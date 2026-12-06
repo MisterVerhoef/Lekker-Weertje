@@ -14,7 +14,7 @@ import nl.misterverhoef.lekkerweertje.data.radar.RadarConfig
 import nl.misterverhoef.lekkerweertje.data.radar.RadarRepository
 
 data class RadarUiState(
-    val loading: Boolean = true,
+    val loading: Boolean = false,
     val image: ImageBitmap? = null,
     val error: String? = null,
     val layerTitle: String = "KNMI radar",

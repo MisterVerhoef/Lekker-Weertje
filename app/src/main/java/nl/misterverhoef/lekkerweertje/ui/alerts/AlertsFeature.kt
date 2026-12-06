@@ -43,7 +43,7 @@ data class WeatherAlert(val id:String,val title:String,val event:String,val area
 private val countries=listOf(AlertCountry("NL","Nederland","netherlands"),AlertCountry("BE","België","belgium"),AlertCountry("DE","Duitsland","germany"))
 
 private class AlertRepository {
- private val client=OkHttpClient()
+ private val client=OkHttpClient.Builder().connectTimeout(12,java.util.concurrent.TimeUnit.SECONDS).readTimeout(20,java.util.concurrent.TimeUnit.SECONDS).writeTimeout(20,java.util.concurrent.TimeUnit.SECONDS).build()
  suspend fun fetch(c:AlertCountry)=withContext(Dispatchers.IO){
   val request=Request.Builder().url("https://feeds.meteoalarm.org/feeds/meteoalarm-legacy-atom-"+c.slug).header("User-Agent","LekkerWeertje-Android/0.2").build()
   client.newCall(request).execute().use { response ->

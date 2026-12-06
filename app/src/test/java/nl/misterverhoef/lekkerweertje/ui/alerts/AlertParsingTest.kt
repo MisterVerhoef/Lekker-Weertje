@@ -206,7 +206,7 @@ class AlertParsingTest {
         val feed = """
             <feed xmlns="http://www.w3.org/2005/Atom" xmlns:cap="urn:oasis:names:tc:emergency:cap:1.2">
               <entry>
-                <title>Storm warning</title><cap:identifier>id-123</cap:identifier>
+                <title>Atom summary</title><cap:headline>CAP official headline</cap:headline><cap:identifier>id-123</cap:identifier>
                 <cap:event>Thunderstorms</cap:event><cap:severity>Severe</cap:severity>
                 <cap:certainty>Likely</cap:certainty><cap:urgency>Expected</cap:urgency>
                 <cap:areadesc>Utrecht</cap:areadesc><cap:description>Heavy rain</cap:description>
@@ -220,7 +220,7 @@ class AlertParsingTest {
         assertEquals(1, parsed.size)
         val item = parsed.single()
         assertEquals("id-123", item.id)
-        assertEquals("Storm warning", item.title)
+        assertEquals("CAP official headline", item.title)
         assertEquals("Thunderstorms", item.event)
         assertEquals("Severe", item.severity)
         assertEquals("Utrecht", item.area)

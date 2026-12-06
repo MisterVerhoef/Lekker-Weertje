@@ -186,7 +186,7 @@ internal object AlertParsing {
                     }
                 }
             }
-            val title = fields["title"].orEmpty()
+            val title = fields["headline"]?.takeIf { it.isNotBlank() } ?: fields["title"].orEmpty()
             val severity = fields["severity"].orEmpty()
             if (title.isNotBlank() && severityRank(severity) > 0) {
                 alerts += WeatherAlert(
