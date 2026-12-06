@@ -116,7 +116,6 @@ class ModelSelectionTest {
         assertEquals(false, result.requiresRepair)
     }
 
-}
 
     @Test fun explicitTruePreferencesPreserveAllModelsWithoutRepair() {
         val result = readModelPreferenceSelection(
