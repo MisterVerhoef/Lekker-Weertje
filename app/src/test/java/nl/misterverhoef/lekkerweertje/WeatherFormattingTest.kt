@@ -348,4 +348,29 @@ class WeatherFormattingTest {
   }
  }
 
+ 
+ @Test fun everyIntegerCelsiusValueWithinSupportedRangeFormatsWithoutLoss() {
+  (-100..100).forEach { celsius ->
+   assertEquals("$celsius°C", formatTemp(celsius.toDouble(), TemperatureUnit.Celsius))
+  }
+ }
+
+ @Test fun fahrenheitConversionIsMonotonicAcrossTheSupportedCelsiusRange() {
+  var previous = Int.MIN_VALUE
+  (-100..100).forEach { celsius ->
+   val rendered = formatTemp(celsius.toDouble(), TemperatureUnit.Fahrenheit)
+   val fahrenheit = rendered.removeSuffix("°F").toInt()
+   assertTrue("Fahrenheit should not decrease at $celsius°C", fahrenheit >= previous)
+   assertEquals(((celsius * 9.0 / 5.0) + 32.0).roundToInt(), fahrenheit)
+   previous = fahrenheit
+  }
+ }
+
+ @Test fun allNonFiniteTemperatureInputsRenderAsMissingForBothUnits() {
+  listOf(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY).forEach { invalid ->
+   assertEquals("—", formatTemp(invalid, TemperatureUnit.Celsius))
+   assertEquals("—", formatTemp(invalid, TemperatureUnit.Fahrenheit))
+  }
+ }
+
 }
