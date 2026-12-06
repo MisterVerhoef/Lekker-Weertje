@@ -329,3 +329,22 @@ class WeatherFormattingTest {
  }
 
 }
+
+ @Test fun precipitationProbabilityFormattingPreservesEveryValidPercentage() {
+  (0..100).forEach { percent ->
+   assertEquals("$percent%", formatPrecipitationProbability(percent))
+  }
+ }
+
+ @Test fun relativeHumidityFormattingPreservesEveryValidPercentage() {
+  (0..100).forEach { percent ->
+   assertEquals("$percent%", formatRelativeHumidity(percent))
+  }
+ }
+
+ @Test fun percentageFormattersRejectIntegerOverflowSentinels() {
+  listOf(Int.MIN_VALUE, -1, 101, Int.MAX_VALUE).forEach { invalid ->
+   assertEquals("—", formatPrecipitationProbability(invalid))
+   assertEquals("—", formatRelativeHumidity(invalid))
+  }
+ }
