@@ -9,7 +9,11 @@ import java.util.Locale
 import javax.xml.parsers.DocumentBuilderFactory
 import org.w3c.dom.Element
 
-private fun DocumentBuilderFactory.setFeatureIfSupported(name: String, value: Boolean) {\n    runCatching { setFeature(name, value) }\n}\n\nprivate fun parseAlertInstant(raw: String): Instant? {
+private fun DocumentBuilderFactory.setFeatureIfSupported(name: String, value: Boolean) {
+    runCatching { setFeature(name, value) }
+}
+
+private fun parseAlertInstant(raw: String): Instant? {
     val value = raw.trim().takeIf { it.isNotEmpty() } ?: return null
     return runCatching { Instant.parse(value) }.getOrNull()
         ?: runCatching { OffsetDateTime.parse(value).toInstant() }.getOrNull()
