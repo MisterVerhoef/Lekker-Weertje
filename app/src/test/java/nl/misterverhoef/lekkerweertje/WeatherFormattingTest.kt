@@ -240,4 +240,41 @@ class WeatherFormattingTest {
   assertEquals(expected, accepted)
  }
 
+
+ @Test fun everyWmoLabelGroupMapsToItsExpectedDutchDescription() {
+  val labels = mapOf(
+   0 to "Helder", 1 to "Overwegend helder", 2 to "Half bewolkt", 3 to "Bewolkt",
+   45 to "Mist", 48 to "Mist", 51 to "Motregen", 53 to "Motregen", 55 to "Motregen",
+   56 to "IJzelmotregen", 57 to "IJzelmotregen", 61 to "Regen", 63 to "Regen", 65 to "Regen",
+   66 to "IJzel", 67 to "IJzel", 71 to "Sneeuw", 73 to "Sneeuw", 75 to "Sneeuw", 77 to "Sneeuw",
+   80 to "Regenbuien", 81 to "Regenbuien", 82 to "Regenbuien", 85 to "Sneeuwbuien", 86 to "Sneeuwbuien",
+   95 to "Onweer", 96 to "Onweer", 99 to "Onweer"
+  )
+  labels.forEach { (code, expected) -> assertEquals("WMO $code", expected, wmoText(code)) }
+ }
+
+ @Test fun everyWmoCodeGroupUsesItsExpectedWeatherIcon() {
+  val icons = mapOf(
+   "☀️" to listOf(0), "🌤️" to listOf(1, 2), "☁️" to listOf(3), "🌫️" to listOf(45, 48),
+   "🌦️" to listOf(51, 53, 55, 56, 57), "🌧️" to listOf(61, 63, 65, 66, 67, 80, 81, 82),
+   "🌨️" to listOf(71, 73, 75, 77, 85, 86), "⛈️" to listOf(95, 96, 99)
+  )
+  icons.forEach { (expected, codes) -> codes.forEach { assertEquals("WMO $it", expected, wmoEmoji(it)) } }
+ }
+
+ @Test fun nullableAndExtremeWmoInputsAlwaysUseNeutralFallback() {
+  listOf(null, Int.MIN_VALUE, -1, 4, 50, 87, 100, Int.MAX_VALUE).forEach { code ->
+   assertEquals("Weer", wmoText(code))
+   assertEquals("🌡️", wmoEmoji(code))
+  }
+ }
+
+ @Test fun validWmoCodesNeverProduceNeutralFallbacks() {
+  val valid = listOf(0, 1, 2, 3, 45, 48, 51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 71, 73, 75, 77, 80, 81, 82, 85, 86, 95, 96, 99)
+  valid.forEach {
+   assertTrue("WMO $it unexpectedly has generic label", wmoText(it) != "Weer")
+   assertTrue("WMO $it unexpectedly has generic icon", wmoEmoji(it) != "🌡️")
+  }
+ }
+
 }
