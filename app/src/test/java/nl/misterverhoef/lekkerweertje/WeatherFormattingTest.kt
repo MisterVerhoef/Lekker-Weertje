@@ -305,4 +305,27 @@ class WeatherFormattingTest {
   assertEquals("0°C", formatTemp(-0.0, TemperatureUnit.Celsius))
   assertEquals("32°F", formatTemp(-0.0, TemperatureUnit.Fahrenheit))
  }
+
+ @Test fun windConversionsMatchKnownReferenceSpeeds() {
+  assertEquals("36 km/u", formatWind(36.0, WindUnit.Kmh))
+  assertEquals("10.0 m/s", formatWind(36.0, WindUnit.Ms))
+  assertEquals("22.4 mph", formatWind(36.0, WindUnit.Mph))
+  assertEquals("Bft 5", formatWind(36.0, WindUnit.Beaufort))
+ }
+
+ @Test fun roundedWindDisplayChangesAtHalfUnitBoundaries() {
+  assertEquals("1 km/u", formatWind(0.5, WindUnit.Kmh))
+  assertEquals("0 km/u", formatWind(0.49, WindUnit.Kmh))
+  assertEquals("1.0 m/s", formatWind(3.42, WindUnit.Ms))
+  assertEquals("0.9 m/s", formatWind(3.24, WindUnit.Ms))
+ }
+
+ @Test fun maximumPlausibleWindSpeedFormatsAcrossAllUnits() {
+  assertEquals("500 km/u", formatWind(500.0, WindUnit.Kmh))
+  assertEquals("138.9 m/s", formatWind(500.0, WindUnit.Ms))
+  assertEquals("310.7 mph", formatWind(500.0, WindUnit.Mph))
+  assertEquals("Bft 12", formatWind(500.0, WindUnit.Beaufort))
+  assertEquals("—", formatWind(500.01, WindUnit.Beaufort))
+ }
+
 }
