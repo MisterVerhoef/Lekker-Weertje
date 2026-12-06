@@ -204,4 +204,40 @@ class WeatherFormattingTest {
   listOf(-90, 270, 630).forEach { assertEquals("W", windDir(it)) }
  }
 
+
+ @Test fun everySupportedWmoCodeHasAnExplicitLabelAndIcon() {
+  val supported = listOf(
+   0, 1, 2, 3, 45, 48, 51, 53, 55, 56, 57, 61, 63, 65, 66, 67,
+   71, 73, 75, 77, 80, 81, 82, 85, 86, 95, 96, 99
+  )
+  supported.forEach { code ->
+   assertTrue("WMO $code should be valid", isValidWmoWeatherCode(code))
+   assertTrue("WMO $code needs a specific label", wmoText(code) != "Weer")
+   assertTrue("WMO $code needs a specific icon", wmoEmoji(code) != "🌡️")
+  }
+ }
+
+ @Test fun unsupportedWmoCodesUseNeutralFallbacks() {
+  val unsupported = (-5..105).filterNot {
+   it in listOf(
+    0, 1, 2, 3, 45, 48, 51, 53, 55, 56, 57, 61, 63, 65, 66, 67,
+    71, 73, 75, 77, 80, 81, 82, 85, 86, 95, 96, 99
+   )
+  }
+  unsupported.forEach { code ->
+   assertFalse("WMO $code must not be accepted", isValidWmoWeatherCode(code))
+   assertEquals("Weer", wmoText(code))
+   assertEquals("🌡️", wmoEmoji(code))
+  }
+ }
+
+ @Test fun supportedWmoCodeCatalogMatchesTheExpectedApiSet() {
+  val expected = setOf(
+   0, 1, 2, 3, 45, 48, 51, 53, 55, 56, 57, 61, 63, 65, 66, 67,
+   71, 73, 75, 77, 80, 81, 82, 85, 86, 95, 96, 99
+  )
+  val accepted = (-1..100).filter(::isValidWmoWeatherCode).toSet()
+  assertEquals(expected, accepted)
+ }
+
 }
