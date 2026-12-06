@@ -374,4 +374,28 @@ class AlertParsingTest {
         assertEquals(setOf("NL", "BE"), normalized)
     }
 
+
+    @Test fun parserFallsBackToAtomTitleWhenCapHeadlineIsMissingOrBlank() {
+        val feed = """
+            <feed xmlns="http://www.w3.org/2005/Atom" xmlns:cap="urn:cap">
+              <entry><title>Atom fallback</title><cap:headline> </cap:headline><cap:severity>Moderate</cap:severity></entry>
+              <entry><title>Atom only</title><cap:severity>Minor</cap:severity></entry>
+            </feed>
+        """.trimIndent()
+        assertEquals(listOf("Atom fallback", "Atom only"), AlertParsing.parseFeed(feed).map { it.title })
+    }
+
+    @Test fun parserReturnsEmptyListForValidFeedWithoutEntries() {
+        assertTrue(AlertParsing.parseFeed("""<feed xmlns="http://www.w3.org/2005/Atom"></feed>""").isEmpty())
+    }
+
+    @Test fun parserRejectsMalformedXmlRatherThanReturningPartialAlerts() {
+        try {
+            AlertParsing.parseFeed("""<feed><entry><title>Broken</title></feed>""")
+            assertTrue("Expected malformed XML to fail", false)
+        } catch (_: org.xml.sax.SAXException) {
+            // Invalid XML must be surfaced to the repository as a feed failure.
+        }
+    }
+
 }
