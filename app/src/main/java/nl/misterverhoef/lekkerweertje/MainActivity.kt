@@ -365,7 +365,7 @@ private fun Home(state: WeatherUiState, city: String, temperatureUnit: Temperatu
     if(model.error!=null) Text(if(model.forecast != null && model.usingCache) "Live ophalen mislukt; opgeslagen waarden worden getoond." else "Niet beschikbaar: ${model.error}",color=muted,fontSize=11.sp)
     if(model.forecast!=null) {
      Row(Modifier.fillMaxWidth().padding(top=8.dp), verticalAlignment=Alignment.CenterVertically) {
-      WeatherConditionIcon(currentConditionCode, size = 28.dp
+      WeatherConditionIcon(currentConditionCode, size = 28.dp)
       Text(currentCondition, fontSize=14.sp, fontWeight=FontWeight.Medium, modifier=Modifier.padding(start=8.dp))
      }
      Row(Modifier.fillMaxWidth().padding(top=8.dp),horizontalArrangement=Arrangement.SpaceBetween) {
@@ -477,19 +477,20 @@ private fun WeatherConditionIcon(code: Int?, size: androidx.compose.ui.unit.Dp, 
 
 @Composable
 private fun MistConditionIcon(modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 34.dp) {
+    val glyphSize = size
     // Purpose-built, high-contrast mist glyph; emoji rendering varies by OEM and can
     // become nearly white-on-white on translucent glass cards.
-    androidx.compose.foundation.Canvas(modifier.size(size)) {
-        val stroke = size.height * 0.095f
+    androidx.compose.foundation.Canvas(modifier.size(glyphSize)) {
+        val stroke = this.size.height * 0.095f
         val color = Color(0xFFD8F3FF)
         val rows = listOf(0.30f, 0.52f, 0.74f)
         rows.forEachIndexed { index, y ->
-            val start = size.width * (if (index == 1) 0.08f else 0.02f)
-            val end = size.width * (if (index == 1) 0.92f else 0.82f)
+            val start = this.size.width * (if (index == 1) 0.08f else 0.02f)
+            val end = this.size.width * (if (index == 1) 0.92f else 0.82f)
             val mid = (start + end) / 2f
-            val yy = size.height * y
-            drawLine(color, androidx.compose.ui.geometry.Offset(start, yy), androidx.compose.ui.geometry.Offset(mid - size.width * 0.08f, yy), strokeWidth = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
-            drawLine(color, androidx.compose.ui.geometry.Offset(mid - size.width * 0.08f, yy), androidx.compose.ui.geometry.Offset(mid + size.width * 0.08f, yy + (if (index % 2 == 0) -stroke else stroke)), strokeWidth = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            val yy = this.size.height * y
+            drawLine(color, androidx.compose.ui.geometry.Offset(start, yy), androidx.compose.ui.geometry.Offset(mid - this.size.width * 0.08f, yy), strokeWidth = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(color, androidx.compose.ui.geometry.Offset(mid - size.width * 0.08f, yy), androidx.compose.ui.geometry.Offset(mid + this.size.width * 0.08f, yy + (if (index % 2 == 0) -stroke else stroke)), strokeWidth = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
             drawLine(color, androidx.compose.ui.geometry.Offset(mid + size.width * 0.08f, yy + (if (index % 2 == 0) -stroke else stroke)), androidx.compose.ui.geometry.Offset(end, yy), strokeWidth = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
         }
     }
