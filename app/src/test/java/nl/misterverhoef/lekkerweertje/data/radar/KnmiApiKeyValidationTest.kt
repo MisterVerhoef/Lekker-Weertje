@@ -42,6 +42,17 @@ class KnmiApiKeyValidationTest {
         assertEquals("KNMI gaf HTML in plaats van WMS-capabilities (mogelijk gateway/login-response). Key niet opgeslagen.", KnmiApiKeyValidation.classify(200, "<html>login required</html>"))
     }
 
+    @Test fun rejectsCapabilitiesMentionInsideUnrelatedXmlRoot() {
+        assertEquals(
+            "HTTP 200 ontvangen, maar geen herkenbare WMS-capabilities. Key niet opgeslagen.",
+            KnmiApiKeyValidation.classify(200, "<?xml version=\\"1.0\\"?><Response><WMS_Capabilities/></Response>")
+        )
+    }
+
+    @Test fun acceptsCapabilitiesRootAfterXmlDeclarationAndComment() {
+        assertNull(KnmiApiKeyValidation.classify(200, "<?xml version=\\"1.0\\"?><!-- gateway metadata --><wms:WMS_Capabilities/>"))
+    }
+
     @Test fun stripsLeadingWhitespaceAndBomBeforeXmlInspection() {
         assertNull(KnmiApiKeyValidation.classify(200, "\uFEFF  <?xml version=\"1.0\"?><WMS_Capabilities/>"))
     }
