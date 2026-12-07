@@ -71,6 +71,8 @@ import kotlinx.coroutines.delay
 private val radarTint = Color(0xFF83D8FF)
 private val radarMuted = Color(0xFFD0E7F7)
 private val radarBorder = Color.White.copy(alpha = .18f)
+// Keep only a short dwell between completed frames; WMS request pacing is enforced in RadarRepository.
+private const val RADAR_PLAYBACK_DWELL_MS = 350L
 
 @Composable
 fun RadarScreen(viewModel: RadarViewModel = viewModel()) {
@@ -83,7 +85,7 @@ fun RadarScreen(viewModel: RadarViewModel = viewModel()) {
         // Advance only after the previous frame request completes. Including frameIndex
         // here restarted the timer on every frame and could cancel slow WMS requests.
         if (playing && !state.loading && state.frames.size > 1) {
-            delay(1_500)
+            delay(RADAR_PLAYBACK_DWELL_MS)
             if (playing) viewModel.nextFrame()
         }
     }
