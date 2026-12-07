@@ -24,8 +24,8 @@ class KnmiApiKeyValidationTest {
     }
 
     @Test fun rejectsUnauthorizedAndForbiddenKeys() {
-        assertEquals("KNMI weigert deze key (HTTP 401). Controleer of dit een WMS-key is.", KnmiApiKeyValidation.classify(401, "unauthorized"))
-        assertEquals("KNMI weigert deze key (HTTP 403). Controleer of dit een WMS-key is.", KnmiApiKeyValidation.classify(403, "forbidden"))
+        assertEquals("HTTP 401: KNMI heeft de key niet geauthenticeerd. Controleer of dit de Data Platform API-key is.", KnmiApiKeyValidation.classify(401, "unauthorized"))
+        assertEquals("HTTP 403: toegang geweigerd; controleer WMS- en datasetrechten.", KnmiApiKeyValidation.classify(403, "forbidden"))
     }
 
     @Test fun rejectsWmsExceptionEvenWhenHttpStatusIsSuccess() {
@@ -33,12 +33,12 @@ class KnmiApiKeyValidationTest {
     }
 
     @Test fun rejectsHtmlOrPlainTextWithCapabilitiesSubstring() {
-        assertEquals("KNMI antwoordde onverwacht. Key niet opgeslagen.", KnmiApiKeyValidation.classify(200, "<html>WMS_Capabilities page</html>"))
+        assertEquals("KNMI gaf HTML in plaats van WMS-capabilities (mogelijk gateway/login-response). Key niet opgeslagen.", KnmiApiKeyValidation.classify(200, "<html>WMS_Capabilities page</html>"))
         assertEquals("KNMI antwoordde onverwacht. Key niet opgeslagen.", KnmiApiKeyValidation.classify(200, "WMS_Capabilities"))
     }
 
     @Test fun reportsUnexpectedHttpAndMalformedResponses() {
-        assertEquals("KNMI-validatie mislukt: HTTP 500.", KnmiApiKeyValidation.classify(500, "server error"))
+        assertEquals("HTTP 500: KNMI-service tijdelijk niet beschikbaar.", KnmiApiKeyValidation.classify(500, "server error"))
         assertEquals("KNMI antwoordde onverwacht. Key niet opgeslagen.", KnmiApiKeyValidation.classify(200, "<html>login required</html>"))
     }
 
