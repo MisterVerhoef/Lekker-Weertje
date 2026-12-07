@@ -45,6 +45,21 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import org.maplibre.android.MapLibre
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.geometry.LatLngQuad
+import org.maplibre.android.style.Style
+import org.maplibre.android.style.sources.ImageSource
+import org.maplibre.android.style.layers.RasterLayer
+import org.maplibre.android.style.layers.PropertyFactory.rasterOpacity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -233,11 +248,62 @@ fun RadarPreviewCard(onOpenRadar: () -> Unit, viewModel: RadarViewModel = viewMo
 
 @Composable
 private fun RadarImage(bitmap: ImageBitmap) {
-    Image(
-        bitmap = bitmap,
-        contentDescription = "KNMI neerslagradar en korte-termijnverwachting",
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val sourceRef = remember { mutableStateOf<ImageSource?>(null) }
+    val mapViewRef = remember { mutableStateOf<MapView?>(null) }
+
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner, mapViewRef.value) {
+        val mapView = mapViewRef.value
+        if (mapView == null) return@DisposableEffect androidx.compose.runtime.onDispose { }
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> mapView.onStart()
+                Lifecycle.Event.ON_RESUME -> mapView.onResume()
+                Lifecycle.Event.ON_PAUSE -> mapView.onPause()
+                Lifecycle.Event.ON_STOP -> mapView.onStop()
+                Lifecycle.Event.ON_DESTROY -> mapView.onDestroy()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) mapView.onStart()
+        if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) mapView.onResume()
+        androidx.compose.runtime.onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            mapView.onPause()
+            mapView.onStop()
+            mapView.onDestroy()
+            mapViewRef.value = null
+            sourceRef.value = null
+        }
+    }
+
+    AndroidView(
         modifier = Modifier.fillMaxWidth().aspectRatio(1000f / 652f),
-        contentScale = ContentScale.Fit
+        factory = { ctx ->
+            MapLibre.getInstance(ctx)
+            MapView(ctx).also { mapView ->
+                mapView.onCreate(null)
+                mapViewRef.value = mapView
+                mapView.getMapAsync { map ->
+                    map.setStyle(Style.Builder().fromUri("https://tiles.openfreemap.org/styles/liberty")) { style ->
+                        val quad = LatLngQuad(
+                            LatLng(55.973601, 0.0),
+                            LatLng(55.973601, 10.856454),
+                            LatLng(48.895305, 10.856454),
+                            LatLng(48.895305, 0.0)
+                        )
+                        val radarSource = ImageSource("knmi-radar-overlay", quad, bitmap.asAndroidBitmap())
+                        sourceRef.value = radarSource
+                        style.addSource(radarSource)
+                        style.addLayer(RasterLayer("knmi-radar-layer", "knmi-radar-overlay").withProperties(rasterOpacity(0.82f)))
+                        map.cameraPosition = CameraPosition.Builder().target(LatLng(52.4, 5.4)).zoom(5.15).build()
+                    }
+                }
+            }
+        },
+        update = { sourceRef.value?.setImage(bitmap.asAndroidBitmap()) }
     )
 }
 
