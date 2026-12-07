@@ -253,7 +253,7 @@ private fun Home(state: WeatherUiState, city: String, temperatureUnit: Temperatu
                     Text("Voelt als $feels", color = muted, fontSize = 14.sp)
                     Text("↑ $high   ·   ↓ $low", color = muted, fontSize = 13.sp)
                 }
-                WeatherConditionIcon(c?.weatherCode, size = 78.sp)
+                WeatherConditionIcon(c?.weatherCode, size = 78.dp)
             }
         }
         RadarPreviewCard(onOpenRadar = onOpenRadar)
@@ -287,7 +287,7 @@ private fun Home(state: WeatherUiState, city: String, temperatureUnit: Temperatu
                         contentDescription = "Om ${time.takeLast(5)}: ${wmoText(h?.weatherCode?.getOrNull(i))}, ${h?.temperature?.getOrNull(i)?.let { formatTemp(it, temperatureUnit) } ?: "geen temperatuur"}, neerslagkans ${formatPrecipitationProbability(h?.precipitationProbability?.getOrNull(i))}"
                     }.padding(vertical=9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(time.takeLast(5), fontSize=11.sp, color=muted)
-                        WeatherConditionIcon(h?.weatherCode?.getOrNull(i), size = 24.sp, modifier = Modifier.padding(vertical=6.dp))
+                        WeatherConditionIcon(h?.weatherCode?.getOrNull(i), size = 24.dp, modifier = Modifier.padding(vertical=6.dp))
                         Text(h?.temperature?.getOrNull(i)?.let { formatTemp(it, temperatureUnit) } ?: "—", fontWeight=FontWeight.Bold)
                         Text(formatPrecipitationProbability(h?.precipitationProbability?.getOrNull(i)), fontSize=10.sp, color=muted)
                     }
@@ -365,7 +365,7 @@ private fun Home(state: WeatherUiState, city: String, temperatureUnit: Temperatu
     if(model.error!=null) Text(if(model.forecast != null && model.usingCache) "Live ophalen mislukt; opgeslagen waarden worden getoond." else "Niet beschikbaar: ${model.error}",color=muted,fontSize=11.sp)
     if(model.forecast!=null) {
      Row(Modifier.fillMaxWidth().padding(top=8.dp), verticalAlignment=Alignment.CenterVertically) {
-      WeatherConditionIcon(currentConditionCode, size = 28.sp)
+      WeatherConditionIcon(currentConditionCode, size = 28.dp
       Text(currentCondition, fontSize=14.sp, fontWeight=FontWeight.Medium, modifier=Modifier.padding(start=8.dp))
      }
      Row(Modifier.fillMaxWidth().padding(top=8.dp),horizontalArrangement=Arrangement.SpaceBetween) {
@@ -470,13 +470,13 @@ private fun SettingsPage(
     }
 }
 @Composable
-private fun WeatherConditionIcon(code: Int?, size: androidx.compose.ui.unit.TextUnit, modifier: Modifier = Modifier) {
+private fun WeatherConditionIcon(code: Int?, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
     if (code == 45 || code == 48) MistConditionIcon(modifier = modifier, size = size)
-    else Text(wmoEmoji(code), fontSize = size, modifier = modifier)
+    else Text(wmoEmoji(code), fontSize = size.value.sp, modifier = modifier)
 }
 
 @Composable
-private fun MistConditionIcon(modifier: Modifier = Modifier, size: androidx.compose.ui.unit.TextUnit = 34.sp) {
+private fun MistConditionIcon(modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 34.dp) {
     // Purpose-built, high-contrast mist glyph; emoji rendering varies by OEM and can
     // become nearly white-on-white on translucent glass cards.
     androidx.compose.foundation.Canvas(modifier.size(size)) {
