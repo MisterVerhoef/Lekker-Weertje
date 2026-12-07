@@ -47,7 +47,7 @@ internal object KnmiApiKeyVault {
         if (clean.isEmpty()) return "Voer eerst een API-key in."
         return try {
             val request = Request.Builder()
-                .url("https://api.dataplatform.knmi.nl/wms/adaguc-server?DATASET=radar_forecast_2.0a&SERVICE=WMS&REQUEST=GetCapabilities&VERSION=1.1.1")
+                .url("https://api.dataplatform.knmi.nl/wms/adaguc-server?DATASET=radar_forecast_2.0a&SERVICE=WMS&REQUEST=GetCapabilities&VERSION=1.3.0")
                 .header("Authorization", clean)
                 .header("User-Agent", "LekkerWeertje-Android (KNMI WMS credential check)")
                 .get().build()

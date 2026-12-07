@@ -4,9 +4,10 @@ package nl.misterverhoef.lekkerweertje.data.radar
 internal object KnmiApiKeyValidation {
     fun classify(statusCode: Int, body: String): String? {
         val trimmed = body.trimStart().removePrefix("\uFEFF").trimStart()
-        val isXmlCapabilities = trimmed.contains("WMS_Capabilities", ignoreCase = true) &&
+        val isXmlCapabilities = (trimmed.contains("WMS_Capabilities", ignoreCase = true) || trimmed.contains("WMT_MS_Capabilities", ignoreCase = true)) &&
             (trimmed.startsWith("<?xml", ignoreCase = true) ||
                 trimmed.startsWith("<WMS_Capabilities", ignoreCase = true) ||
+                trimmed.startsWith("<WMT_MS_Capabilities", ignoreCase = true) ||
                 trimmed.contains(":WMS_Capabilities", ignoreCase = true))
         return when {
             statusCode == 401 || statusCode == 403 ->
