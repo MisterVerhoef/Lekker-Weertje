@@ -295,7 +295,50 @@ private fun Home(state: WeatherUiState, city: String, temperatureUnit: Temperatu
             }
         }
         Glass { Text("Vandaag", fontWeight = FontWeight.Bold); Text("$desc · maximale neerslagkans $rain", color = muted, fontSize = 13.sp) }
+        DailyForecastStrip(d, temperatureUnit)
         Spacer(Modifier.height(8.dp))
+    }
+}
+
+
+@Composable
+private fun DailyForecastStrip(daily: nl.misterverhoef.lekkerweertje.data.weather.DailyWeather?, temperatureUnit: TemperatureUnit) {
+    val days = daily?.time.orEmpty()
+    if (days.isEmpty()) return
+    Glass {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("5-daagse verwachting", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            Text("Morgen en overmorgen uitgelicht · dagtemperaturen", color = muted, fontSize = 12.sp)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                days.take(5).forEachIndexed { index, date ->
+                    val label = runCatching {
+                        java.time.LocalDate.parse(date).dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale("nl", "NL"))
+                    }.getOrElse { if (index == 0) "Vandaag" else "Dag ${index + 1}" }
+                    val max = daily?.maxTemperature?.getOrNull(index)?.let { formatTemp(it, temperatureUnit) } ?: "—"
+                    val min = daily?.minTemperature?.getOrNull(index)?.let { formatTemp(it, temperatureUnit) } ?: "—"
+                    val rain = formatPrecipitationProbability(daily?.precipitationProbabilityMax?.getOrNull(index))
+                    val featured = index == 1 || index == 2
+                    Column(
+                        Modifier.width(if (featured) 94.dp else 76.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(if (featured) tint.copy(alpha = .14f) else Color.White.copy(alpha = .045f))
+                            .border(if (featured) 1.dp else 0.dp, if (featured) tint.copy(alpha = .45f) else Color.Transparent, RoundedCornerShape(16.dp))
+                            .padding(vertical = 10.dp, horizontal = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(if (index == 0) "Vandaag" else label.replaceFirstChar { it.uppercase() }, fontSize = 11.sp, color = if (featured) tint else muted, fontWeight = FontWeight.SemiBold)
+                        WeatherConditionIcon(daily?.weatherCode?.getOrNull(index), size = if (featured) 30.dp else 24.dp)
+                        Text(max, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text(min, color = muted, fontSize = 12.sp)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.WaterDrop, contentDescription = null, tint = tint, modifier = Modifier.size(12.dp))
+                            Text(rain, color = muted, fontSize = 10.sp)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
