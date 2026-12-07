@@ -180,6 +180,27 @@ class AlertParsingTest {
         assertEquals(null, safeAlertLink("not a url"))
     }
 
+    @Test fun alertSourceLinksNormalizeMixedCaseHttpsSchemeWithoutChangingAuthorityOrPath() {
+        assertEquals("https://Alerts.Example:443/a%2Fb?x=1#section", safeAlertLink("HTTPS://Alerts.Example:443/a%2Fb?x=1#section"))
+    }
+
+    @Test fun alertSourceLinksAcceptValidExplicitPortsAndIpv6Hosts() {
+        assertEquals("https://alerts.example:8443/warning", safeAlertLink("https://alerts.example:8443/warning"))
+        assertEquals("https://[2001:db8::1]/warning", safeAlertLink("https://[2001:db8::1]/warning"))
+    }
+
+    @Test fun alertSourceLinksRejectMalformedAndOutOfRangePorts() {
+        assertEquals(null, safeAlertLink("https://alerts.example:65536/warning"))
+        assertEquals(null, safeAlertLink("https://alerts.example:-1/warning"))
+        assertEquals(null, safeAlertLink("https://alerts.example:abc/warning"))
+    }
+
+    @Test fun alertSourceLinksRejectEncodedAuthorityCredentialsAndHostlessUrls() {
+        assertEquals(null, safeAlertLink("https://user%40example:pass@alerts.example/warning"))
+        assertEquals(null, safeAlertLink("https:///warning?host=alerts.example"))
+        assertEquals(null, safeAlertLink("https://?host=alerts.example"))
+    }
+
     @Test fun alertCountryPreferencesRejectWrongTypesAndNormalizeValidCodes() {
         val available = setOf("NL", "BE", "DE")
 
