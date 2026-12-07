@@ -8,7 +8,7 @@ import org.junit.Test
 
 class RadarParsingTest {
     @Test fun wmsHttpErrorsIdentifyOperationStatusAndCompactServerDetail() {
-        assertEquals("KNMI WMS GetMap HTTP 404: layer not found", RadarParsing.httpError("GetMap", 404, "  layer\\n not found  "))
+        assertEquals("KNMI WMS GetMap HTTP 404: layer not found", RadarParsing.httpError("GetMap", 404, "  layer\n not found  "))
         assertEquals("KNMI WMS GetCapabilities HTTP 503.", RadarParsing.httpError("GetCapabilities", 503, "  "))
     }
 
