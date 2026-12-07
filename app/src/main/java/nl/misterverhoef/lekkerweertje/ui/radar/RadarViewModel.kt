@@ -56,15 +56,6 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
     fun refresh() {
         cancelPlaybackPreparation()
         val requestId = startRequest()
-        val cached = playbackBitmaps.getOrNull(safeIndex)
-        if (cached != null) {
-            _state.value = _state.value.copy(
-                loading = false, image = cached.asImageBitmap(), error = null, frameIndex = safeIndex,
-                updatedAt = nowLabel(), playbackProgress = playbackBuffer?.loadedCount ?: 0,
-                playbackReady = playbackBuffer?.isComplete == true
-            )
-            return
-        }
         _state.value = _state.value.copy(loading = true, error = null)
         loadJob = viewModelScope.launch {
             try {
@@ -106,6 +97,15 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
         val radarConfig = config ?: return
         val safeIndex = index.coerceIn(radarConfig.frames.indices)
         val requestId = startRequest()
+        val cached = playbackBitmaps.getOrNull(safeIndex)
+        if (cached != null) {
+            _state.value = _state.value.copy(
+                loading = false, image = cached.asImageBitmap(), error = null, frameIndex = safeIndex,
+                updatedAt = nowLabel(), playbackProgress = playbackBuffer?.loadedCount ?: 0,
+                playbackReady = playbackBuffer?.isComplete == true
+            )
+            return
+        }
         _state.value = _state.value.copy(loading = true, error = null)
         loadJob = viewModelScope.launch {
             try {
@@ -117,7 +117,9 @@ class RadarViewModel(application: Application) : AndroidViewModel(application) {
                     image = map.asImageBitmap(),
                     error = null,
                     frameIndex = safeIndex,
-                    updatedAt = LocalDateTime.now(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("HH:mm:ss"))
+                    updatedAt = nowLabel(),
+                    playbackProgress = playbackBuffer?.loadedCount ?: 0,
+                    playbackReady = playbackBuffer?.isComplete == true
                 )
             } catch (error: CancellationException) {
                 throw error
