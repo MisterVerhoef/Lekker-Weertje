@@ -3,7 +3,7 @@ package nl.misterverhoef.lekkerweertje.data.radar
 /** Strictly distinguishes a real WMS capabilities document from arbitrary HTTP 200 bodies. */
 internal object KnmiApiKeyValidation {
     fun classify(statusCode: Int, body: String): String? {
-        val trimmed = body.trimStart().removePrefix("\uFEFF")
+        val trimmed = body.trimStart().removePrefix("\uFEFF").trimStart()
         val isXmlCapabilities = trimmed.contains("WMS_Capabilities", ignoreCase = true) &&
             (trimmed.startsWith("<?xml", ignoreCase = true) ||
                 trimmed.startsWith("<WMS_Capabilities", ignoreCase = true) ||
