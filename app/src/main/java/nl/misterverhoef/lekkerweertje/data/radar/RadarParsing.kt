@@ -9,9 +9,10 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 internal const val MAX_RADAR_DIMENSION_VALUES = 500
-internal const val preferredRealtimeStyle = "rainrate-blue-to-purple/shaded"
 
 internal object RadarParsing {
+    const val preferredRealtimeStyle = "rainrate-blue-to-purple/shaded"
+
     fun layerScore(layer: RadarLayer): Int {
         val text = "${layer.name} ${layer.title}".lowercase(Locale.ROOT)
         var score = 0
@@ -33,7 +34,6 @@ internal object RadarParsing {
         return "KNMI WMS $operation HTTP $status" + if (detail.isEmpty()) "." else ": $detail"
     }
 
-    /** Normalizes WMS dimension map keys independently of the device language. */
     fun dimensionKey(name: String): String = name.lowercase(Locale.ROOT)
 
     fun expandDimension(raw: String): List<String> {
@@ -59,8 +59,6 @@ internal object RadarParsing {
             var current = start
             while (!current.isAfter(end) && values.size < MAX_RADAR_DIMENSION_VALUES) {
                 values += current.toString()
-                // A valid range can end near Instant.MAX. Stop safely if advancing
-                // overflows instead of throwing and discarding the frames already parsed.
                 current = runCatching { current.plus(step) }.getOrNull() ?: break
             }
             if (values.isNotEmpty()) return values
@@ -83,11 +81,8 @@ internal object RadarParsing {
             val difference = Duration.between(now, instant)
             val nowWindow = Duration.ofMinutes(2)
             if (difference >= nowWindow.negated() && difference <= nowWindow) return "Nu"
-            return if (!difference.isNegative) {
-                "+${difference.plusSeconds(30).toMinutes()} min"
-            } else {
-                instant.atZone(zone).format(DateTimeFormatter.ofPattern("HH:mm"))
-            }
+            return if (!difference.isNegative) "+${difference.plusSeconds(30).toMinutes()} min"
+            else instant.atZone(zone).format(DateTimeFormatter.ofPattern("HH:mm"))
         }
         val duration = runCatching { Duration.parse(value) }.getOrNull()
         if (duration != null) return relativeMinutesLabel(duration.toMinutes())
