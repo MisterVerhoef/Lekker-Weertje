@@ -24,7 +24,7 @@ import retrofit2.http.Query
 import retrofit2.http.QueryMap
 import okhttp3.ResponseBody
 
-private const val KNMI_DATASET = "radar_forecast_2.0a"
+private const val KNMI_DATASET = "nl_rdr_data_rtcor_5m_1.0"
 private const val KNMI_WMS_BASE = "https://anonymous.api.dataplatform.knmi.nl/"
 private const val KNMI_AUTH_HOST = "api.dataplatform.knmi.nl"
 
@@ -89,7 +89,11 @@ internal class RadarRepository(context: Context) {
     suspend fun discover(): RadarConfig = pacedRequest {
         val xml = readWmsResponse(api.capabilities(), "GetCapabilities").decodeToString()
         val layers = parseLayers(xml)
-        val layer = layers.maxByOrNull(::layerScore)
+        // Use the proven operational precipitation product for the live radar screen.
+        // Forecast/nowcast layers remain separate and must not outrank observations.
+        val layer = layers.firstOrNull {
+            it.name.equals("precipitation_real_time", ignoreCase = true)
+        } ?: layers.maxByOrNull(::layerScore)
             ?.takeIf { layerScore(it) > 0 }
             ?: layers.singleOrNull()
             ?: throw IOException("KNMI WMS geeft geen herkenbare radarlaag terug.")
@@ -111,9 +115,9 @@ internal class RadarRepository(context: Context) {
             "REQUEST" to "GetMap",
             "VERSION" to "1.1.1",
             "LAYERS" to config.layer.name,
-            "STYLES" to (config.layer.styleName ?: ""),
+            "STYLES" to (config.layer.styleName ?: "rainrate-blue-to-purple/shaded"),
             "SRS" to "EPSG:4326",
-            "BBOX" to "2.0,49.8,8.0,54.5",
+            "BBOX" to "0,48.895305,10.856454,55.973601",
             "WIDTH" to "1000",
             "HEIGHT" to "760",
             "FORMAT" to "image/png",
