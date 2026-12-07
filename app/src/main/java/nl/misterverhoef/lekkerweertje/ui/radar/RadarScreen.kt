@@ -81,12 +81,16 @@ fun RadarScreen(viewModel: RadarViewModel = viewModel()) {
     var sliderValue by remember(state.frameIndex) { mutableFloatStateOf(state.frameIndex.toFloat()) }
 
     LaunchedEffect(Unit) { if (state.image == null && !state.loading) viewModel.refresh() }
-    LaunchedEffect(playing, state.frames.size, state.loading) {
-        // Advance only after the previous frame request completes. Including frameIndex
-        // here restarted the timer on every frame and could cancel slow WMS requests.
-        if (playing && !state.loading && state.frames.size > 1) {
-            delay(RADAR_PLAYBACK_DWELL_MS)
-            if (playing) viewModel.nextFrame()
+    LaunchedEffect(playing, state.frames.size, state.loading, state.playbackReady, state.frameIndex) {
+        // User-triggered buffering performs the paced WMS requests once. Afterward,
+        // frame selection is local and this dwell controls the actual playback cadence.
+        if (playing && state.frames.size > 1 && !state.loading) {
+            if (!state.playbackReady) {
+                if (!state.playbackLoading) viewModel.preparePlayback()
+            } else {
+                delay(RADAR_PLAYBACK_DWELL_MS)
+                if (playing && state.playbackReady) viewModel.nextFrame()
+            }
         }
     }
     LaunchedEffect(state.error) {
@@ -107,7 +111,7 @@ fun RadarScreen(viewModel: RadarViewModel = viewModel()) {
                     Text(state.layerTitle.ifBlank { "KNMI radar" }, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
                     Text("Nederland en omgeving · realtime neerslag", color = radarMuted, fontSize = 12.sp)
                 }
-                TextButton(onClick = { viewModel.refresh() }, enabled = !state.loading) {
+                TextButton(onClick = { viewModel.refresh() }, enabled = !state.loading && !state.playbackLoading) {
                     Icon(Icons.Default.Refresh, contentDescription = "Radar verversen", tint = radarTint)
                     Text(" Ververs", color = radarTint)
                 }
@@ -160,7 +164,7 @@ fun RadarScreen(viewModel: RadarViewModel = viewModel()) {
                     onValueChangeFinished = { viewModel.selectFrame(sliderValue.toInt()) },
                     valueRange = 0f..(state.frames.size - 1).toFloat(),
                     steps = (state.frames.size - 2).coerceAtLeast(0),
-                    enabled = !state.loading
+                    enabled = !state.loading && !state.playbackLoading
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(state.frames.firstOrNull() ?: "Start", color = radarMuted, fontSize = 10.sp)
@@ -168,12 +172,20 @@ fun RadarScreen(viewModel: RadarViewModel = viewModel()) {
                     Text(state.frames.lastOrNull() ?: "Einde", color = radarMuted, fontSize = 10.sp)
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                    Button(onClick = { playing = !playing }, enabled = !state.loading) {
+                    Button(onClick = {
+                        playing = !playing
+                        if (playing) viewModel.preparePlayback() else viewModel.cancelPlaybackPreparation()
+                    }, enabled = !state.loading) {
                         Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = if (playing) "Pauze" else "Afspelen")
                         Text(if (playing) "Pauze" else "Afspelen")
                     }
+                    if (state.playbackLoading) {
+                        Text("Bufferen ${state.playbackProgress}/${state.frames.size}", color = radarMuted, fontSize = 11.sp)
+                    } else if (state.playbackReady) {
+                        Text("Gebufferd · vloeiende weergave", color = radarMuted, fontSize = 11.sp)
+                    }
                     Spacer(Modifier.size(8.dp))
-                    TextButton(onClick = { viewModel.selectFrame(0); sliderValue = 0f; playing = false }, enabled = !state.loading) {
+                    TextButton(onClick = { playing = false; viewModel.cancelPlaybackPreparation(); viewModel.selectFrame(0); sliderValue = 0f }, enabled = !state.loading && !state.playbackLoading) {
                         Text("Terug naar start", color = radarTint)
                     }
                 }

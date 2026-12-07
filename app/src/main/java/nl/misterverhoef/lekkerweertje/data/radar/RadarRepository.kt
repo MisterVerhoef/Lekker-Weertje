@@ -145,7 +145,10 @@ internal class RadarRepository(context: Context) {
             val preview = bytes.decodeToString().take(180)
             throw IOException("KNMI gaf geen kaartafbeelding terug (${contentType.ifBlank { "onbekend formaat" }}). ${preview}")
         }
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        // 500x326 is ample for the phone radar panel and halves bitmap memory.
+        // Buffering all 25 KNMI steps then stays near 16 MiB instead of ~65 MiB.
+        val options = BitmapFactory.Options().apply { inSampleSize = 2 }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
             ?: throw IOException("KNMI WMS GetMap gaf geen geldige radarafbeelding terug.")
     }
 
