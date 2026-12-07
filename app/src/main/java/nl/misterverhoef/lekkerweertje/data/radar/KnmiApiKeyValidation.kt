@@ -5,7 +5,7 @@ internal object KnmiApiKeyValidation {
     fun classify(statusCode: Int, body: String): String? {
         val trimmed = body.trimStart().removePrefix("\uFEFF").trimStart()
         val capabilitiesRoot = Regex(
-            """(?is)^\\s*(?:<\\?xml[^?]*\\?>\\s*)?(?:<!--.*?-->\\s*)*<(?:[A-Za-z_][\\w.-]*:)?(?:WMS_Capabilities|WMT_MS_Capabilities)\\b"""
+            """(?is)^\s*(?:<\?xml[^?]*\?>\s*)?(?:<!--.*?-->\s*)*<(?:[A-Za-z_][\w.-]*:)?(?:WMS_Capabilities|WMT_MS_Capabilities)\b"""
         )
         val isXmlCapabilities = capabilitiesRoot.containsMatchIn(trimmed)
         return when {
