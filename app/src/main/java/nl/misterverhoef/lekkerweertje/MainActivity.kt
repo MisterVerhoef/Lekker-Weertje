@@ -196,6 +196,7 @@ private fun WeatherApp() {
                             keySaved = knmiKeySaved,
                             keyStatus = knmiKeyStatus,
                             onKnmiApiKeyChange = { knmiKeyInput = it },
+                            onDeleteKnmiApiKey = { KnmiApiKeyVault.save(context, ""); knmiKeyInput = ""; knmiKeySaved = false; knmiKeyStatus = "Key verwijderd." },
                             onSaveKnmiApiKey = {
                                 knmiKeyStatus = "Key controleren bij KNMI…"
                                 keyCheckScope.launch {
@@ -402,7 +403,8 @@ private fun SettingsPage(
     keySaved: Boolean,
     keyStatus: String?,
     onKnmiApiKeyChange: (String) -> Unit,
-    onSaveKnmiApiKey: () -> Unit
+    onSaveKnmiApiKey: () -> Unit,
+    onDeleteKnmiApiKey: () -> Unit
 ) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -452,7 +454,7 @@ private fun SettingsPage(
             keyStatus?.let { Text(it, color = if (it.startsWith("KNMI-key geldig")) Color(0xFF9BE7B0) else muted, fontSize = 12.sp) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = onSaveKnmiApiKey, enabled = knmiApiKey.isNotBlank()) { Text("Controleren & opslaan") }
-                TextButton(onClick = { KnmiApiKeyVault.save(LocalContext.current, ""); onKnmiApiKeyChange(""); }) { Text("Verwijderen") }
+                TextButton(onClick = onDeleteKnmiApiKey) { Text("Verwijderen") }
             }
         }
         Glass {
