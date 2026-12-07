@@ -15,3 +15,7 @@ fun dailyForecastLabel(index: Int, date: String): String {
             .replaceFirstChar { it.uppercase(java.util.Locale("nl", "NL")) }
     }.getOrElse { "Dag ${index + 1}" }
 }
+
+/** A concise single announcement for screen-reader users navigating forecast cards. */
+fun dailyForecastAccessibilityLabel(label: String, maximum: String, minimum: String, precipitation: String): String =
+    "$label, maximum $maximum, minimum $minimum, neerslagkans $precipitation"

@@ -17,4 +17,12 @@ class DailyForecastLabelTest {
     @Test fun malformedDateFallsBackToDayNumber() {
         assertEquals("Dag 5", dailyForecastLabel(4, "not-a-date"))
     }
+
+    @Test fun accessibilityLabelAnnouncesDayAndAllKeyValues() {
+        assertEquals("Morgen, maximum 18°, minimum 11°, neerslagkans 40%", dailyForecastAccessibilityLabel("Morgen", "18°", "11°", "40%"))
+    }
+
+    @Test fun accessibilityLabelKeepsUnavailableValuesExplicit() {
+        assertEquals("Overmorgen, maximum —, minimum —, neerslagkans —", dailyForecastAccessibilityLabel("Overmorgen", "—", "—", "—"))
+    }
 }

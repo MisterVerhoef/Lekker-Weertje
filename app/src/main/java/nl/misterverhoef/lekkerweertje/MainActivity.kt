@@ -322,7 +322,10 @@ private fun DailyForecastStrip(daily: nl.misterverhoef.lekkerweertje.data.weathe
                             .clip(RoundedCornerShape(16.dp))
                             .background(if (featured) tint.copy(alpha = .14f) else Color.White.copy(alpha = .045f))
                             .border(if (featured) 1.dp else 0.dp, if (featured) tint.copy(alpha = .45f) else Color.Transparent, RoundedCornerShape(16.dp))
-                            .padding(vertical = 10.dp, horizontal = 6.dp),
+                            .padding(vertical = 10.dp, horizontal = 6.dp)
+                            .semantics(mergeDescendants = true) {
+                                contentDescription = nl.misterverhoef.lekkerweertje.ui.weather.dailyForecastAccessibilityLabel(label, max, min, rain)
+                            },
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
