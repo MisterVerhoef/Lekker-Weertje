@@ -83,8 +83,8 @@ fun RadarScreen(viewModel: RadarViewModel = viewModel()) {
         RadarCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("KNMI pySTEPS", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
-                    Text("Nederland en omgeving · 1 km", color = radarMuted, fontSize = 12.sp)
+                    Text(state.layerTitle.ifBlank { "KNMI radar" }, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+                    Text("Nederland en omgeving · realtime neerslag", color = radarMuted, fontSize = 12.sp)
                 }
                 TextButton(onClick = { viewModel.refresh() }, enabled = !state.loading) {
                     Icon(Icons.Default.Refresh, contentDescription = "Radar verversen", tint = radarTint)
@@ -168,7 +168,7 @@ fun RadarScreen(viewModel: RadarViewModel = viewModel()) {
                 color = radarMuted,
                 fontSize = 12.sp
             )
-            Text("Bron: KNMI · Radar forecast (pySTEPS) · CC BY 4.0", color = radarMuted, fontSize = 11.sp)
+            Text("Bron: KNMI · realtime radarneerslag · CC BY 4.0", color = radarMuted, fontSize = 11.sp)
             Text(
                 "Data wordt via de anonieme WMS opgehaald. Die is gedeeld en kan tijdelijk beperkt of onbeschikbaar zijn.",
                 color = radarMuted.copy(alpha = .8f),
@@ -189,7 +189,7 @@ fun RadarPreviewCard(onOpenRadar: () -> Unit, viewModel: RadarViewModel = viewMo
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Neerslagkaart", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                Text("KNMI radar · korte-termijnverwachting", color = radarMuted, fontSize = 12.sp)
+                Text("KNMI · realtime radarneerslag", color = radarMuted, fontSize = 12.sp)
             }
             TextButton(onClick = onOpenRadar) { Text("Bekijk radar", color = radarTint) }
         }
@@ -200,7 +200,7 @@ fun RadarPreviewCard(onOpenRadar: () -> Unit, viewModel: RadarViewModel = viewMo
             ) {
                 RadarImage(state.image!!)
                 Text(
-                    "KNMI · ${state.frames.getOrNull(state.frameIndex) ?: "Actueel"}",
+                    "KNMI · ${state.layerTitle.ifBlank { "Radar" }} · ${state.frames.getOrNull(state.frameIndex) ?: "Actueel"}",
                     Modifier.align(Alignment.BottomStart).padding(10.dp)
                         .clip(RoundedCornerShape(10.dp)).background(Color(0xCC061B2B)).padding(horizontal = 10.dp, vertical = 6.dp),
                     color = Color.White, fontSize = 11.sp
