@@ -13,6 +13,12 @@ class KnmiApiKeyValidationTest {
         assertNull(KnmiApiKeyValidation.classify(200, "<?xml version=\"1.0\"?><wms:WMS_Capabilities><wms:Capability/></wms:WMS_Capabilities>"))
     }
 
+    @Test fun distinguishesNotFoundRateLimitAndServerErrors() {
+        assertEquals("HTTP 404: endpoint of dataset niet gevonden; dit bewijst niet dat de key ongeldig is.", KnmiApiKeyValidation.classify(404, "not found"))
+        assertEquals("HTTP 429: KNMI rate-limit bereikt. Wacht even en probeer opnieuw.", KnmiApiKeyValidation.classify(429, "rate limit"))
+        assertEquals("HTTP 503: KNMI-service tijdelijk niet beschikbaar.", KnmiApiKeyValidation.classify(503, "maintenance"))
+    }
+
     @Test fun rejectsUnauthorizedAndForbiddenKeys() {
         assertEquals("KNMI weigert deze key (HTTP 401). Controleer of dit een WMS-key is.", KnmiApiKeyValidation.classify(401, "unauthorized"))
         assertEquals("KNMI weigert deze key (HTTP 403). Controleer of dit een WMS-key is.", KnmiApiKeyValidation.classify(403, "forbidden"))
