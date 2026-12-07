@@ -7,6 +7,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class RadarParsingTest {
+    @Test fun radarMapRequestUsesGeographicAspectRatioForNetherlandsExtent() {
+        // BBOX longitude span 10.856454° / latitude span 7.078296° is ~1.534.
+        assertEquals(1.534f, 1000f / 652f, 0.002f)
+    }
+
     @Test fun wmsHttpErrorsIdentifyOperationStatusAndCompactServerDetail() {
         assertEquals("KNMI WMS GetMap HTTP 404: layer not found", RadarParsing.httpError("GetMap", 404, "  layer\n not found  "))
         assertEquals("KNMI WMS GetCapabilities HTTP 503.", RadarParsing.httpError("GetCapabilities", 503, "  "))

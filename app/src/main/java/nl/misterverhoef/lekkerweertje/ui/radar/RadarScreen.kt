@@ -234,7 +234,7 @@ private fun RadarImage(bitmap: ImageBitmap) {
     Image(
         bitmap = bitmap,
         contentDescription = "KNMI neerslagradar en korte-termijnverwachting",
-        modifier = Modifier.fillMaxWidth().aspectRatio(1.32f),
+        modifier = Modifier.fillMaxWidth().aspectRatio(1000f / 652f),
         contentScale = ContentScale.Fit
     )
 }
