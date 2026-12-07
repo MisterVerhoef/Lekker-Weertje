@@ -14,6 +14,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.xmlpull.v1.XmlPullParser
+import okhttp3.OkHttpClient
+import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.http.GET
 import retrofit2.http.Query
@@ -30,10 +32,10 @@ private interface KnmiRadarWms {
         @Query("SERVICE") service: String = "WMS",
         @Query("REQUEST") request: String = "GetCapabilities",
         @Query("VERSION") version: String = "1.1.1"
-    ): ResponseBody
+    ): Response<ResponseBody>
 
     @GET("wms/adaguc-server")
-    suspend fun getMap(@QueryMap parameters: Map<String, String>): ResponseBody
+    suspend fun getMap(@QueryMap parameters: Map<String, String>): Response<ResponseBody>
 }
 
 internal data class RadarDimension(
@@ -63,6 +65,12 @@ internal data class RadarConfig(
 
 internal class RadarRepository {
     private val api = Retrofit.Builder()
+        .client(OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request().newBuilder()
+                .header("User-Agent", "LekkerWeertje-Android (KNMI WMS client)")
+                .build()
+            chain.proceed(request)
+        }.build())
         .baseUrl(KNMI_WMS_BASE)
         .build()
         .create(KnmiRadarWms::class.java)
@@ -71,7 +79,7 @@ internal class RadarRepository {
     private var lastRequestStartedAt = 0L
 
     suspend fun discover(): RadarConfig = pacedRequest {
-        val xml = api.capabilities().use { it.string() }
+        val xml = readWmsResponse(api.capabilities(), "GetCapabilities").decodeToString()
         val layers = parseLayers(xml)
         val layer = layers.maxByOrNull(::layerScore)
             ?.takeIf { layerScore(it) > 0 }
@@ -115,16 +123,24 @@ internal class RadarRepository {
             }
         }
 
-        api.getMap(params).use { response ->
-            val contentType = response.contentType()?.toString().orEmpty()
-            val bytes = response.bytes()
+        val response = api.getMap(params)
+        val contentType = response.body()?.contentType()?.toString().orEmpty()
+        val bytes = readWmsResponse(response, "GetMap")
             if (!contentType.startsWith("image/")) {
                 val preview = bytes.decodeToString().take(180)
                 throw IOException("KNMI gaf geen kaartafbeelding terug (${contentType.ifBlank { "onbekend formaat" }}). ${preview}")
             }
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                ?: throw IOException("De radarafbeelding kon niet worden gelezen.")
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            ?: throw IOException("KNMI WMS GetMap gaf geen geldige radarafbeelding terug.")
+    }
+
+    private fun readWmsResponse(response: Response<ResponseBody>, operation: String): ByteArray {
+        if (!response.isSuccessful) {
+            val detail = response.errorBody()?.use { it.string() }.orEmpty()
+            throw IOException(RadarParsing.httpError(operation, response.code(), detail))
         }
+        return response.body()?.use { it.bytes() }
+            ?: throw IOException("KNMI WMS $operation gaf een lege response (HTTP ${response.code()}).")
     }
 
     private suspend fun <T> pacedRequest(block: suspend () -> T): T = requestMutex.withLock {

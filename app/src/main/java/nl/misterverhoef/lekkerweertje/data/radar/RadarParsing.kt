@@ -27,6 +27,11 @@ internal object RadarParsing {
         else -> 1
     }
 
+    fun httpError(operation: String, status: Int, body: String): String {
+        val detail = body.replace(Regex("\\s+"), " ").trim().take(240)
+        return "KNMI WMS $operation HTTP $status" + if (detail.isEmpty()) "." else ": $detail"
+    }
+
     /** Normalizes WMS dimension map keys independently of the device language. */
     fun dimensionKey(name: String): String = name.lowercase(Locale.ROOT)
 

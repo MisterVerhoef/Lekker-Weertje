@@ -7,6 +7,16 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class RadarParsingTest {
+    @Test fun wmsHttpErrorsIdentifyOperationStatusAndCompactServerDetail() {
+        assertEquals("KNMI WMS GetMap HTTP 404: layer not found", RadarParsing.httpError("GetMap", 404, "  layer\\n not found  "))
+        assertEquals("KNMI WMS GetCapabilities HTTP 503.", RadarParsing.httpError("GetCapabilities", 503, "  "))
+    }
+
+    @Test fun wmsHttpErrorDetailIsBounded() {
+        val message = RadarParsing.httpError("GetMap", 404, "x".repeat(500))
+        assertEquals(240, message.substringAfter(": ").length)
+    }
+
     @Test fun layerRankingPrefersForecastRadarAndPenalizesArchive() {
         assertEquals(12, RadarParsing.layerScore(RadarLayer("rain_radar_forecast", "Precipitation nowcast", emptyMap(), null)))
         assertEquals(-8, RadarParsing.layerScore(RadarLayer("historical", "Archive", emptyMap(), null)))
