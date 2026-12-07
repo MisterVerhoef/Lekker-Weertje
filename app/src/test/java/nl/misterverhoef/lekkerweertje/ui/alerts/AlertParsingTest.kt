@@ -375,6 +375,35 @@ class AlertParsingTest {
     }
 
 
+
+    @Test fun failedFeedCacheAndFreshFeedWithSharedIdentifierRemainCountryScoped() {
+        val cachedNl = alert("shared", "Cached Netherlands", "Severe").copy(countryCode = "NL")
+        val freshBe = alert("shared", "Fresh Belgium", "Moderate").copy(countryCode = "BE")
+
+        val merged = mergeAlertFeedResults(listOf(cachedNl), listOf(freshBe), setOf("NL"))
+
+        assertEquals(setOf("NL", "BE"), merged.map { it.countryCode }.toSet())
+        assertEquals(setOf("Cached Netherlands", "Fresh Belgium"), merged.map { it.title }.toSet())
+    }
+
+    @Test fun freshAlertWinsOverCachedDuplicateWhenCountryRefreshHasNewData() {
+        val cached = alert("same-id", "Old cached title", "Moderate").copy(countryCode = "NL")
+        val fresh = alert("same-id", "Updated feed title", "Severe").copy(countryCode = "NL")
+
+        val merged = mergeAlertFeedResults(listOf(cached), listOf(fresh), setOf("NL"))
+
+        assertEquals(1, merged.size)
+        assertEquals("Updated feed title", merged.single().title)
+        assertEquals("Severe", merged.single().severity)
+    }
+
+    @Test fun failedCountryCacheMatchingIsCaseInsensitiveAndWhitespaceTolerant() {
+        val cached = alert("cached", "Cached warning", "Severe").copy(countryCode = " nl ")
+        val merged = mergeAlertFeedResults(listOf(cached), emptyList(), setOf(" NL "))
+
+        assertEquals(listOf("Cached warning"), merged.map { it.title })
+    }
+
     @Test fun parserFallsBackToAtomTitleWhenCapHeadlineIsMissingOrBlank() {
         val feed = """
             <feed xmlns="http://www.w3.org/2005/Atom" xmlns:cap="urn:cap">
