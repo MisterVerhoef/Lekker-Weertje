@@ -34,6 +34,7 @@ import androidx.compose.foundation.selection.selectable
 import nl.misterverhoef.lekkerweertje.ui.locations.LocationPickerDialog
 import nl.misterverhoef.lekkerweertje.ui.locations.LocationViewModel
 import nl.misterverhoef.lekkerweertje.ui.weather.WeatherViewModel
+import nl.misterverhoef.lekkerweertje.ui.weather.dailyForecastLabel
 import nl.misterverhoef.lekkerweertje.ui.weather.WeatherUiState
 import nl.misterverhoef.lekkerweertje.ui.weather.ModelComparisonChart
 import nl.misterverhoef.lekkerweertje.ui.weather.HourlyModelComparisonChart
