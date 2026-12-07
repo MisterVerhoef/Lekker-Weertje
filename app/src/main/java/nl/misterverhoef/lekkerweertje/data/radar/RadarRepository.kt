@@ -27,7 +27,7 @@ import okhttp3.ResponseBody
 private const val KNMI_DATASET = "nl_rdr_data_rtcor_5m_1.0"
 private const val KNMI_WMS_BASE = "https://anonymous.api.dataplatform.knmi.nl/"
 private const val KNMI_AUTH_HOST = "api.dataplatform.knmi.nl"
-private const val RADAR_WMS_STYLE = "rainrate-blue-to-purple/shaded"
+private const val RADAR_WMS_STYLE = RadarParsing.preferredRealtimeStyle
 private const val RADAR_IMAGE_WIDTH = 1000
 private const val RADAR_IMAGE_HEIGHT = 652
 

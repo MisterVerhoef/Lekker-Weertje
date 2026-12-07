@@ -9,6 +9,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 internal const val MAX_RADAR_DIMENSION_VALUES = 500
+internal const val preferredRealtimeStyle = "rainrate-blue-to-purple/shaded"
 
 internal object RadarParsing {
     fun layerScore(layer: RadarLayer): Int {

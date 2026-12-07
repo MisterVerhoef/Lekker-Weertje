@@ -7,9 +7,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class RadarParsingTest {
-    @Test fun radarMapRequestUsesGeographicAspectRatioForNetherlandsExtent() {
-        // BBOX longitude span 10.856454° / latitude span 7.078296° is ~1.534.
-        assertEquals(1.534f, 1000f / 652f, 0.002f)
+    @Test fun preferredRealtimeRadarStyleUsesReadableRainRatePalette() {
+        assertEquals("rainrate-blue-to-purple/shaded", RadarParsing.preferredRealtimeStyle)
     }
 
     @Test fun wmsHttpErrorsIdentifyOperationStatusAndCompactServerDetail() {
