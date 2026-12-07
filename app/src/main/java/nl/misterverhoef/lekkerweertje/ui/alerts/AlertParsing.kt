@@ -68,7 +68,7 @@ internal fun formatAlertDateTime(raw: String, zoneId: ZoneId = ZoneId.systemDefa
 
 internal fun safeAlertLink(raw: String): String? {
     val uri = runCatching { URI(raw.trim()) }.getOrNull() ?: return null
-    if (!uri.scheme.equals("https", ignoreCase = true) || uri.host.isNullOrBlank() || uri.userInfo != null) {
+    if (!uri.scheme.equals("https", ignoreCase = true) || uri.host.isNullOrBlank() || uri.userInfo != null || uri.port > 65535) {
         return null
     }
     // URI preserves caller scheme casing; normalize it for stable links.
