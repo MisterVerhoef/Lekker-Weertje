@@ -389,6 +389,18 @@ class AlertParsingTest {
         assertTrue(AlertParsing.parseFeed("""<feed xmlns="http://www.w3.org/2005/Atom"></feed>""").isEmpty())
     }
 
+    @Test fun parserAcceptsCapFieldsWithArbitraryNamespacePrefix() {
+        val feed = """<feed xmlns="http://www.w3.org/2005/Atom" xmlns:warning="urn:cap"><entry><title>Fallback</title><warning:headline>Prefixed CAP</warning:headline><warning:severity>Severe</warning:severity></entry></feed>"""
+        assertEquals("Prefixed CAP", AlertParsing.parseFeed(feed).single().title)
+    }
+
+    @Test fun parserDoesNotResolveExternalEntities() {
+        val feed = """<!DOCTYPE feed [<!ENTITY xxe SYSTEM "file:///etc/hosts">]><feed xmlns="http://www.w3.org/2005/Atom"><entry><title>&xxe;</title><severity>Severe</severity></entry></feed>"""
+        try {
+            val parsed = AlertParsing.parseFeed(feed)
+            assertTrue("External entity content must not be exposed", parsed.none { it.title.contains("localhost") || it.title.contains("127.0.0.1") })
+        } catch (_: org.xml.sax.SAXException) { /* DOCTYPE rejection is also safe. */ }
+    }
     @Test fun parserRejectsMalformedXmlRatherThanReturningPartialAlerts() {
         try {
             AlertParsing.parseFeed("""<feed><entry><title>Broken</title></feed>""")

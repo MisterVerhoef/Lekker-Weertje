@@ -8,6 +8,8 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import javax.xml.parsers.DocumentBuilderFactory
 import org.w3c.dom.Element
+import org.xml.sax.InputSource
+import org.xml.sax.SAXException
 
 private fun DocumentBuilderFactory.setFeatureIfSupported(name: String, value: Boolean) {
     runCatching { setFeature(name, value) }
@@ -161,6 +163,7 @@ internal object AlertParsing {
     fun parseFeed(xml: String, nowMillis: Long = System.currentTimeMillis()): List<WeatherAlert> {
         val factory = DocumentBuilderFactory.newInstance().apply {
             isNamespaceAware = true
+            setFeatureIfSupported(javax.xml.XMLConstants.FEATURE_SECURE_PROCESSING, true)
             // Android's XML parser varies by API/provider. Unsupported optional
             // hardening features must not abort parsing an otherwise valid feed.
             setFeatureIfSupported("http://apache.org/xml/features/disallow-doctype-decl", true)
@@ -170,7 +173,14 @@ internal object AlertParsing {
             runCatching { setXIncludeAware(false) }
             runCatching { isExpandEntityReferences = false }
         }
-        val document = factory.newDocumentBuilder().parse(org.xml.sax.InputSource(java.io.StringReader(xml)))
+        val builder = factory.newDocumentBuilder().apply {
+            // Defense in depth: never fetch external entities while parsing feeds.
+            setEntityResolver { _, systemId ->
+                if (!systemId.isNullOrBlank()) throw SAXException("External XML entity blocked")
+                InputSource(java.io.StringReader(""))
+            }
+        }
+        val document = builder.parse(InputSource(java.io.StringReader(xml)))
         val entries = document.getElementsByTagNameNS("*", "entry")
         val alerts = mutableListOf<WeatherAlert>()
         for (i in 0 until entries.length) {
