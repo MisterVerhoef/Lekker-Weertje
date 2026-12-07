@@ -250,8 +250,65 @@ fun RadarPreviewCard(onOpenRadar: () -> Unit, viewModel: RadarViewModel = viewMo
 private fun RadarImage(bitmap: ImageBitmap) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val sourceRef = remember { mutableStateOf<ImageSource?>(null) }
-    val mapViewRef = remember { mutableStateOf<MapView?>(null) }
+    var mapReady by remember { mutableStateOf(false) }
+    var mapAttempt by remember { mutableIntStateOf(0) }
+    val sourceRef = remember(mapAttempt) { mutableStateOf<ImageSource?>(null) }
+    val mapViewRef = remember(mapAttempt) { mutableStateOf<MapView?>(null) }
+    var latestBitmap by remember { mutableStateOf(bitmap) }
+    latestBitmap = bitmap
+
+    Box(Modifier.fillMaxWidth().aspectRatio(1000f / 652f)) {
+        // Always show the actual KNMI image as a fallback; a failed basemap/style
+        // must never turn the radar panel into an empty beige rectangle.
+        Image(
+            bitmap = bitmap,
+            contentDescription = "KNMI radarbeeld",
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.FillBounds
+        )
+        if (mapReady) {
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { ctx ->
+                    MapLibre.getInstance(ctx)
+                    MapView(ctx).also { mapView ->
+                        mapView.onCreate(null)
+                        mapViewRef.value = mapView
+                        mapView.getMapAsync { map ->
+                            map.setStyle(Style.Builder().fromUri("https://tiles.openfreemap.org/styles/liberty")) { style ->
+                                try {
+                                    val quad = LatLngQuad(
+                                        LatLng(55.973601, 0.0),
+                                        LatLng(55.973601, 10.856454),
+                                        LatLng(48.895305, 10.856454),
+                                        LatLng(48.895305, 0.0)
+                                    )
+                                    val radarSource = ImageSource("knmi-radar-overlay", quad, latestBitmap.asAndroidBitmap())
+                                    sourceRef.value = radarSource
+                                    style.addSource(radarSource)
+                                    style.addLayer(RasterLayer("knmi-radar-layer", "knmi-radar-overlay").withProperties(rasterOpacity(0.82f)))
+                                    map.cameraPosition = CameraPosition.Builder().target(LatLng(52.4, 5.4)).zoom(5.15).build()
+                                } catch (_: Exception) {
+                                    mapReady = false
+                                }
+                            }
+                        }
+                    }
+                },
+                update = { sourceRef.value?.setImage(latestBitmap.asAndroidBitmap()) }
+            )
+        } else {
+            // Retry affordance remains available if the remote basemap/style cannot load.
+            Column(
+                Modifier.align(Alignment.BottomCenter).padding(8.dp)
+                    .clip(RoundedCornerShape(12.dp)).background(Color(0xDD061B2B)).padding(horizontal = 10.dp, vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text("Radarbeeld direct weergegeven · kaartlaag niet beschikbaar", color = Color.White, fontSize = 10.sp)
+                TextButton(onClick = { mapAttempt++; mapReady = true }) { Text("Kaart opnieuw proberen", color = radarTint) }
+            }
+        }
+    }
 
     androidx.compose.runtime.DisposableEffect(lifecycleOwner, mapViewRef.value) {
         val mapView = mapViewRef.value
@@ -278,33 +335,6 @@ private fun RadarImage(bitmap: ImageBitmap) {
             sourceRef.value = null
         }
     }
-
-    AndroidView(
-        modifier = Modifier.fillMaxWidth().aspectRatio(1000f / 652f),
-        factory = { ctx ->
-            MapLibre.getInstance(ctx)
-            MapView(ctx).also { mapView ->
-                mapView.onCreate(null)
-                mapViewRef.value = mapView
-                mapView.getMapAsync { map ->
-                    map.setStyle(Style.Builder().fromUri("https://tiles.openfreemap.org/styles/liberty")) { style ->
-                        val quad = LatLngQuad(
-                            LatLng(55.973601, 0.0),
-                            LatLng(55.973601, 10.856454),
-                            LatLng(48.895305, 10.856454),
-                            LatLng(48.895305, 0.0)
-                        )
-                        val radarSource = ImageSource("knmi-radar-overlay", quad, bitmap.asAndroidBitmap())
-                        sourceRef.value = radarSource
-                        style.addSource(radarSource)
-                        style.addLayer(RasterLayer("knmi-radar-layer", "knmi-radar-overlay").withProperties(rasterOpacity(0.82f)))
-                        map.cameraPosition = CameraPosition.Builder().target(LatLng(52.4, 5.4)).zoom(5.15).build()
-                    }
-                }
-            }
-        },
-        update = { sourceRef.value?.setImage(bitmap.asAndroidBitmap()) }
-    )
 }
 
 @Composable
