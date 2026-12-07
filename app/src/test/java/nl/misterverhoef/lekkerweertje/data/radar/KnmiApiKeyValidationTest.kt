@@ -9,7 +9,7 @@ class KnmiApiKeyValidationTest {
         assertNull(KnmiApiKeyValidation.classify(200, "<?xml version=\"1.0\"?><WMS_Capabilities version=\"1.3.0\"><Capability/></WMS_Capabilities>"))
     }
 
-    @Test fun acceptsWms111CapabilitiesRoot() {\n        assertNull(KnmiApiKeyValidation.classify(200, "<?xml version=\\"1.0\\"?><WMT_MS_Capabilities version=\\"1.1.1\\"><Capability/></WMT_MS_Capabilities>"))\n    }\n\n    @Test fun acceptsNamespacedCapabilitiesXml() {
+    @Test fun acceptsWms111CapabilitiesRoot() {\n        assertNull(KnmiApiKeyValidation.classify(200, """<?xml version="1.0"?><WMT_MS_Capabilities version="1.1.1"><Capability/></WMT_MS_Capabilities>"""))\n    }\n\n    @Test fun acceptsNamespacedCapabilitiesXml() {
         assertNull(KnmiApiKeyValidation.classify(200, "<?xml version=\"1.0\"?><wms:WMS_Capabilities><wms:Capability/></wms:WMS_Capabilities>"))
     }
 
