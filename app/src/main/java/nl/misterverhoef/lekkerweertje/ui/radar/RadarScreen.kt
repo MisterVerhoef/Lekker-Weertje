@@ -253,7 +253,7 @@ private fun RadarImage(bitmap: ImageBitmap) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var mapReady by remember { mutableStateOf(false) }
-    var mapAttempt by remember { mutableIntStateOf(0) }
+    var mapAttempt by remember { mutableStateOf(0) }
     val sourceRef = remember(mapAttempt) { mutableStateOf<ImageSource?>(null) }
     val mapViewRef = remember(mapAttempt) { mutableStateOf<MapView?>(null) }
     var latestBitmap by remember { mutableStateOf(bitmap) }
