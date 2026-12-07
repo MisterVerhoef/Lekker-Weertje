@@ -126,10 +126,10 @@ internal class RadarRepository {
         val response = api.getMap(params)
         val contentType = response.body()?.contentType()?.toString().orEmpty()
         val bytes = readWmsResponse(response, "GetMap")
-            if (!contentType.startsWith("image/")) {
-                val preview = bytes.decodeToString().take(180)
-                throw IOException("KNMI gaf geen kaartafbeelding terug (${contentType.ifBlank { "onbekend formaat" }}). ${preview}")
-            }
+        if (!contentType.startsWith("image/")) {
+            val preview = bytes.decodeToString().take(180)
+            throw IOException("KNMI gaf geen kaartafbeelding terug (${contentType.ifBlank { "onbekend formaat" }}). ${preview}")
+        }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
             ?: throw IOException("KNMI WMS GetMap gaf geen geldige radarafbeelding terug.")
     }
