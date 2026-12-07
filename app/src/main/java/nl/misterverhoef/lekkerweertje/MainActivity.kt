@@ -301,20 +301,6 @@ private fun Home(state: WeatherUiState, city: String, temperatureUnit: Temperatu
 }
 
 
-internal fun dailyForecastLabel(index: Int, date: String): String {
-    when (index) {
-        0 -> return "Vandaag"
-        1 -> return "Morgen"
-        2 -> return "Overmorgen"
-    }
-    return runCatching {
-        java.time.LocalDate.parse(date)
-            .dayOfWeek
-            .getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale("nl", "NL"))
-            .replaceFirstChar { it.uppercase() }
-    }.getOrElse { "Dag ${index + 1}" }
-}
-
 @Composable
 private fun DailyForecastStrip(daily: nl.misterverhoef.lekkerweertje.data.weather.DailyWeather?, temperatureUnit: TemperatureUnit) {
     val days = daily?.time.orEmpty()
@@ -325,7 +311,7 @@ private fun DailyForecastStrip(daily: nl.misterverhoef.lekkerweertje.data.weathe
             Text("Morgen en overmorgen uitgelicht · dagtemperaturen", color = muted, fontSize = 12.sp)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 days.take(5).forEachIndexed { index, date ->
-                    val label = dailyForecastLabel(index, date)
+                    val label = nl.misterverhoef.lekkerweertje.ui.weather.dailyForecastLabel(index, date)
                     val max = daily?.maxTemperature?.getOrNull(index)?.let { formatTemp(it, temperatureUnit) } ?: "—"
                     val min = daily?.minTemperature?.getOrNull(index)?.let { formatTemp(it, temperatureUnit) } ?: "—"
                     val rain = formatPrecipitationProbability(daily?.precipitationProbabilityMax?.getOrNull(index))
