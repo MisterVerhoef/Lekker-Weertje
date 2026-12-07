@@ -130,4 +130,31 @@ class RadarParsingTest {
         assertEquals("-10 min", RadarParsing.frameLabel(dimension, "-10", 1))
         assertEquals("Nu", RadarParsing.frameLabel(dimension, "-PT0M", 0))
     }
+    @Test fun radarInstantParsingNormalizesOffsetsAndAssumesUtcForLocalMetadata() {
+        assertEquals(Instant.parse("2026-01-01T12:00:00Z"), RadarParsing.parseInstant("2026-01-01T13:00:00+01:00"))
+        assertEquals(Instant.parse("2026-01-01T12:00:00Z"), RadarParsing.parseInstant("2026-01-01T12:00:00"))
+        assertEquals(null, RadarParsing.parseInstant("not-a-time"))
+    }
+
+    @Test fun closestRadarFrameSelectionIsStableWhenTwoFramesAreEquidistant() {
+        val now = Instant.parse("2026-01-01T12:00:00Z")
+        val dimension = RadarDimension("time", null, listOf(
+            "2026-01-01T11:58:00Z", "2026-01-01T12:02:00Z"
+        ))
+        // minBy preserves the first frame on an exact distance tie.
+        assertEquals(0, RadarParsing.initialFrameIndex(dimension, now))
+    }
+
+    @Test fun radarInitialFrameFallsBackToFirstWhenTimeValuesAreUnparseable() {
+        val dimension = RadarDimension("time", null, listOf("opaque-a", "opaque-b"))
+        assertEquals(0, RadarParsing.initialFrameIndex(dimension, Instant.parse("2026-01-01T12:00:00Z")))
+    }
+
+    @Test fun radarFrameLabelIncludesPastBoundaryInNowWindow() {
+        val dimension = RadarDimension("time", null, emptyList())
+        val now = Instant.parse("2026-01-01T12:00:00Z")
+        assertEquals("Nu", RadarParsing.frameLabel(dimension, now.minusSeconds(120).toString(), 0, now, ZoneId.of("UTC")))
+        assertEquals("11:57", RadarParsing.frameLabel(dimension, now.minusSeconds(121).toString(), 0, now, ZoneId.of("UTC")))
+    }
+
 }
