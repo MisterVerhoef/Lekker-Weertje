@@ -50,7 +50,7 @@ class KnmiApiKeyValidationTest {
     }
 
     @Test fun acceptsCapabilitiesRootAfterXmlDeclarationAndComment() {
-        assertNull(KnmiApiKeyValidation.classify(200, "<?xml version=\\"1.0\\"?><!-- gateway metadata --><wms:WMS_Capabilities/>"))
+        assertNull(KnmiApiKeyValidation.classify(200, "<?xml version=\"1.0\"?><!-- gateway metadata --><wms:WMS_Capabilities/>"))
     }
 
     @Test fun stripsLeadingWhitespaceAndBomBeforeXmlInspection() {
