@@ -62,10 +62,12 @@ fun RadarScreen(viewModel: RadarViewModel = viewModel()) {
     var sliderValue by remember(state.frameIndex) { mutableFloatStateOf(state.frameIndex.toFloat()) }
 
     LaunchedEffect(Unit) { if (state.image == null && !state.loading) viewModel.refresh() }
-    LaunchedEffect(playing, state.frames.size, state.frameIndex) {
-        if (playing && state.frames.size > 1) {
+    LaunchedEffect(playing, state.frames.size, state.loading) {
+        // Advance only after the previous frame request completes. Including frameIndex
+        // here restarted the timer on every frame and could cancel slow WMS requests.
+        if (playing && !state.loading && state.frames.size > 1) {
             delay(1_500)
-            viewModel.nextFrame()
+            if (playing) viewModel.nextFrame()
         }
     }
     LaunchedEffect(state.error) {
