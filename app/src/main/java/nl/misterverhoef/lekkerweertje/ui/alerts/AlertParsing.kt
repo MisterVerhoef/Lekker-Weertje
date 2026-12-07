@@ -71,7 +71,9 @@ internal fun safeAlertLink(raw: String): String? {
     if (!uri.scheme.equals("https", ignoreCase = true) || uri.host.isNullOrBlank() || uri.userInfo != null) {
         return null
     }
-    return uri.toASCIIString()
+    // URI preserves caller scheme casing; normalize it for stable links.
+    val ascii = uri.toASCIIString()
+    return ascii.replaceFirst(Regex("^https://", RegexOption.IGNORE_CASE), "https://")
 }
 
 private data class AlertDeduplicationKey(
