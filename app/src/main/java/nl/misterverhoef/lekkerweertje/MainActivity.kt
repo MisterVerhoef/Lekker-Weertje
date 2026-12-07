@@ -490,7 +490,7 @@ private fun MistConditionIcon(modifier: Modifier = Modifier, size: androidx.comp
             val mid = (start + end) / 2f
             val yy = this.size.height * y
             drawLine(color, androidx.compose.ui.geometry.Offset(start, yy), androidx.compose.ui.geometry.Offset(mid - this.size.width * 0.08f, yy), strokeWidth = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
-            drawLine(color, androidx.compose.ui.geometry.Offset(mid - size.width * 0.08f, yy), androidx.compose.ui.geometry.Offset(mid + this.size.width * 0.08f, yy + (if (index % 2 == 0) -stroke else stroke)), strokeWidth = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(color, androidx.compose.ui.geometry.Offset(mid - size.width * 0.08f, yy), androidx.compose.ui.geometry.Offset(mid + size.width * 0.08f, yy + (if (index % 2 == 0) -stroke else stroke)), strokeWidth = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
             drawLine(color, androidx.compose.ui.geometry.Offset(mid + size.width * 0.08f, yy + (if (index % 2 == 0) -stroke else stroke)), androidx.compose.ui.geometry.Offset(end, yy), strokeWidth = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
         }
     }
