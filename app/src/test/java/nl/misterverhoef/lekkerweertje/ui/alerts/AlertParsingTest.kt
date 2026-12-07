@@ -439,4 +439,25 @@ class AlertParsingTest {
         }
     }
 
+    @Test fun alertSourceLinksAcceptHttpsWithPortQueryAndFragment() {
+        assertEquals(
+            "https://alerts.example:8443/warning?id=7#details",
+            safeAlertLink("HTTPS://alerts.example:8443/warning?id=7#details")
+        )
+    }
+
+    @Test fun alertSourceLinksRejectProtocolRelativeAndCredentialLikeHosts() {
+        assertEquals(null, safeAlertLink("//alerts.example/warning"))
+        assertEquals(null, safeAlertLink("https://alerts.example@evil.example/warning"))
+    }
+
+    @Test fun alertFeedFutureClockSkewBoundaryIsInclusive() {
+        val now = java.time.Instant.parse("2026-12-01T12:00:00Z").toEpochMilli()
+        val tolerated = java.time.Instant.ofEpochMilli(now + ALERT_FEED_CLOCK_SKEW_TOLERANCE_MILLIS).toString()
+        val beyond = java.time.Instant.ofEpochMilli(now + ALERT_FEED_CLOCK_SKEW_TOLERANCE_MILLIS + 1).toString()
+
+        assertFalse(isAlertFeedStale(tolerated, now))
+        assertTrue(isAlertFeedStale(beyond, now))
+    }
+
 }
