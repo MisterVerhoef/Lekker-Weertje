@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -257,6 +258,12 @@ private fun RadarImage(bitmap: ImageBitmap) {
     val mapViewRef = remember(mapAttempt) { mutableStateOf<MapView?>(null) }
     var latestBitmap by remember { mutableStateOf(bitmap) }
     latestBitmap = bitmap
+    LaunchedEffect(mapReady, mapAttempt) {
+        if (!mapReady && mapAttempt < 2) {
+            delay(10_000)
+            if (!mapReady) mapAttempt++
+        }
+    }
 
     Box(Modifier.fillMaxWidth().aspectRatio(1000f / 652f)) {
         // Always show the actual KNMI image as a fallback; a failed basemap/style
@@ -267,6 +274,7 @@ private fun RadarImage(bitmap: ImageBitmap) {
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.FillBounds
         )
+        key(mapAttempt) {
         AndroidView(
                 modifier = Modifier.fillMaxSize().alpha(if (mapReady) 1f else 0f),
                 factory = { ctx ->
@@ -298,6 +306,7 @@ private fun RadarImage(bitmap: ImageBitmap) {
                 },
                 update = { sourceRef.value?.setImage(latestBitmap.asAndroidBitmap()) }
         )
+        }
         if (!mapReady) {
             // Retry affordance remains available if the remote basemap/style cannot load.
             Column(
