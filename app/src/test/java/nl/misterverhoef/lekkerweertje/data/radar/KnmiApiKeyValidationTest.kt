@@ -45,7 +45,7 @@ class KnmiApiKeyValidationTest {
     @Test fun rejectsCapabilitiesMentionInsideUnrelatedXmlRoot() {
         assertEquals(
             "HTTP 200 ontvangen, maar geen herkenbare WMS-capabilities. Key niet opgeslagen.",
-            KnmiApiKeyValidation.classify(200, "<?xml version=\\"1.0\\"?><Response><WMS_Capabilities/></Response>")
+            KnmiApiKeyValidation.classify(200, "<?xml version=\"1.0\"?><Response><WMS_Capabilities/></Response>")
         )
     }
 
