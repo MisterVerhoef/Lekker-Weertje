@@ -37,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -266,9 +267,8 @@ private fun RadarImage(bitmap: ImageBitmap) {
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.FillBounds
         )
-        if (mapReady) {
-            AndroidView(
-                modifier = Modifier.fillMaxSize(),
+        AndroidView(
+                modifier = Modifier.fillMaxSize().alpha(if (mapReady) 1f else 0f),
                 factory = { ctx ->
                     MapLibre.getInstance(ctx)
                     MapView(ctx).also { mapView ->
@@ -288,6 +288,7 @@ private fun RadarImage(bitmap: ImageBitmap) {
                                     style.addSource(radarSource)
                                     style.addLayer(RasterLayer("knmi-radar-layer", "knmi-radar-overlay").withProperties(rasterOpacity(0.82f)))
                                     map.cameraPosition = CameraPosition.Builder().target(LatLng(52.4, 5.4)).zoom(5.15).build()
+                                    mapReady = true
                                 } catch (_: Exception) {
                                     mapReady = false
                                 }
@@ -296,8 +297,8 @@ private fun RadarImage(bitmap: ImageBitmap) {
                     }
                 },
                 update = { sourceRef.value?.setImage(latestBitmap.asAndroidBitmap()) }
-            )
-        } else {
+        )
+        if (!mapReady) {
             // Retry affordance remains available if the remote basemap/style cannot load.
             Column(
                 Modifier.align(Alignment.BottomCenter).padding(8.dp)
