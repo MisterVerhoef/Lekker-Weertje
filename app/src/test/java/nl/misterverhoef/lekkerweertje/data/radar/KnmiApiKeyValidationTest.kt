@@ -1,0 +1,38 @@
+package nl.misterverhoef.lekkerweertje.data.radar
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class KnmiApiKeyValidationTest {
+    @Test fun acceptsActualCapabilitiesXml() {
+        assertNull(KnmiApiKeyValidation.classify(200, "<?xml version=\"1.0\"?><WMS_Capabilities version=\"1.3.0\"><Capability/></WMS_Capabilities>"))
+    }
+
+    @Test fun acceptsNamespacedCapabilitiesXml() {
+        assertNull(KnmiApiKeyValidation.classify(200, "<?xml version=\"1.0\"?><wms:WMS_Capabilities><wms:Capability/></wms:WMS_Capabilities>"))
+    }
+
+    @Test fun rejectsUnauthorizedAndForbiddenKeys() {
+        assertEquals("KNMI weigert deze key (HTTP 401). Controleer of dit een WMS-key is.", KnmiApiKeyValidation.classify(401, "unauthorized"))
+        assertEquals("KNMI weigert deze key (HTTP 403). Controleer of dit een WMS-key is.", KnmiApiKeyValidation.classify(403, "forbidden"))
+    }
+
+    @Test fun rejectsWmsExceptionEvenWhenHttpStatusIsSuccess() {
+        assertEquals("KNMI retourneerde een WMS-fout; controleer key en WMS-rechten.", KnmiApiKeyValidation.classify(200, "<ServiceExceptionReport><ServiceException>invalid key</ServiceException></ServiceExceptionReport>"))
+    }
+
+    @Test fun rejectsHtmlOrPlainTextWithCapabilitiesSubstring() {
+        assertEquals("KNMI antwoordde onverwacht. Key niet opgeslagen.", KnmiApiKeyValidation.classify(200, "<html>WMS_Capabilities page</html>"))
+        assertEquals("KNMI antwoordde onverwacht. Key niet opgeslagen.", KnmiApiKeyValidation.classify(200, "WMS_Capabilities"))
+    }
+
+    @Test fun reportsUnexpectedHttpAndMalformedResponses() {
+        assertEquals("KNMI-validatie mislukt: HTTP 500.", KnmiApiKeyValidation.classify(500, "server error"))
+        assertEquals("KNMI antwoordde onverwacht. Key niet opgeslagen.", KnmiApiKeyValidation.classify(200, "<html>login required</html>"))
+    }
+
+    @Test fun stripsLeadingWhitespaceAndBomBeforeXmlInspection() {
+        assertNull(KnmiApiKeyValidation.classify(200, "\uFEFF  <?xml version=\"1.0\"?><WMS_Capabilities/>"))
+    }
+}

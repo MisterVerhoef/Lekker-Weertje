@@ -53,13 +53,7 @@ internal object KnmiApiKeyVault {
                 .get().build()
             OkHttpClient.Builder().connectTimeout(12, TimeUnit.SECONDS).readTimeout(12, TimeUnit.SECONDS).build().newCall(request).execute().use { response ->
                 val body = response.body?.string().orEmpty()
-                when {
-                    response.code == 401 || response.code == 403 -> "KNMI weigert deze key (HTTP ${response.code}). Controleer of dit een WMS-key is."
-                    !response.isSuccessful -> "KNMI-validatie mislukt: HTTP ${response.code}."
-                    body.contains("Exception", ignoreCase = true) && !body.contains("WMS_Capabilities", ignoreCase = true) -> "KNMI accepteert de aanvraag niet; controleer key en WMS-rechten."
-                    body.contains("WMS_Capabilities", ignoreCase = true) || body.contains("<Capability", ignoreCase = true) -> null
-                    else -> "KNMI antwoordde onverwacht. Key niet opgeslagen."
-                }
+                KnmiApiKeyValidation.classify(response.code, body)
             }
         } catch (_: Exception) {
             "KNMI-key kon niet worden gecontroleerd. Controleer internetverbinding en probeer opnieuw."
