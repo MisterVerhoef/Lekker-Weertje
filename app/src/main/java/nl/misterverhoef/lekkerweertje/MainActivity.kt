@@ -45,6 +45,9 @@ import nl.misterverhoef.lekkerweertje.ui.radar.RadarPreviewCard
 import nl.misterverhoef.lekkerweertje.ui.alerts.AlertsScreen
 import nl.misterverhoef.lekkerweertje.data.radar.KnmiApiKeyVault
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -112,6 +115,8 @@ private fun WeatherApp() {
     var windUnit by remember { mutableStateOf(parseWindUnitPreference(prefs.all["wind"])) }
     var knmiKeyInput by remember { mutableStateOf(KnmiApiKeyVault.get(context).orEmpty()) }
     var knmiKeySaved by remember { mutableStateOf(KnmiApiKeyVault.get(context) != null) }
+    var knmiKeyStatus by remember { mutableStateOf<String?>(null) }
+    val keyCheckScope = rememberCoroutineScope()
     var tab by remember { mutableStateOf(Tab.Weather) }
     val city = state.locationLabel
     LaunchedEffect(Unit) { vm.refresh() }
@@ -189,10 +194,21 @@ private fun WeatherApp() {
                             onWindChange = { windUnit = it; prefs.edit().putString("wind", it.name).apply() },
                             knmiApiKey = knmiKeyInput,
                             keySaved = knmiKeySaved,
+                            keyStatus = knmiKeyStatus,
                             onKnmiApiKeyChange = { knmiKeyInput = it },
                             onSaveKnmiApiKey = {
-                                KnmiApiKeyVault.save(context, knmiKeyInput)
-                                knmiKeySaved = knmiKeyInput.isNotBlank()
+                                knmiKeyStatus = "Key controleren bij KNMI…"
+                                keyCheckScope.launch {
+                                    val result = kotlinx.coroutines.withContext(Dispatchers.IO) { KnmiApiKeyVault.validate(context, knmiKeyInput) }
+                                    if (result == null) {
+                                        kotlinx.coroutines.withContext(Dispatchers.IO) { KnmiApiKeyVault.save(context, knmiKeyInput) }
+                                        knmiKeySaved = true
+                                        knmiKeyStatus = "KNMI-key geldig; veilig opgeslagen."
+                                    } else {
+                                        knmiKeySaved = false
+                                        knmiKeyStatus = result
+                                    }
+                                }
                             }
                         )
                     }
@@ -384,6 +400,7 @@ private fun SettingsPage(
     onWindChange: (WindUnit) -> Unit,
     knmiApiKey: String,
     keySaved: Boolean,
+    keyStatus: String?,
     onKnmiApiKeyChange: (String) -> Unit,
     onSaveKnmiApiKey: () -> Unit
 ) {
@@ -432,9 +449,10 @@ private fun SettingsPage(
                 )
             )
             Text(if (keySaved) "Key opgeslagen (verborgen)" else "Geen persoonlijke key opgeslagen", color = muted, fontSize = 11.sp)
+            keyStatus?.let { Text(it, color = if (it.startsWith("KNMI-key geldig")) Color(0xFF9BE7B0) else muted, fontSize = 12.sp) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onSaveKnmiApiKey, enabled = knmiApiKey.isNotBlank()) { Text("Key veilig opslaan") }
-                TextButton(onClick = { onKnmiApiKeyChange(""); onSaveKnmiApiKey() }) { Text("Verwijderen") }
+                Button(onClick = onSaveKnmiApiKey, enabled = knmiApiKey.isNotBlank()) { Text("Controleren & opslaan") }
+                TextButton(onClick = { KnmiApiKeyVault.save(LocalContext.current, ""); onKnmiApiKeyChange(""); }) { Text("Verwijderen") }
             }
         }
         Glass {

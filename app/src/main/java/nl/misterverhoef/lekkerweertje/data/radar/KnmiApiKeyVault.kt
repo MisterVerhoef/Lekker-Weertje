@@ -9,6 +9,9 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.util.concurrent.TimeUnit
 
 /**
  * Device-local encrypted storage for the user's KNMI credential.
@@ -36,6 +39,31 @@ internal object KnmiApiKeyVault {
                 doFinal(ciphertext).toString(Charsets.UTF_8).trim().takeIf { it.isNotEmpty() }
             }
         }.getOrNull()
+    }
+
+    /** Returns null for a valid WMS credential, otherwise a concise user-facing failure. */
+    fun validate(context: Context, value: String): String? {
+        val clean = value.trim()
+        if (clean.isEmpty()) return "Voer eerst een API-key in."
+        return try {
+            val request = Request.Builder()
+                .url("https://api.dataplatform.knmi.nl/wms/adaguc-server?DATASET=radar_forecast_2.0a&SERVICE=WMS&REQUEST=GetCapabilities&VERSION=1.1.1")
+                .header("Authorization", clean)
+                .header("User-Agent", "LekkerWeertje-Android (KNMI WMS credential check)")
+                .get().build()
+            OkHttpClient.Builder().connectTimeout(12, TimeUnit.SECONDS).readTimeout(12, TimeUnit.SECONDS).build().newCall(request).execute().use { response ->
+                val body = response.body?.string().orEmpty()
+                when {
+                    response.code == 401 || response.code == 403 -> "KNMI weigert deze key (HTTP ${response.code}). Controleer of dit een WMS-key is."
+                    !response.isSuccessful -> "KNMI-validatie mislukt: HTTP ${response.code}."
+                    body.contains("Exception", ignoreCase = true) && !body.contains("WMS_Capabilities", ignoreCase = true) -> "KNMI accepteert de aanvraag niet; controleer key en WMS-rechten."
+                    body.contains("WMS_Capabilities", ignoreCase = true) || body.contains("<Capability", ignoreCase = true) -> null
+                    else -> "KNMI antwoordde onverwacht. Key niet opgeslagen."
+                }
+            }
+        } catch (_: Exception) {
+            "KNMI-key kon niet worden gecontroleerd. Controleer internetverbinding en probeer opnieuw."
+        }
     }
 
     fun save(context: Context, value: String) {
