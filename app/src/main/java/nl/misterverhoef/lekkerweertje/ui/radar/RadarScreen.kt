@@ -33,6 +33,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.onDispose
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -56,7 +57,7 @@ import org.maplibre.android.maps.MapView
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngQuad
-import org.maplibre.android.style.Style
+import org.maplibre.android.maps.Style
 import org.maplibre.android.style.sources.ImageSource
 import org.maplibre.android.style.layers.RasterLayer
 import org.maplibre.android.style.layers.PropertyFactory.rasterOpacity
@@ -255,7 +256,7 @@ private fun RadarImage(bitmap: ImageBitmap) {
 
     androidx.compose.runtime.DisposableEffect(lifecycleOwner, mapViewRef.value) {
         val mapView = mapViewRef.value
-        if (mapView == null) return@DisposableEffect androidx.compose.runtime.onDispose { }
+        if (mapView == null) return@DisposableEffect onDispose { }
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_START -> mapView.onStart()
@@ -269,7 +270,7 @@ private fun RadarImage(bitmap: ImageBitmap) {
         lifecycleOwner.lifecycle.addObserver(observer)
         if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) mapView.onStart()
         if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) mapView.onResume()
-        androidx.compose.runtime.onDispose {
+        onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
             mapView.onPause()
             mapView.onStop()
