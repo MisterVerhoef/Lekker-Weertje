@@ -460,4 +460,23 @@ class AlertParsingTest {
         assertTrue(isAlertFeedStale(beyond, now))
     }
 
+
+    @Test fun alertSourceLinksRejectEncodedCredentialsAndUnicodeHostAmbiguity() {
+        assertEquals(null, safeAlertLink("https://user%3Asecret@alerts.example/warning"))
+        assertEquals(null, safeAlertLink("https://münich.example/warning"))
+    }
+
+    @Test fun alertSourceLinksTrimWhitespaceAndNormalizeMixedCaseScheme() {
+        assertEquals(
+            "https://alerts.example/warning",
+            safeAlertLink("  HtTpS://alerts.example/warning  ")
+        )
+    }
+
+    @Test fun alertSourceLinksRejectUnsupportedAndMalformedPorts() {
+        assertEquals(null, safeAlertLink("ftp://alerts.example/warning"))
+        assertEquals(null, safeAlertLink("https://alerts.example:not-a-port/warning"))
+        assertEquals(null, safeAlertLink("https://alerts.example:99999/warning"))
+    }
+
 }
