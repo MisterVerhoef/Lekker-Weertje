@@ -43,6 +43,8 @@ import nl.misterverhoef.lekkerweertje.ui.weather.formatCurrentPrecipitation
 import nl.misterverhoef.lekkerweertje.ui.radar.RadarScreen
 import nl.misterverhoef.lekkerweertje.ui.radar.RadarPreviewCard
 import nl.misterverhoef.lekkerweertje.ui.alerts.AlertsScreen
+import nl.misterverhoef.lekkerweertje.data.radar.KnmiApiKeyVault
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -108,6 +110,8 @@ private fun WeatherApp() {
     val initialTemperatureUnit = parseTemperatureUnitPreference(prefs.all["temperature"])
     var temperatureUnit by remember { mutableStateOf(initialTemperatureUnit) }
     var windUnit by remember { mutableStateOf(parseWindUnitPreference(prefs.all["wind"])) }
+    var knmiKeyInput by remember { mutableStateOf(KnmiApiKeyVault.get(context).orEmpty()) }
+    var knmiKeySaved by remember { mutableStateOf(KnmiApiKeyVault.get(context) != null) }
     var tab by remember { mutableStateOf(Tab.Weather) }
     val city = state.locationLabel
     LaunchedEffect(Unit) { vm.refresh() }
@@ -182,7 +186,14 @@ private fun WeatherApp() {
                             temperatureUnit = temperatureUnit,
                             windUnit = windUnit,
                             onTemperatureChange = { temperatureUnit = it; prefs.edit().putString("temperature", if (it == TemperatureUnit.Fahrenheit) "f" else "c").apply() },
-                            onWindChange = { windUnit = it; prefs.edit().putString("wind", it.name).apply() }
+                            onWindChange = { windUnit = it; prefs.edit().putString("wind", it.name).apply() },
+                            knmiApiKey = knmiKeyInput,
+                            keySaved = knmiKeySaved,
+                            onKnmiApiKeyChange = { knmiKeyInput = it },
+                            onSaveKnmiApiKey = {
+                                KnmiApiKeyVault.save(context, knmiKeyInput)
+                                knmiKeySaved = knmiKeyInput.isNotBlank()
+                            }
                         )
                     }
                 }
@@ -370,7 +381,11 @@ private fun SettingsPage(
     temperatureUnit: TemperatureUnit,
     windUnit: WindUnit,
     onTemperatureChange: (TemperatureUnit) -> Unit,
-    onWindChange: (WindUnit) -> Unit
+    onWindChange: (WindUnit) -> Unit,
+    knmiApiKey: String,
+    keySaved: Boolean,
+    onKnmiApiKeyChange: (String) -> Unit,
+    onSaveKnmiApiKey: () -> Unit
 ) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -398,6 +413,28 @@ private fun SettingsPage(
                         Text(when(unit) { WindUnit.Beaufort -> "Beaufort (Bft)"; WindUnit.Kmh -> "Kilometer per uur (km/u)"; WindUnit.Ms -> "Meter per seconde (m/s)"; WindUnit.Mph -> "Mijl per uur (mph)" }, modifier = Modifier.padding(start = 8.dp))
                     }
                 }
+            }
+        }
+        Glass {
+            Text("KNMI radar API-key", fontWeight = FontWeight.SemiBold)
+            Text("Voer een KNMI Data Platform-key in die toegang heeft tot de WMS-radarservice. De key wordt versleuteld op dit apparaat opgeslagen en niet naar onze servers gestuurd.", color = muted, fontSize = 12.sp)
+            OutlinedTextField(
+                value = knmiApiKey,
+                onValueChange = onKnmiApiKeyChange,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("API-key") },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                    focusedBorderColor = tint, unfocusedBorderColor = edge,
+                    focusedLabelColor = tint, unfocusedLabelColor = muted
+                )
+            )
+            Text(if (keySaved) "Key opgeslagen (verborgen)" else "Geen persoonlijke key opgeslagen", color = muted, fontSize = 11.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onSaveKnmiApiKey, enabled = knmiApiKey.isNotBlank()) { Text("Key veilig opslaan") }
+                TextButton(onClick = { onKnmiApiKeyChange(""); onSaveKnmiApiKey() }) { Text("Verwijderen") }
             }
         }
         Glass {

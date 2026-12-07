@@ -2,6 +2,8 @@ package nl.misterverhoef.lekkerweertje.data.radar
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.content.Context
+import nl.misterverhoef.lekkerweertje.data.radar.KnmiApiKeyVault
 import android.os.SystemClock
 import android.util.Xml
 import java.io.IOException
@@ -24,6 +26,7 @@ import okhttp3.ResponseBody
 
 private const val KNMI_DATASET = "radar_forecast_2.0a"
 private const val KNMI_WMS_BASE = "https://anonymous.api.dataplatform.knmi.nl/"
+private const val KNMI_AUTH_HOST = "api.dataplatform.knmi.nl"
 
 private interface KnmiRadarWms {
     @GET("wms/adaguc-server")
@@ -63,13 +66,18 @@ internal data class RadarConfig(
     val initialFrame: Int
 )
 
-internal class RadarRepository {
+internal class RadarRepository(context: Context) {
     private val api = Retrofit.Builder()
         .client(OkHttpClient.Builder().addInterceptor { chain ->
-            val request = chain.request().newBuilder()
+            val apiKey = KnmiApiKeyVault.get(context)
+            val original = chain.request()
+            val builder = original.newBuilder()
                 .header("User-Agent", "LekkerWeertje-Android (KNMI WMS client)")
-                .build()
-            chain.proceed(request)
+            if (!apiKey.isNullOrBlank()) {
+                builder.url(original.url.newBuilder().host(KNMI_AUTH_HOST).build())
+                    .header("Authorization", apiKey)
+            }
+            chain.proceed(builder.build())
         }.build())
         .baseUrl(KNMI_WMS_BASE)
         .build()

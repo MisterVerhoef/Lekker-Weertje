@@ -2,7 +2,8 @@ package nl.misterverhoef.lekkerweertje.ui.radar
 
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -31,8 +32,8 @@ internal class LatestRadarRequest {
     fun isCurrent(requestId: Int): Boolean = requestId == generation
 }
 
-class RadarViewModel : ViewModel() {
-    private val repository = RadarRepository()
+class RadarViewModel(application: Application) : AndroidViewModel(application) {
+    private val repository = RadarRepository(application)
     private val latestRequest = LatestRadarRequest()
     private var config: RadarConfig? = null
     private var loadJob: Job? = null
