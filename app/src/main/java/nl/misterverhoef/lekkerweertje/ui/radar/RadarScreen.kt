@@ -315,7 +315,7 @@ private fun RadarImage(bitmap: ImageBitmap) {
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text("Radarbeeld direct weergegeven · kaartlaag niet beschikbaar", color = Color.White, fontSize = 10.sp)
-                TextButton(onClick = { mapAttempt++; mapReady = true }) { Text("Kaart opnieuw proberen", color = radarTint) }
+                TextButton(onClick = { mapReady = false; mapAttempt++ }) { Text("Kaart opnieuw proberen", color = radarTint) }
             }
         }
     }
