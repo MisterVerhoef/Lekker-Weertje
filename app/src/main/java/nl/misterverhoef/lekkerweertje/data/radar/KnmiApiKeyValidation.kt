@@ -4,11 +4,10 @@ package nl.misterverhoef.lekkerweertje.data.radar
 internal object KnmiApiKeyValidation {
     fun classify(statusCode: Int, body: String): String? {
         val trimmed = body.trimStart().removePrefix("\uFEFF").trimStart()
-        val isXmlCapabilities = (trimmed.contains("WMS_Capabilities", ignoreCase = true) || trimmed.contains("WMT_MS_Capabilities", ignoreCase = true)) &&
-            (trimmed.startsWith("<?xml", ignoreCase = true) ||
-                trimmed.startsWith("<WMS_Capabilities", ignoreCase = true) ||
-                trimmed.startsWith("<WMT_MS_Capabilities", ignoreCase = true) ||
-                trimmed.contains(":WMS_Capabilities", ignoreCase = true))
+        val capabilitiesRoot = Regex(
+            """(?is)^\\s*(?:<\\?xml[^?]*\\?>\\s*)?(?:<!--.*?-->\\s*)*<(?:[A-Za-z_][\\w.-]*:)?(?:WMS_Capabilities|WMT_MS_Capabilities)\\b"""
+        )
+        val isXmlCapabilities = capabilitiesRoot.containsMatchIn(trimmed)
         return when {
             statusCode == 401 ->
                 "HTTP 401: KNMI heeft de key niet geauthenticeerd. Controleer of dit de Data Platform API-key is."
