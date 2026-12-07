@@ -34,12 +34,12 @@ class KnmiApiKeyValidationTest {
 
     @Test fun rejectsHtmlOrPlainTextWithCapabilitiesSubstring() {
         assertEquals("KNMI gaf HTML in plaats van WMS-capabilities (mogelijk gateway/login-response). Key niet opgeslagen.", KnmiApiKeyValidation.classify(200, "<html>WMS_Capabilities page</html>"))
-        assertEquals("KNMI antwoordde onverwacht. Key niet opgeslagen.", KnmiApiKeyValidation.classify(200, "WMS_Capabilities"))
+        assertEquals("HTTP 200 ontvangen, maar geen herkenbare WMS-capabilities. Key niet opgeslagen.", KnmiApiKeyValidation.classify(200, "WMS_Capabilities"))
     }
 
     @Test fun reportsUnexpectedHttpAndMalformedResponses() {
         assertEquals("HTTP 500: KNMI-service tijdelijk niet beschikbaar.", KnmiApiKeyValidation.classify(500, "server error"))
-        assertEquals("KNMI antwoordde onverwacht. Key niet opgeslagen.", KnmiApiKeyValidation.classify(200, "<html>login required</html>"))
+        assertEquals("KNMI gaf HTML in plaats van WMS-capabilities (mogelijk gateway/login-response). Key niet opgeslagen.", KnmiApiKeyValidation.classify(200, "<html>login required</html>"))
     }
 
     @Test fun stripsLeadingWhitespaceAndBomBeforeXmlInspection() {
