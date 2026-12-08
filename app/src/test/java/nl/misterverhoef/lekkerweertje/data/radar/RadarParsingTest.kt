@@ -41,7 +41,7 @@ class RadarParsingTest {
 
     @Test fun nonImageWmsDecodesQuotedEntitiesAfterRemovingMarkup() {
         val xml = "<ServiceExceptionReport><ServiceException>Layer &quot;rain&apos;s&quot; unavailable</ServiceException></ServiceExceptionReport>"
-        assertEquals("KNMI WMS GetMap gaf een servicefout: Layer \\"rain's\\" unavailable", RadarParsing.nonImageResponseError("text/xml", xml))
+        assertEquals("""KNMI WMS GetMap gaf een servicefout: Layer "rain's" unavailable""", RadarParsing.nonImageResponseError("text/xml", xml))
     }
 
     @Test fun nonImageWmsExceptionTextSupportsEscapedContentAndWhitespace() {
