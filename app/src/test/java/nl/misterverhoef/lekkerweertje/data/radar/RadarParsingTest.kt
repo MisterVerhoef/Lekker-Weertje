@@ -30,7 +30,7 @@ class RadarParsingTest {
     }
 
     @Test fun nonImageWmsServiceExceptionExtractsReadableServerMessage() {
-        val xml = "<?xml version=\"1.0\"?><ServiceExceptionReport><ServiceException>Store has no result</ServiceException></ServiceExceptionReport>"
+        assertEquals("KNMI WMS GetMap gaf een servicefout: Store has no result", RadarParsing.nonImageResponseError("text/xml", xml))
         assertEquals("""KNMI WMS GetMap gaf een servicefout: Layer "rain's" unavailable""", RadarParsing.nonImageResponseError("text/xml", xml))
     }
 
