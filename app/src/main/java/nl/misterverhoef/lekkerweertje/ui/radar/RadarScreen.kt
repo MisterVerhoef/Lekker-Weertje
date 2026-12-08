@@ -180,7 +180,11 @@ fun RadarScreen(viewModel: RadarViewModel = viewModel()) {
                         Text(if (playing) "Pauze" else "Afspelen")
                     }
                     if (state.playbackLoading) {
-                        Text("Bufferen ${state.playbackProgress}/${state.frames.size}", color = radarMuted, fontSize = 11.sp)
+                        Text(
+                            "Bufferen ${state.playbackProgress}/${state.frames.size} · ${((state.playbackProgress.toFloat() / state.frames.size.coerceAtLeast(1)) * 100).toInt()}%",
+                            color = radarMuted,
+                            fontSize = 11.sp
+                        )
                     } else if (state.playbackReady) {
                         Text("Gebufferd · vloeiende weergave", color = radarMuted, fontSize = 11.sp)
                     }

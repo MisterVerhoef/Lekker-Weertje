@@ -2,6 +2,7 @@ package nl.misterverhoef.lekkerweertje.ui.radar
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -57,6 +58,27 @@ class RadarPlaybackBufferTest {
         assertTrue(buffer.isLoaded(0))
         assertFalse(buffer.isLoaded(1))
         assertFalse(buffer.isLoaded(2))
+        assertEquals(1, buffer.loadedCount)
+    }
+
+    @Test fun progressFractionMovesFromZeroToComplete() {
+        val buffer = RadarPlaybackBuffer(4)
+        assertEquals(0f, buffer.progressFraction, 0f)
+        buffer.markLoaded(2)
+        buffer.markLoaded(0)
+        assertEquals(0.5f, buffer.progressFraction, 0f)
+        buffer.markLoaded(1)
+        buffer.markLoaded(3)
+        assertEquals(1f, buffer.progressFraction, 0f)
+    }
+
+    @Test fun duplicateAndInvalidMarksNeverOverrunProgressFraction() {
+        val buffer = RadarPlaybackBuffer(1)
+        buffer.markLoaded(0)
+        buffer.markLoaded(0)
+        buffer.markLoaded(-1)
+        buffer.markLoaded(1)
+        assertEquals(1f, buffer.progressFraction, 0f)
         assertEquals(1, buffer.loadedCount)
     }
 }
