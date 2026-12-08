@@ -260,4 +260,31 @@ class HourlyChartDataTest {
         assertEquals(emptyList<Int>(), nextHourlyIndices(times, "Europe/Amsterdam", exactHour, 0))
     }
 
+
+    @Test fun upcomingHomeForecastSkipsMalformedAndPastEntriesWithoutChangingSourceIndexes() {
+        val now = java.time.Instant.parse("2026-11-26T11:38:00Z")
+        val times = listOf("2026-11-26T11:00", "bad-time", "2026-11-26T14:00", "2026-11-26T12:00", "2026-11-26T13:00")
+        assertEquals(listOf(2, 3, 4), nextHourlyIndices(times, "Europe/Amsterdam", now, 8))
+    }
+
+    @Test fun upcomingHomeForecastReturnsEmptyWhenAllEntriesArePastOrMalformed() {
+        val now = java.time.Instant.parse("2026-11-26T11:38:00Z")
+        assertEquals(emptyList<Int>(), nextHourlyIndices(listOf("bad", "2026-11-26T10:00", "2026-11-26T12:00"), "Europe/Amsterdam", now))
+    }
+
+    @Test fun upcomingHomeForecastFallsBackSafelyForInvalidTimezone() {
+        val now = java.time.Instant.parse("2026-11-26T11:38:00Z")
+        val localNow = java.time.LocalDateTime.ofInstant(now, ZoneId.systemDefault())
+        val first = localNow.truncatedTo(java.time.temporal.ChronoUnit.HOURS).plusHours(1)
+        val times = listOf(first.minusHours(1).toString(), first.toString(), first.plusHours(1).toString())
+        assertEquals(listOf(1, 2), nextHourlyIndices(times, "invalid/zone", now, 8))
+    }
+
+    @Test fun upcomingHomeForecastUsesActualZoneRulesAcrossDstSpringTransition() {
+        val zone = ZoneId.of("Europe/Amsterdam")
+        val now = java.time.Instant.parse("2026-03-29T00:38:00Z") // 01:38 CET; next local hour is 03:00 CEST
+        val times = listOf("2026-03-29T01:00", "2026-03-29T03:00", "2026-03-29T04:00")
+        assertEquals(listOf(1, 2), nextHourlyIndices(times, zone.id, now, 8))
+    }
+
 }
