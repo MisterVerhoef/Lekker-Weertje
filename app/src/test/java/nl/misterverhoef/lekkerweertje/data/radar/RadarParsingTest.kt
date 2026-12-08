@@ -49,6 +49,29 @@ class RadarParsingTest {
         assertEquals("KNMI WMS GetMap gaf een servicefout: Layer & time unavailable", RadarParsing.nonImageResponseError("application/xml", xml))
     }
 
+    @Test fun nonImageWmsFallbackStripsXmlMarkupAndDecodesNumericEntities() {
+        val xml = "<Error><Message>Gateway&#32;busy &#x26; retry</Message></Error>"
+        assertEquals("KNMI gaf geen kaartafbeelding terug (application/xml). Gateway busy & retry",
+            RadarParsing.nonImageResponseError("application/xml", xml))
+    }
+
+    @Test fun nonImageWmsExceptionSupportsCdataAndNestedMarkup() {
+        val xml = "<ServiceException><![CDATA[Store <temporarily> unavailable]]></ServiceException>"
+        assertEquals("KNMI WMS GetMap gaf een servicefout: Store temporarily unavailable",
+            RadarParsing.nonImageResponseError("text/xml", xml))
+    }
+
+    @Test fun nonImageWmsMalformedNumericEntityIsPreservedWithoutCrashing() {
+        val xml = "<ServiceException>bad code &#xZZ; &#99999999;</ServiceException>"
+        assertEquals("KNMI WMS GetMap gaf een servicefout: bad code &#xZZ; &#99999999;",
+            RadarParsing.nonImageResponseError("text/xml", xml))
+    }
+
+    @Test fun emptyXmlFallbackDoesNotAddTrailingWhitespaceOrPunctuation() {
+        assertEquals("KNMI gaf geen kaartafbeelding terug (application/xml).",
+            RadarParsing.nonImageResponseError("application/xml", "<Error></Error>"))
+    }
+
     @Test fun nonImageWmsFallbackPreviewRemainsBoundedAndReadable() {
         val message = RadarParsing.nonImageResponseError("text/plain", "  gateway\n busy  ")
         assertEquals("KNMI gaf geen kaartafbeelding terug (text/plain). gateway busy", message)
