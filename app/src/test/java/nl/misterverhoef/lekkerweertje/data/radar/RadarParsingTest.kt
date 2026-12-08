@@ -29,6 +29,21 @@ class RadarParsingTest {
         assertEquals("rainrate-blue-to-purple/shaded", RadarParsing.preferredRealtimeStyle)
     }
 
+    @Test fun nonImageWmsServiceExceptionExtractsReadableServerMessage() {
+        val xml = "<?xml version=\"1.0\"?><ServiceExceptionReport><ServiceException>Store has no result</ServiceException></ServiceExceptionReport>"
+        assertEquals("KNMI WMS GetMap gaf een servicefout: Store has no result", RadarParsing.nonImageResponseError("text/xml", xml))
+    }
+
+    @Test fun nonImageWmsExceptionTextSupportsEscapedContentAndWhitespace() {
+        val xml = "<ExceptionReport><ExceptionText>  Layer &amp; time   unavailable </ExceptionText></ExceptionReport>"
+        assertEquals("KNMI WMS GetMap gaf een servicefout: Layer & time unavailable", RadarParsing.nonImageResponseError("application/xml", xml))
+    }
+
+    @Test fun nonImageWmsFallbackPreviewRemainsBoundedAndReadable() {
+        val message = RadarParsing.nonImageResponseError("text/plain", "  gateway\n busy  ")
+        assertEquals("KNMI gaf geen kaartafbeelding terug (text/plain). gateway busy", message)
+        assertEquals(180, RadarParsing.nonImageResponseError("", "x".repeat(500)).substringAfter(". ").length)
+    }
     @Test fun wmsHttpErrorsIdentifyOperationStatusAndCompactServerDetail() {
         assertEquals("KNMI WMS GetMap HTTP 404: layer not found", RadarParsing.httpError("GetMap", 404, "  layer\n not found  "))
         assertEquals("KNMI WMS GetCapabilities HTTP 503.", RadarParsing.httpError("GetCapabilities", 503, "  "))

@@ -137,8 +137,7 @@ internal class RadarRepository(context: Context) {
         val contentType = response.body()?.contentType()?.toString().orEmpty()
         val bytes = readWmsResponse(response, "GetMap")
         if (!contentType.startsWith("image/")) {
-            val preview = bytes.decodeToString().take(180)
-            throw IOException("KNMI gaf geen kaartafbeelding terug (${contentType.ifBlank { "onbekend formaat" }}). ${preview}")
+            throw IOException(RadarParsing.nonImageResponseError(contentType, bytes.decodeToString()))
         }
         // 500x326 is ample for the phone radar panel and halves bitmap memory.
         // Buffering all 25 KNMI steps then stays near 16 MiB instead of ~65 MiB.
