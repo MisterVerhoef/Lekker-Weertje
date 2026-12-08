@@ -39,12 +39,28 @@ internal object RadarParsing {
     fun nonImageResponseError(contentType: String, body: String): String {
         val serviceException = Regex("<(?:\\w+:)?ServiceException(?:\\s[^>]*)?>(.*?)</(?:\\w+:)?ServiceException>", RegexOption.DOT_MATCHES_ALL).find(body)?.groupValues?.get(1)
         val exceptionText = Regex("<(?:\\w+:)?ExceptionText(?:\\s[^>]*)?>(.*?)</(?:\\w+:)?ExceptionText>", RegexOption.DOT_MATCHES_ALL).find(body)?.groupValues?.get(1)
-        val detail = (serviceException ?: exceptionText)?.replace(Regex("<[^>]+>"), " ")
-            ?.replace("&lt;", "<")?.replace("&gt;", ">")?.replace("&quot;", "\"")?.replace("&apos;", "'")?.replace("&amp;", "&")
-            ?.replace(Regex("\\s+"), " ")?.trim()
+        val detail = (serviceException ?: exceptionText)?.let(::xmlMessageText)
         if (!detail.isNullOrBlank()) return "KNMI WMS GetMap gaf een servicefout: ${detail.take(240)}"
-        val preview = body.replace(Regex("\\s+"), " ").trim().take(180)
-        return "KNMI gaf geen kaartafbeelding terug (${contentType.ifBlank { "onbekend formaat" }}). $preview"
+        val preview = xmlMessageText(body).take(180)
+        return "KNMI gaf geen kaartafbeelding terug (${contentType.ifBlank { "onbekend formaat" }})." +
+            if (preview.isBlank()) "" else " $preview"
+    }
+
+    private fun xmlMessageText(raw: String): String {
+        val withoutCdata = raw.replace("<![CDATA[", "").replace("]]>", "")
+        val text = withoutCdata.replace(Regex("<[^>]*>"), " ")
+            .replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"")
+            .replace("&apos;", "'").replace("&#39;", "'").replace("&amp;", "&")
+        val numericDecoded = Regex("&#(x[0-9a-fA-F]+|[0-9]+);").replace(text) { match ->
+            val token = match.groupValues[1]
+            val codePoint = runCatching {
+                if (token.startsWith("x", ignoreCase = true)) token.substring(1).toInt(16) else token.toInt()
+            }.getOrNull()
+            if (codePoint != null && Character.isValidCodePoint(codePoint) &&
+                codePoint !in 0xD800..0xDFFF && codePoint != 0) String(Character.toChars(codePoint)
+            else match.value
+        }
+        return numericDecoded.replace(Regex("\\s+"), " ").trim()
     }
     fun httpError(operation: String, status: Int, body: String): String {
         val detail = body.replace(Regex("\\s+"), " ").trim().take(240)
