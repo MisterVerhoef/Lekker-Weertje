@@ -14,6 +14,7 @@ class RadarPlaybackBufferTest {
         assertEquals(2, buffer.loadedCount)
         assertFalse(buffer.isComplete)
     }
+
     @Test fun completionRequiresEveryFrame() {
         val buffer = RadarPlaybackBuffer(2)
         buffer.markLoaded(1)
@@ -21,6 +22,7 @@ class RadarPlaybackBufferTest {
         buffer.markLoaded(0)
         assertTrue(buffer.isComplete)
     }
+
     @Test fun invalidIndexesDoNotChangeProgress() {
         val buffer = RadarPlaybackBuffer(2)
         buffer.markLoaded(-1)
@@ -28,7 +30,6 @@ class RadarPlaybackBufferTest {
         assertFalse(buffer.isLoaded(-1))
         assertEquals(0, buffer.loadedCount)
     }
-}
 
     @Test fun constructorRejectsEmptyFrameSet() {
         try {
