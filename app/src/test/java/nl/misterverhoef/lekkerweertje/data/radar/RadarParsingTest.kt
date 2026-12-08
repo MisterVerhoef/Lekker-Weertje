@@ -57,7 +57,7 @@ class RadarParsingTest {
     }
 
     @Test fun radarTimelineIsBoundedToAUsablePlaybackWindow() {
-        assertEquals(12, MAX_RADAR_DIMENSION_VALUES)
+        assertEquals(6, MAX_RADAR_DIMENSION_VALUES)
     }
 
     @Test fun opaqueLabelsUseTheConfiguredBoundedWindow() {
