@@ -60,6 +60,13 @@ class RadarParsingTest {
         assertEquals(12, MAX_RADAR_DIMENSION_VALUES)
     }
 
+    @Test fun opaqueLabelsUseTheConfiguredBoundedWindow() {
+        val frames = RadarDimension("time", null, List(MAX_RADAR_DIMENSION_VALUES) { "opaque-$it" })
+        assertEquals("Nu", RadarParsing.frameLabel(frames, "opaque-0", 0))
+        assertEquals("+5 min", RadarParsing.frameLabel(frames, "opaque-1", 1))
+        assertEquals("+55 min", RadarParsing.frameLabel(frames, "opaque-11", 11))
+    }
+
     @Test fun commaSeparatedDimensionValuesAreCapped() {
         val expanded = RadarParsing.expandDimension((0 until MAX_RADAR_DIMENSION_VALUES + 250).joinToString(","))
 

@@ -91,7 +91,7 @@ internal object RadarParsing {
         if (duration != null) return relativeMinutesLabel(duration.toMinutes())
         val numeric = value.toLongOrNull()
         if (numeric != null) return relativeMinutesLabel(numeric)
-        if (dimension.values.size == 25) return if (index == 0) "Nu" else "+${index * 5} min"
+        if (dimension.values.size == MAX_RADAR_DIMENSION_VALUES) return if (index == 0) "Nu" else "+${index * 5} min"
         return "Stap ${index + 1}"
     }
 
