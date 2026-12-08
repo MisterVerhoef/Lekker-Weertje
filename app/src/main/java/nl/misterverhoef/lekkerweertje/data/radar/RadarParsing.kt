@@ -8,7 +8,10 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-internal const val MAX_RADAR_DIMENSION_VALUES = 500
+// Keep the interactive radar timeline bounded: eagerly buffering hundreds of WMS
+// timestamps serially (KNMI request pacing is ~1.1 s) makes playback unusable.
+// A 25-frame window takes roughly half a minute at the current provider-safe pace.
+internal const val MAX_RADAR_DIMENSION_VALUES = 25
 
 internal object RadarParsing {
     const val preferredRealtimeStyle = "rainrate-blue-to-purple/shaded"

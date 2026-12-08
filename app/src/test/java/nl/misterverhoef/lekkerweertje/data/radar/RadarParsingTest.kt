@@ -56,6 +56,10 @@ class RadarParsingTest {
         assertEquals(listOf("unchanged"), RadarParsing.expandDimension("unchanged"))
     }
 
+    @Test fun radarTimelineIsBoundedToAUsablePlaybackWindow() {
+        assertEquals(25, MAX_RADAR_DIMENSION_VALUES)
+    }
+
     @Test fun commaSeparatedDimensionValuesAreCapped() {
         val expanded = RadarParsing.expandDimension((0 until MAX_RADAR_DIMENSION_VALUES + 250).joinToString(","))
 
