@@ -10,8 +10,8 @@ import java.util.Locale
 
 // Keep the interactive radar timeline bounded: eagerly buffering hundreds of WMS
 // timestamps serially (KNMI request pacing is ~1.1 s) makes playback unusable.
-// A 12-frame window takes roughly 13 seconds at the current provider-safe pace.
-internal const val MAX_RADAR_DIMENSION_VALUES = 12
+// A six-frame startup window takes roughly 5.5 seconds at current provider-safe pacing; keep initial playback responsive.
+internal const val MAX_RADAR_DIMENSION_VALUES = 6
 
 internal object RadarParsing {
     const val preferredRealtimeStyle = "rainrate-blue-to-purple/shaded"
