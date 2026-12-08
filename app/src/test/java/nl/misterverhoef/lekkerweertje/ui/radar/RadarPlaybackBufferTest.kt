@@ -29,3 +29,33 @@ class RadarPlaybackBufferTest {
         assertEquals(0, buffer.loadedCount)
     }
 }
+
+    @Test fun constructorRejectsEmptyFrameSet() {
+        try {
+            RadarPlaybackBuffer(0)
+            throw AssertionError("Expected an empty frame set to be rejected")
+        } catch (_: IllegalArgumentException) {
+            // A playback timeline must contain at least one frame.
+        }
+    }
+
+    @Test fun completionIsIndependentOfLoadOrder() {
+        val buffer = RadarPlaybackBuffer(4)
+        buffer.markLoaded(3)
+        buffer.markLoaded(1)
+        buffer.markLoaded(0)
+        assertFalse(buffer.isComplete)
+        buffer.markLoaded(2)
+        assertTrue(buffer.isComplete)
+        assertEquals(4, buffer.loadedCount)
+    }
+
+    @Test fun loadedQueriesDoNotChangeProgress() {
+        val buffer = RadarPlaybackBuffer(2)
+        buffer.markLoaded(0)
+        assertTrue(buffer.isLoaded(0))
+        assertFalse(buffer.isLoaded(1))
+        assertFalse(buffer.isLoaded(2))
+        assertEquals(1, buffer.loadedCount)
+    }
+}
