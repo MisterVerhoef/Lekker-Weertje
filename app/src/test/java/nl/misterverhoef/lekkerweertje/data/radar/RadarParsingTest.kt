@@ -57,7 +57,7 @@ class RadarParsingTest {
     }
 
     @Test fun radarTimelineIsBoundedToAUsablePlaybackWindow() {
-        assertEquals(25, MAX_RADAR_DIMENSION_VALUES)
+        assertEquals(12, MAX_RADAR_DIMENSION_VALUES)
     }
 
     @Test fun commaSeparatedDimensionValuesAreCapped() {
