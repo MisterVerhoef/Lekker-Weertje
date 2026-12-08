@@ -247,4 +247,17 @@ class HourlyChartDataTest {
         )
     }
 
+    @Test fun upcomingHomeForecastStartsAtNextLocalHourAndUsesIndicesForAlignedValues() {
+        val times = listOf("2026-11-26T00:00", "2026-11-26T12:00", "2026-11-26T13:00", "2026-11-26T14:00", "2026-11-26T15:00")
+        val now = java.time.Instant.parse("2026-11-26T11:38:00Z") // 12:38 in Amsterdam
+        assertEquals(listOf(2, 3, 4), nextHourlyIndices(times, "Europe/Amsterdam", now, 8))
+    }
+
+    @Test fun upcomingHomeForecastIncludesCurrentHourOnlyAtItsExactBoundaryAndHonorsLimit() {
+        val times = listOf("2026-11-26T12:00", "2026-11-26T13:00", "2026-11-26T14:00", "2026-11-26T15:00")
+        val exactHour = java.time.Instant.parse("2026-11-26T11:00:00Z") // 12:00 Amsterdam
+        assertEquals(listOf(0, 1), nextHourlyIndices(times, "Europe/Amsterdam", exactHour, 2))
+        assertEquals(emptyList<Int>(), nextHourlyIndices(times, "Europe/Amsterdam", exactHour, 0))
+    }
+
 }

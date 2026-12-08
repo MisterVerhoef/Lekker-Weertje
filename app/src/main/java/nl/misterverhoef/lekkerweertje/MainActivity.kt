@@ -283,7 +283,9 @@ private fun Home(state: WeatherUiState, city: String, temperatureUnit: Temperatu
             Text("Komende uren", fontWeight = FontWeight.Bold, fontSize = 17.sp)
             Spacer(Modifier.height(9.dp))
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                (h?.time.orEmpty().take(8)).forEachIndexed { i, time ->
+                val visibleHourlyIndices = nextHourlyIndices(h?.time.orEmpty(), state.forecast?.timezone)
+                visibleHourlyIndices.forEach { i ->
+                    val time = h?.time?.getOrNull(i) ?: return@forEach
                     Column(Modifier.width(65.dp).clip(RoundedCornerShape(16.dp)).background(if(i==0) tint.copy(alpha=.16f) else Color.White.copy(alpha=.05f)).semantics(mergeDescendants = true) {
                         contentDescription = "Om ${time.takeLast(5)}: ${wmoText(h?.weatherCode?.getOrNull(i))}, ${h?.temperature?.getOrNull(i)?.let { formatTemp(it, temperatureUnit) } ?: "geen temperatuur"}, neerslagkans ${formatPrecipitationProbability(h?.precipitationProbability?.getOrNull(i))}"
                     }.padding(vertical=9.dp), horizontalAlignment = Alignment.CenterHorizontally) {

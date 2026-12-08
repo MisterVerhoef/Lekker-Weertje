@@ -36,6 +36,24 @@ fun hourlyChartIndexFromFraction(fraction: Float, timeCount: Int): Int {
     return (safeFraction * (timeCount - 1)).roundToInt().coerceIn(0, timeCount - 1)
 }
 
+/** Indexes only future hourly slots in the forecast location's local timezone. */
+fun nextHourlyIndices(
+    times: List<String>,
+    timezone: String?,
+    now: java.time.Instant = java.time.Instant.now(),
+    limit: Int = 8
+): List<Int> {
+    if (limit <= 0) return emptyList()
+    val zone = timezone?.trim()?.takeIf { it.isNotEmpty() }
+        ?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: ZoneId.systemDefault()
+    val localNow = LocalDateTime.ofInstant(now, zone)
+    val currentHour = localNow.truncatedTo(ChronoUnit.HOURS)
+    val firstVisibleHour = if (localNow.isAfter(currentHour)) currentHour.plusHours(1) else currentHour
+    return times.indices.filter { index ->
+        runCatching { !LocalDateTime.parse(times[index]).isBefore(firstVisibleHour) }.getOrDefault(false)
+    }.take(limit)
+}
+
 /** Returns the next forecast hours from the current hour in the forecast's local timezone. */
 fun mergeNextHourlyChartTimes(
     hourlies: Iterable<HourlyWeather?>,
