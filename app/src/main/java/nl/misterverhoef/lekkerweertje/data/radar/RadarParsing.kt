@@ -12,9 +12,13 @@ import java.util.Locale
 // timestamps serially (KNMI request pacing is ~1.1 s) makes playback unusable.
 // A six-frame startup window takes roughly 5.5 seconds at current provider-safe pacing; keep initial playback responsive.
 internal const val MAX_RADAR_DIMENSION_VALUES = 6
+internal const val KNMI_RADAR_WMS_DATASET = "radar_forecast_2.0a"
 
 internal object RadarParsing {
     const val preferredRealtimeStyle = "rainrate-blue-to-purple/shaded"
+
+    fun preferredRadarLayer(layers: List<RadarLayer>): RadarLayer? =
+        layers.maxByOrNull(::layerScore)?.takeIf { layerScore(it) > 0 } ?: layers.singleOrNull()
 
     fun layerScore(layer: RadarLayer): Int {
         val text = "${layer.name} ${layer.title}".lowercase(Locale.ROOT)

@@ -24,7 +24,7 @@ import retrofit2.http.Query
 import retrofit2.http.QueryMap
 import okhttp3.ResponseBody
 
-private const val KNMI_DATASET = "nl_rdr_data_rtcor_5m_1.0"
+internal const val KNMI_DATASET = KNMI_RADAR_WMS_DATASET
 private const val KNMI_WMS_BASE = "https://anonymous.api.dataplatform.knmi.nl/"
 private const val KNMI_AUTH_HOST = "api.dataplatform.knmi.nl"
 private const val RADAR_IMAGE_WIDTH = 1000
@@ -91,13 +91,9 @@ internal class RadarRepository(context: Context) {
     suspend fun discover(): RadarConfig = pacedRequest {
         val xml = readWmsResponse(api.capabilities(), "GetCapabilities").decodeToString()
         val layers = parseLayers(xml)
-        // Use the proven operational precipitation product for the live radar screen.
-        // Forecast/nowcast layers remain separate and must not outrank observations.
-        val layer = layers.firstOrNull {
-            it.name.equals("precipitation_real_time", ignoreCase = true)
-        } ?: layers.maxByOrNull(::layerScore)
-            ?.takeIf { layerScore(it) > 0 }
-            ?: layers.singleOrNull()
+        // Prefer the precipitation forecast/nowcast layer advertised by the active
+        // radar_forecast dataset; do not pin selection to the old real-time-only layer.
+        val layer = RadarParsing.preferredRadarLayer(layers)
             ?: throw IOException("KNMI WMS geeft geen herkenbare radarlaag terug.")
 
         val timeline = layer.dimensions.values

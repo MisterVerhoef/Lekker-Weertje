@@ -7,6 +7,24 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class RadarParsingTest {
+    @Test fun radarWmsUsesCurrentForecastDatasetNotRealtimeAccumulationDataset() {
+        assertEquals("radar_forecast_2.0a", KNMI_RADAR_WMS_DATASET)
+    }
+
+    @Test fun forecastLayerOutranksRealtimeAccumulationLayer() {
+        val realtime = RadarLayer("precipitation_real_time", "Real Time Precipitation Accumulation", emptyMap(), null)
+        val forecast = RadarLayer("precipitation_forecast", "Precipitation Forecast", emptyMap(), null)
+        assertEquals(forecast, RadarParsing.preferredRadarLayer(listOf(realtime, forecast)))
+    }
+
+    @Test fun unrecognizedMultipleLayersDoNotGuessRadarLayer() {
+        val layers = listOf(
+            RadarLayer("temperature", "Temperature", emptyMap(), null),
+            RadarLayer("wind", "Wind", emptyMap(), null)
+        )
+        assertEquals(null, RadarParsing.preferredRadarLayer(layers))
+    }
+
     @Test fun preferredRealtimeRadarStyleUsesReadableRainRatePalette() {
         assertEquals("rainrate-blue-to-purple/shaded", RadarParsing.preferredRealtimeStyle)
     }
