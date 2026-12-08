@@ -180,11 +180,24 @@ fun RadarScreen(viewModel: RadarViewModel = viewModel()) {
                         Text(if (playing) "Pauze" else "Afspelen")
                     }
                     if (state.playbackLoading) {
-                        Text(
-                            "Bufferen ${state.playbackProgress}/${state.frames.size} · ${((state.playbackProgress.toFloat() / state.frames.size.coerceAtLeast(1)) * 100).toInt()}%",
-                            color = radarMuted,
-                            fontSize = 11.sp
-                        )
+                        val totalFrames = state.frames.size
+                        val loadedFrames = state.playbackProgress.coerceIn(0, totalFrames)
+                        val percent = if (totalFrames > 0) (loadedFrames * 100) / totalFrames else 0
+                        Column(
+                            Modifier.weight(1f).semantics {
+                                contentDescription = "Radarbuffer"
+                                stateDescription = "$loadedFrames van $totalFrames frames geladen, $percent procent"
+                            },
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text("Bufferen $loadedFrames/$totalFrames · $percent%", color = radarMuted, fontSize = 11.sp)
+                            LinearProgressIndicator(
+                                progress = { if (totalFrames > 0) loadedFrames.toFloat() / totalFrames else 0f },
+                                modifier = Modifier.fillMaxWidth(),
+                                color = radarTint,
+                                trackColor = Color.White.copy(alpha = .12f)
+                            )
+                        }
                     } else if (state.playbackReady) {
                         Text("Gebufferd · vloeiende weergave", color = radarMuted, fontSize = 11.sp)
                     }
