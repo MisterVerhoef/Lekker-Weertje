@@ -27,7 +27,6 @@ import okhttp3.ResponseBody
 private const val KNMI_DATASET = "nl_rdr_data_rtcor_5m_1.0"
 private const val KNMI_WMS_BASE = "https://anonymous.api.dataplatform.knmi.nl/"
 private const val KNMI_AUTH_HOST = "api.dataplatform.knmi.nl"
-private const val RADAR_WMS_STYLE = RadarParsing.preferredRealtimeStyle
 private const val RADAR_IMAGE_WIDTH = 1000
 private const val RADAR_IMAGE_HEIGHT = 652
 
@@ -118,7 +117,7 @@ internal class RadarRepository(context: Context) {
             "REQUEST" to "GetMap",
             "VERSION" to "1.1.1",
             "LAYERS" to config.layer.name,
-            "STYLES" to RADAR_WMS_STYLE,
+            "STYLES" to (config.layer.styleName ?: ""),
             "SRS" to "EPSG:4326",
             "BBOX" to "0,48.895305,10.856454,55.973601",
             "WIDTH" to RADAR_IMAGE_WIDTH.toString(),
