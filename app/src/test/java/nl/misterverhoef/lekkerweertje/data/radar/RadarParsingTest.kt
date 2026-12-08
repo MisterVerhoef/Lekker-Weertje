@@ -34,6 +34,16 @@ class RadarParsingTest {
         assertEquals("KNMI WMS GetMap gaf een servicefout: Store has no result", RadarParsing.nonImageResponseError("text/xml", xml))
     }
 
+    @Test fun namespacedServiceExceptionWithAttributesIsExtracted() {
+        val xml = "<ows:ExceptionReport><ows:Exception><ows:ExceptionText>  Forecast   layer unavailable </ows:ExceptionText></ows:Exception></ows:ExceptionReport>"
+        assertEquals("KNMI WMS GetMap gaf een servicefout: Forecast layer unavailable", RadarParsing.nonImageResponseError("application/xml", xml))
+    }
+
+    @Test fun nonImageWmsDecodesQuotedEntitiesAfterRemovingMarkup() {
+        val xml = "<ServiceExceptionReport><ServiceException>Layer &quot;rain&apos;s&quot; unavailable</ServiceException></ServiceExceptionReport>"
+        assertEquals("KNMI WMS GetMap gaf een servicefout: Layer \\"rain's\\" unavailable", RadarParsing.nonImageResponseError("text/xml", xml))
+    }
+
     @Test fun nonImageWmsExceptionTextSupportsEscapedContentAndWhitespace() {
         val xml = "<ExceptionReport><ExceptionText>  Layer &amp; time   unavailable </ExceptionText></ExceptionReport>"
         assertEquals("KNMI WMS GetMap gaf een servicefout: Layer & time unavailable", RadarParsing.nonImageResponseError("application/xml", xml))

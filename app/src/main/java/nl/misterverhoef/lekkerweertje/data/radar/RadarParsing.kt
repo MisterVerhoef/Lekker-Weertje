@@ -40,7 +40,7 @@ internal object RadarParsing {
         val serviceException = Regex("<(?:\\w+:)?ServiceException(?:\\s[^>]*)?>(.*?)</(?:\\w+:)?ServiceException>", RegexOption.DOT_MATCHES_ALL).find(body)?.groupValues?.get(1)
         val exceptionText = Regex("<(?:\\w+:)?ExceptionText(?:\\s[^>]*)?>(.*?)</(?:\\w+:)?ExceptionText>", RegexOption.DOT_MATCHES_ALL).find(body)?.groupValues?.get(1)
         val detail = (serviceException ?: exceptionText)?.replace(Regex("<[^>]+>"), " ")
-            ?.replace("&lt;", "<")?.replace("&gt;", ">")?.replace("&amp;", "&")
+            ?.replace("&lt;", "<")?.replace("&gt;", ">")?.replace("&quot;", "\"")?.replace("&apos;", "'")?.replace("&amp;", "&")
             ?.replace(Regex("\\s+"), " ")?.trim()
         if (!detail.isNullOrBlank()) return "KNMI WMS GetMap gaf een servicefout: ${detail.take(240)}"
         val preview = body.replace(Regex("\\s+"), " ").trim().take(180)
