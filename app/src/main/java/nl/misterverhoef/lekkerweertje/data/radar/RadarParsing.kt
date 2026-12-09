@@ -63,8 +63,7 @@ internal object RadarParsing {
             val codePoint = runCatching {
                 if (token.startsWith("x", ignoreCase = true)) token.substring(1).toInt(16) else token.toInt()
             }.getOrNull()
-            if (codePoint != null && Character.isValidCodePoint(codePoint) &&
-                codePoint !in 0xD800..0xDFFF && codePoint != 0) String(Character.toChars(codePoint))
+            if (codePoint != null && isXml10CodePoint(codePoint)) String(Character.toChars(codePoint))
             else match.value
         }
         val restoredCdata = Regex("\\u0000CDATA(\\d+)\\u0000").replace(numericDecoded) { match ->
@@ -72,6 +71,11 @@ internal object RadarParsing {
         }
         return restoredCdata.replace(Regex("\\s+"), " ").trim()
     }
+    private fun isXml10CodePoint(codePoint: Int): Boolean =
+        codePoint == 0x9 || codePoint == 0xA || codePoint == 0xD ||
+            codePoint in 0x20..0xD7FF || codePoint in 0xE000..0xFFFD ||
+            codePoint in 0x10000..0x10FFFF
+
     fun httpError(operation: String, status: Int, body: String): String {
         val detail = body.replace(Regex("\\s+"), " ").trim().take(240)
         return "KNMI WMS $operation HTTP $status" + if (detail.isEmpty()) "." else ": $detail"

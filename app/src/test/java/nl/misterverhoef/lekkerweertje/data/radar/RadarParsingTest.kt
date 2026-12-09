@@ -67,6 +67,21 @@ class RadarParsingTest {
             RadarParsing.nonImageResponseError("text/xml", xml))
     }
 
+    @Test fun numericEntitiesDecodeSupplementaryUnicodeCodePoints() {
+        assertEquals("KNMI WMS GetMap gaf een servicefout: radar 🌦️",
+            RadarParsing.nonImageResponseError("text/xml", "<ServiceException>radar &#x1F326;&#xFE0F;</ServiceException>"))
+    }
+
+    @Test fun numericEntitiesPreserveXmlForbiddenControlsAndSurrogates() {
+        assertEquals("KNMI WMS GetMap gaf een servicefout: invalid &#1; &#xD800; &#xFFFE;",
+            RadarParsing.nonImageResponseError("text/xml", "<ServiceException>invalid &#1; &#xD800; &#xFFFE;</ServiceException>"))
+    }
+
+    @Test fun numericEntityDecoderHandlesMixedDecimalAndHexEntities() {
+        assertEquals("KNMI WMS GetMap gaf een servicefout: A&B <C>",
+            RadarParsing.nonImageResponseError("text/xml", "<ServiceException>&#65;&amp;&#x42; &lt;C&gt;</ServiceException>"))
+    }
+
     @Test fun emptyXmlFallbackDoesNotAddTrailingWhitespaceOrPunctuation() {
         assertEquals("KNMI gaf geen kaartafbeelding terug (application/xml).",
             RadarParsing.nonImageResponseError("application/xml", "<Error></Error>"))
