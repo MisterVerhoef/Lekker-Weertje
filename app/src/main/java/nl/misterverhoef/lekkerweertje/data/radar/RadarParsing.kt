@@ -107,6 +107,11 @@ internal object RadarParsing {
         body.contains("InvalidDimensionValue", ignoreCase = true) ||
             body.contains("Invalid dimension value", ignoreCase = true)
 
+    fun shouldRetryWithoutDimensions(parameters: Map<String, String>, errorBody: String): Boolean {
+        val hasExplicitDimensions = parameters.keys.any { it.equals("TIME", true) || it.startsWith("DIM_", true) }
+        return hasExplicitDimensions && isInvalidDimensionValue(errorBody)
+    }
+
     fun withoutWmsDimensions(parameters: Map<String, String>): Map<String, String> =
         parameters.filterKeys { key ->
             !key.equals("TIME", ignoreCase = true) && !key.startsWith("DIM_", ignoreCase = true)

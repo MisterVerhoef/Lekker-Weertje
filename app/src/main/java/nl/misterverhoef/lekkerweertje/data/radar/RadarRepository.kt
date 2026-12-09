@@ -123,12 +123,10 @@ internal class RadarRepository(context: Context) {
         params.putAll(RadarParsing.dimensionRequestParameters(config, frameIndex))
 
         var response = api.getMap(params)
-        if (!response.isSuccessful && params.keys.any { it.equals("TIME", true) || it.startsWith("DIM_", true) }) {
+        if (!response.isSuccessful) {
             val errorBody = response.errorBody()?.use { it.string() }.orEmpty()
-            if (RadarParsing.isInvalidDimensionValue(errorBody)) {
-                // Some KNMI layer metadata exposes dimension samples that the backend
-                // rejects for the selected frame. Retry once without explicit dimensions
-                // so the service can use its own layer default (usually the latest frame).
+            if (RadarParsing.shouldRetryWithoutDimensions(params, errorBody)) {
+                // A narrowly classified dimension error gets one paced fallback request.
                 delay(1_100L)
                 response = api.getMap(RadarParsing.withoutWmsDimensions(params))
             }

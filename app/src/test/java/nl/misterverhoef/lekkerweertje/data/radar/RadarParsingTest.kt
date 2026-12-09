@@ -161,6 +161,12 @@ class RadarParsingTest {
         assertEquals(false, RadarParsing.isInvalidDimensionValue("Store has no result"))
     }
 
+    @Test fun dimensionFallbackRequiresExplicitDimensionParameters() {
+        assertEquals(false, RadarParsing.shouldRetryWithoutDimensions(mapOf("LAYERS" to "rain"), "InvalidDimensionValue"))
+        assertEquals(false, RadarParsing.shouldRetryWithoutDimensions(mapOf("TIME" to "t1"), "Store has no result"))
+        assertEquals(true, RadarParsing.shouldRetryWithoutDimensions(mapOf("DIM_reference_time" to "r1"), "Invalid dimension value"))
+    }
+
     @Test fun dimensionFallbackRemovesOnlyWmsDimensionParameters() {
         val params = mapOf("SERVICE" to "WMS", "TIME" to "2026-12-09T08:00:00Z",
             "DIM_reference_time" to "r1", "LAYERS" to "precipitation_nowcast")
