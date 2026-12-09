@@ -289,7 +289,7 @@ private fun RadarImage(bitmap: ImageBitmap) {
     val sourceRef = remember(mapAttempt) { mutableStateOf<ImageSource?>(null) }
     val sourceIdRef = remember(mapAttempt) { mutableStateOf("knmi-radar-overlay") }
     val styleRef = remember(mapAttempt) { mutableStateOf<Style?>(null) }
-    val lastRenderedBitmapHash = remember(mapAttempt) { mutableIntStateOf(Int.MIN_VALUE) }
+    val lastRenderedBitmapGeneration = remember(mapAttempt) { mutableIntStateOf(Int.MIN_VALUE) }
     val mapViewRef = remember(mapAttempt) { mutableStateOf<MapView?>(null) }
     var latestBitmap by remember { mutableStateOf(bitmap) }
     latestBitmap = bitmap
@@ -329,7 +329,7 @@ private fun RadarImage(bitmap: ImageBitmap) {
                                     val radarSource = ImageSource(sourceIdRef.value, quad, latestBitmap.asAndroidBitmap())
                                     sourceRef.value = radarSource
                                     styleRef.value = style
-                                    lastRenderedBitmapHash.intValue = latestBitmap.hashCode()
+                                    lastRenderedBitmapGeneration.intValue = latestBitmap.asAndroidBitmap().generationId
                                     style.addSource(radarSource)
                                     style.addLayer(RasterLayer("knmi-radar-layer", sourceIdRef.value).withProperties(rasterOpacity(0.82f)))
                                     map.cameraPosition = CameraPosition.Builder().target(LatLng(52.4, 5.4)).zoom(5.15).build()
@@ -345,13 +345,13 @@ private fun RadarImage(bitmap: ImageBitmap) {
                     // MapLibre's ImageSource#setImage can leave a raster overlay visually
                     // stale on some renderer/device combinations. Replace the source/layer
                     // when the decoded WMS frame changes so playback is a real redraw.
-                    val frameHash = latestBitmap.hashCode()
+                    val frameGeneration = latestBitmap.asAndroidBitmap().generationId
                     val style = styleRef.value
-                    if (style != null && mapReady && frameHash != lastRenderedBitmapHash.intValue) {
+                    if (style != null && mapReady && radarFrameGenerationChanged(lastRenderedBitmapGeneration.intValue, frameGeneration)) {
                         runCatching {
                             style.removeLayer("knmi-radar-layer")
                             style.removeSource(sourceIdRef.value)
-                            val nextSourceId = "knmi-radar-overlay-$frameHash"
+                            val nextSourceId = "knmi-radar-overlay-$frameGeneration"
                             val quad = LatLngQuad(
                                 LatLng(55.973601, 0.0),
                                 LatLng(55.973601, 10.856454),
@@ -363,7 +363,7 @@ private fun RadarImage(bitmap: ImageBitmap) {
                             style.addLayer(RasterLayer("knmi-radar-layer", nextSourceId).withProperties(rasterOpacity(0.82f)))
                             sourceRef.value = nextSource
                             sourceIdRef.value = nextSourceId
-                            lastRenderedBitmapHash.intValue = frameHash
+                            lastRenderedBitmapGeneration.intValue = frameGeneration
                         }.onFailure {
                             // Keep the Compose bitmap fallback visible if a style mutation fails.
                         }
