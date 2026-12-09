@@ -33,7 +33,7 @@ internal class LatestRadarRequest {
 
     fun begin(): Int = ++generation
 
-    fun isCurrent(requestId: Int): Boolean = requestId == generation
+    fun isCurrent(requestId: Int): Boolean = requestId > 0 && requestId == generation
 }
 
 class RadarViewModel(application: Application) : AndroidViewModel(application) {
