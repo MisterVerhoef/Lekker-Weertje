@@ -14,4 +14,12 @@ class RadarOverlayGenerationTest {
     @Test fun initialSentinelDiffersFromRealGeneration() {
         assertTrue(radarFrameGenerationChanged(Int.MIN_VALUE, 0))
     }
+
+    @Test fun mapRetryBudgetAllowsOnlyTheTwoConfiguredAttempts() {
+        assertTrue(radarMapRetryAllowed(0))
+        assertTrue(radarMapRetryAllowed(1))
+        assertFalse(radarMapRetryAllowed(2))
+        assertFalse(radarMapRetryAllowed(3))
+        assertFalse(radarMapRetryAllowed(-1))
+    }
 }

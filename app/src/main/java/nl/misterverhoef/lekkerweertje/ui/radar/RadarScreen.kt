@@ -74,6 +74,9 @@ private val radarMuted = Color(0xFFD0E7F7)
 private val radarBorder = Color.White.copy(alpha = .18f)
 // Keep only a short dwell between completed frames; WMS request pacing is enforced in RadarRepository.
 private const val RADAR_PLAYBACK_DWELL_MS = 350L
+private const val RADAR_MAP_MAX_ATTEMPTS = 2
+
+internal fun radarMapRetryAllowed(attempt: Int): Boolean = attempt in 0 until RADAR_MAP_MAX_ATTEMPTS
 
 @Composable
 fun RadarScreen(viewModel: RadarViewModel = viewModel()) {
@@ -294,7 +297,7 @@ private fun RadarImage(bitmap: ImageBitmap) {
     var latestBitmap by remember { mutableStateOf(bitmap) }
     latestBitmap = bitmap
     LaunchedEffect(mapReady, mapAttempt) {
-        if (!mapReady && mapAttempt < 2) {
+        if (!mapReady && radarMapRetryAllowed(mapAttempt)) {
             delay(10_000)
             if (!mapReady) mapAttempt++
         }
@@ -381,7 +384,7 @@ private fun RadarImage(bitmap: ImageBitmap) {
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text("Radarbeeld direct weergegeven · kaartlaag niet beschikbaar", color = Color.White, fontSize = 10.sp)
-                TextButton(onClick = { mapReady = false; mapAttempt++ }) { Text("Kaart opnieuw proberen", color = radarTint) }
+                TextButton(onClick = { mapReady = false; mapAttempt++ }, enabled = radarMapRetryAllowed(mapAttempt)) { Text(if (radarMapRetryAllowed(mapAttempt)) "Kaart opnieuw proberen" else "Pogingen uitgeput", color = radarTint) }
             }
         }
     }
