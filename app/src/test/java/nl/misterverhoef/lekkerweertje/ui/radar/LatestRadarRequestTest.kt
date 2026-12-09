@@ -12,6 +12,24 @@ class LatestRadarRequestTest {
     }
 
     @Test
+    fun unissuedZeroRequestIsNeverCurrent() {
+        val tracker = LatestRadarRequest()
+        assertFalse(tracker.isCurrent(0))
+    }
+
+    @Test
+    fun requestIsInvalidatedAfterSeveralSupersedingRequests() {
+        val tracker = LatestRadarRequest()
+        val first = tracker.begin()
+        val second = tracker.begin()
+        val third = tracker.begin()
+
+        assertFalse(tracker.isCurrent(first))
+        assertFalse(tracker.isCurrent(second))
+        assertTrue(tracker.isCurrent(third))
+    }
+
+    @Test
     fun newerRequestInvalidatesOlderRequest() {
         val tracker = LatestRadarRequest()
         val first = tracker.begin()
