@@ -155,6 +155,19 @@ class RadarParsingTest {
             RadarParsing.dimensionRequestParameters(config, 1))
     }
 
+    @Test fun invalidDimensionValueDetectionIsSpecificAndCaseInsensitive() {
+        assertEquals(true, RadarParsing.isInvalidDimensionValue("ServiceExceptionType=InvalidDimensionValue"))
+        assertEquals(true, RadarParsing.isInvalidDimensionValue("Invalid dimension value for layer"))
+        assertEquals(false, RadarParsing.isInvalidDimensionValue("Store has no result"))
+    }
+
+    @Test fun dimensionFallbackRemovesOnlyWmsDimensionParameters() {
+        val params = mapOf("SERVICE" to "WMS", "TIME" to "2026-12-09T08:00:00Z",
+            "DIM_reference_time" to "r1", "LAYERS" to "precipitation_nowcast")
+        assertEquals(mapOf("SERVICE" to "WMS", "LAYERS" to "precipitation_nowcast"),
+            RadarParsing.withoutWmsDimensions(params))
+    }
+
     @Test fun dimensionPriorityRecognizesTimeAndForecastSteps() {
         assertEquals(5, RadarParsing.dimensionPriority("TIME"))
         assertEquals(4, RadarParsing.dimensionPriority("forecast_period"))

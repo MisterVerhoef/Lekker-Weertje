@@ -103,6 +103,15 @@ internal object RadarParsing {
         }
     }
 
+    fun isInvalidDimensionValue(body: String): Boolean =
+        body.contains("InvalidDimensionValue", ignoreCase = true) ||
+            body.contains("Invalid dimension value", ignoreCase = true)
+
+    fun withoutWmsDimensions(parameters: Map<String, String>): Map<String, String> =
+        parameters.filterKeys { key ->
+            !key.equals("TIME", ignoreCase = true) && !key.startsWith("DIM_", ignoreCase = true)
+        }
+
     fun dimensionKey(name: String): String = name.lowercase(Locale.ROOT)
 
     fun expandDimension(raw: String): List<String> {
