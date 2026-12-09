@@ -81,4 +81,36 @@ class RadarPlaybackBufferTest {
         assertEquals(1f, buffer.progressFraction, 0f)
         assertEquals(1, buffer.loadedCount)
     }
+
+    @Test fun progressFractionRemainsBoundedAfterRepeatedAndInvalidMarks() {
+        val buffer = RadarPlaybackBuffer(2)
+        repeat(5) { buffer.markLoaded(0) }
+        buffer.markLoaded(-1)
+        buffer.markLoaded(2)
+        assertEquals(0.5f, buffer.progressFraction, 0f)
+        buffer.markLoaded(1)
+        repeat(5) { buffer.markLoaded(1) }
+        assertEquals(1f, buffer.progressFraction, 0f)
+        assertTrue(buffer.progressFraction in 0f..1f)
+    }
+
+    @Test fun singleFrameBufferCompletesImmediatelyAndProgressIsFinite() {
+        val buffer = RadarPlaybackBuffer(1)
+        assertEquals(0f, buffer.progressFraction, 0f)
+        assertFalse(buffer.isComplete)
+        buffer.markLoaded(0)
+        assertTrue(buffer.isComplete)
+        assertEquals(1f, buffer.progressFraction, 0f)
+        assertFalse(buffer.progressFraction.isNaN())
+        assertFalse(buffer.progressFraction.isInfinite())
+    }
+
+    @Test fun negativeFrameCountIsRejected() {
+        try {
+            RadarPlaybackBuffer(-1)
+            throw AssertionError("Expected a negative frame set to be rejected")
+        } catch (_: IllegalArgumentException) {
+            // Negative counts are invalid just like an empty timeline.
+        }
+    }
 }
