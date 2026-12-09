@@ -47,8 +47,15 @@ internal object RadarParsing {
     }
 
     private fun xmlMessageText(raw: String): String {
-        val withoutCdata = raw.replace("<![CDATA[", "").replace("]]>", "")
-        val text = withoutCdata.replace(Regex("<[^>]*>"), " ")
+        // CDATA is literal text: protect it before removing XML markup so angle
+        // brackets inside a message are not mistaken for tags and discarded.
+        val cdata = mutableListOf<String>()
+        val protectedCdata = Regex("<!\\[CDATA\\[(.*?)\\]\\]>", RegexOption.DOT_MATCHES_ALL).replace(raw) { match ->
+            val index = cdata.size
+            cdata += match.groupValues[1]
+            "\u0000CDATA$index\u0000"
+        }
+        val text = protectedCdata.replace(Regex("<[^>]*>"), " ")
             .replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"")
             .replace("&apos;", "'").replace("&#39;", "'").replace("&amp;", "&")
         val numericDecoded = Regex("&#(x[0-9a-fA-F]+|[0-9]+);").replace(text) { match ->
@@ -60,7 +67,10 @@ internal object RadarParsing {
                 codePoint !in 0xD800..0xDFFF && codePoint != 0) String(Character.toChars(codePoint))
             else match.value
         }
-        return numericDecoded.replace(Regex("\\s+"), " ").trim()
+        val restoredCdata = Regex("\\u0000CDATA(\\d+)\\u0000").replace(numericDecoded) { match ->
+            cdata.getOrNull(match.groupValues[1].toInt()) ?: match.value
+        }
+        return restoredCdata.replace(Regex("\\s+"), " ").trim()
     }
     fun httpError(operation: String, status: Int, body: String): String {
         val detail = body.replace(Regex("\\s+"), " ").trim().take(240)
