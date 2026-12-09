@@ -2,7 +2,6 @@ package nl.misterverhoef.lekkerweertje.ui.radar
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -111,6 +110,34 @@ class RadarPlaybackBufferTest {
             throw AssertionError("Expected a negative frame set to be rejected")
         } catch (_: IllegalArgumentException) {
             // Negative counts are invalid just like an empty timeline.
+        }
+    }
+
+    @Test fun progressIsMonotonicForEveryFourFrameLoadOrder() {
+        fun permutations(values: List<Int>): List<List<Int>> =
+            if (values.isEmpty()) listOf(emptyList())
+            else values.flatMap { value ->
+                permutations(values - value).map { rest -> listOf(value) + rest }
+            }
+
+        val orders = permutations(listOf(0, 1, 2, 3))
+        assertEquals(24, orders.size)
+
+        orders.forEach { order ->
+            val buffer = RadarPlaybackBuffer(4)
+            var previous = buffer.progressFraction
+            order.forEachIndexed { loadedSoFar, index ->
+                buffer.markLoaded(index)
+                buffer.markLoaded(index) // Duplicate completion must be idempotent.
+                buffer.markLoaded(-1) // Invalid callback must not regress or advance.
+                val progress = buffer.progressFraction
+                assertTrue("Progress regressed for order $order", progress >= previous)
+                assertEquals((loadedSoFar + 1) / 4f, progress, 0f)
+                assertTrue(progress in 0f..1f)
+                previous = progress
+            }
+            assertTrue(buffer.isComplete)
+            assertEquals(4, buffer.loadedCount)
         }
     }
 }
