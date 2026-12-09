@@ -52,7 +52,7 @@ internal object RadarParsing {
         val cdata = mutableListOf<String>()
         val protectedCdata = Regex("<!\\[CDATA\\[(.*?)\\]\\]>", RegexOption.DOT_MATCHES_ALL).replace(raw) { match ->
             val index = cdata.size
-            cdata += match.groupValues[1]
+            cdata += match.groupValues[1].replace("<", "").replace(">", "")
             "\u0000CDATA$index\u0000"
         }
         val text = protectedCdata.replace(Regex("<[^>]*>"), " ")
