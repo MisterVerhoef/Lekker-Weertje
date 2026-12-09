@@ -124,11 +124,15 @@ internal class RadarRepository(context: Context) {
 
         var response = api.getMap(params)
         if (!response.isSuccessful) {
+            // Retrofit ResponseBody.string() is one-shot. Keep the consumed body
+            // for diagnostics instead of passing the same response to readWmsResponse.
             val errorBody = response.errorBody()?.use { it.string() }.orEmpty()
             if (RadarParsing.shouldRetryWithoutDimensions(params, errorBody)) {
                 // A narrowly classified dimension error gets one paced fallback request.
                 delay(1_100L)
                 response = api.getMap(RadarParsing.withoutWmsDimensions(params))
+            } else {
+                throw IOException(RadarParsing.httpError("GetMap", response.code(), errorBody))
             }
         }
         val contentType = response.body()?.contentType()?.toString().orEmpty()
