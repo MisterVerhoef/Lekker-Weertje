@@ -88,6 +88,21 @@ internal object RadarParsing {
         return "KNMI WMS $operation HTTP $status" + if (detail.isEmpty()) "." else ": $detail"
     }
 
+    /** Do not use sampled dimension values as implicit defaults: the parsed list may be capped. */
+    fun dimensionRequestParameters(config: RadarConfig, frameIndex: Int): Map<String, String> {
+        val selected = config.frames.getOrNull(frameIndex) ?: config.frames.firstOrNull()
+        return buildMap {
+            config.layer.dimensions.values.forEach { dimension ->
+                val isTimeline = config.timeline?.name.equals(dimension.name, ignoreCase = true)
+                val value = if (isTimeline) selected?.value else dimension.defaultValue
+                if (!value.isNullOrBlank()) {
+                    val key = if (dimension.name.equals("time", ignoreCase = true)) "TIME" else "DIM_${dimension.name}"
+                    put(key, value)
+                }
+            }
+        }
+    }
+
     fun dimensionKey(name: String): String = name.lowercase(Locale.ROOT)
 
     fun expandDimension(raw: String): List<String> {

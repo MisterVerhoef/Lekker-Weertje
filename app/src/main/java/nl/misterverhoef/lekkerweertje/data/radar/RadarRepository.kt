@@ -106,7 +106,6 @@ internal class RadarRepository(context: Context) {
     }
 
     suspend fun loadImage(config: RadarConfig, frameIndex: Int): Bitmap = pacedRequest {
-        val selected = config.frames.getOrNull(frameIndex) ?: config.frames.first()
         val params = linkedMapOf(
             "DATASET" to KNMI_DATASET,
             "SERVICE" to "WMS",
@@ -121,17 +120,7 @@ internal class RadarRepository(context: Context) {
             "FORMAT" to "image/png",
             "TRANSPARENT" to "true"
         )
-        config.layer.dimensions.values.forEach { dimension ->
-            val value = if (config.timeline?.name.equals(dimension.name, ignoreCase = true)) {
-                selected.value
-            } else {
-                dimension.defaultValue ?: dimension.values.lastOrNull()
-            }
-            if (!value.isNullOrBlank()) {
-                val key = if (dimension.name.equals("time", ignoreCase = true)) "TIME" else "DIM_${dimension.name}"
-                params[key] = value
-            }
-        }
+        params.putAll(RadarParsing.dimensionRequestParameters(config, frameIndex))
 
         val response = api.getMap(params)
         val contentType = response.body()?.contentType()?.toString().orEmpty()

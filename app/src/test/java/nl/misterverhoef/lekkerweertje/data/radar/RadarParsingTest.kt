@@ -138,6 +138,23 @@ class RadarParsingTest {
         }
     }
 
+    @Test fun getMapOmitsUnspecifiedNonTimelineDimensionInsteadOfGuessingLastSample() {
+        val time = RadarDimension("time", null, listOf("t0", "t1"))
+        val reference = RadarDimension("reference_time", null, listOf("r0", "r1"))
+        val config = RadarConfig(RadarLayer("precipitation_nowcast", "Nowcast", mapOf("time" to time, "reference_time" to reference), null),
+            time, listOf(RadarFrame("t0", "Nu"), RadarFrame("t1", "+5 min")), 0)
+        assertEquals(mapOf("TIME" to "t1"), RadarParsing.dimensionRequestParameters(config, 1))
+    }
+
+    @Test fun getMapUsesAdvertisedDefaultForOtherDimensions() {
+        val time = RadarDimension("time", null, listOf("t0", "t1"))
+        val reference = RadarDimension("reference_time", "r-current", listOf("r-current", "r-old"))
+        val config = RadarConfig(RadarLayer("precipitation_nowcast", "Nowcast", mapOf("time" to time, "reference_time" to reference), null),
+            time, listOf(RadarFrame("t0", "Nu"), RadarFrame("t1", "+5 min")), 0)
+        assertEquals(mapOf("TIME" to "t1", "DIM_reference_time" to "r-current"),
+            RadarParsing.dimensionRequestParameters(config, 1))
+    }
+
     @Test fun dimensionPriorityRecognizesTimeAndForecastSteps() {
         assertEquals(5, RadarParsing.dimensionPriority("TIME"))
         assertEquals(4, RadarParsing.dimensionPriority("forecast_period"))
