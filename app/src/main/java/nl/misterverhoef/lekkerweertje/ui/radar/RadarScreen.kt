@@ -286,6 +286,9 @@ private fun RadarImage(bitmap: ImageBitmap) {
     var mapReady by remember { mutableStateOf(false) }
     var mapAttempt by remember { mutableStateOf(0) }
     val sourceRef = remember(mapAttempt) { mutableStateOf<ImageSource?>(null) }
+    val sourceIdRef = remember(mapAttempt) { mutableStateOf("knmi-radar-overlay") }
+    val styleRef = remember(mapAttempt) { mutableStateOf<Style?>(null) }
+    val lastRenderedBitmapHash = remember(mapAttempt) { mutableIntStateOf(Int.MIN_VALUE) }
     val mapViewRef = remember(mapAttempt) { mutableStateOf<MapView?>(null) }
     var latestBitmap by remember { mutableStateOf(bitmap) }
     latestBitmap = bitmap
@@ -322,10 +325,12 @@ private fun RadarImage(bitmap: ImageBitmap) {
                                         LatLng(48.895305, 10.856454),
                                         LatLng(48.895305, 0.0)
                                     )
-                                    val radarSource = ImageSource("knmi-radar-overlay", quad, latestBitmap.asAndroidBitmap())
+                                    val radarSource = ImageSource(sourceIdRef.value, quad, latestBitmap.asAndroidBitmap())
                                     sourceRef.value = radarSource
+                                    styleRef.value = style
+                                    lastRenderedBitmapHash.intValue = latestBitmap.hashCode()
                                     style.addSource(radarSource)
-                                    style.addLayer(RasterLayer("knmi-radar-layer", "knmi-radar-overlay").withProperties(rasterOpacity(0.82f)))
+                                    style.addLayer(RasterLayer("knmi-radar-layer", sourceIdRef.value).withProperties(rasterOpacity(0.82f)))
                                     map.cameraPosition = CameraPosition.Builder().target(LatLng(52.4, 5.4)).zoom(5.15).build()
                                     mapReady = true
                                 } catch (_: Exception) {
@@ -335,7 +340,34 @@ private fun RadarImage(bitmap: ImageBitmap) {
                         }
                     }
                 },
-                update = { sourceRef.value?.setImage(latestBitmap.asAndroidBitmap()) }
+                update = {
+                    // MapLibre's ImageSource#setImage can leave a raster overlay visually
+                    // stale on some renderer/device combinations. Replace the source/layer
+                    // when the decoded WMS frame changes so playback is a real redraw.
+                    val frameHash = latestBitmap.hashCode()
+                    val style = styleRef.value
+                    if (style != null && mapReady && frameHash != lastRenderedBitmapHash.intValue) {
+                        runCatching {
+                            style.removeLayer("knmi-radar-layer")
+                            style.removeSource(sourceIdRef.value)
+                            val nextSourceId = "knmi-radar-overlay-$frameHash"
+                            val quad = LatLngQuad(
+                                LatLng(55.973601, 0.0),
+                                LatLng(55.973601, 10.856454),
+                                LatLng(48.895305, 10.856454),
+                                LatLng(48.895305, 0.0)
+                            )
+                            val nextSource = ImageSource(nextSourceId, quad, latestBitmap.asAndroidBitmap())
+                            style.addSource(nextSource)
+                            style.addLayer(RasterLayer("knmi-radar-layer", nextSourceId).withProperties(rasterOpacity(0.82f)))
+                            sourceRef.value = nextSource
+                            sourceIdRef.value = nextSourceId
+                            lastRenderedBitmapHash.intValue = frameHash
+                        }.onFailure {
+                            // Keep the Compose bitmap fallback visible if a style mutation fails.
+                        }
+                    }
+                }
         )
         }
         if (!mapReady) {
