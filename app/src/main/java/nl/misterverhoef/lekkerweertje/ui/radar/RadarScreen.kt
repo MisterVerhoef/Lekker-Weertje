@@ -365,7 +365,9 @@ private fun RadarImage(bitmap: ImageBitmap) {
                             sourceIdRef.value = nextSourceId
                             lastRenderedBitmapGeneration.intValue = frameGeneration
                         }.onFailure {
-                            // Keep the Compose bitmap fallback visible if a style mutation fails.
+                            // Hide the possibly stale MapLibre layer so the Compose bitmap fallback
+                            // is actually visible; the existing bounded style retry can recover later.
+                            mapReady = false
                         }
                     }
                 }
