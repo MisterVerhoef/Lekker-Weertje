@@ -57,7 +57,7 @@ internal object RadarParsing {
                 if (token.startsWith("x", ignoreCase = true)) token.substring(1).toInt(16) else token.toInt()
             }.getOrNull()
             if (codePoint != null && Character.isValidCodePoint(codePoint) &&
-                codePoint !in 0xD800..0xDFFF && codePoint != 0) String(Character.toChars(codePoint)
+                codePoint !in 0xD800..0xDFFF && codePoint != 0) String(Character.toChars(codePoint))
             else match.value
         }
         return numericDecoded.replace(Regex("\\s+"), " ").trim()
