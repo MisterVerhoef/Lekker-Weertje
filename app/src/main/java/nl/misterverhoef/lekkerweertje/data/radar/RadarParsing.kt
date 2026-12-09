@@ -77,7 +77,14 @@ internal object RadarParsing {
             codePoint in 0x10000..0x10FFFF
 
     fun httpError(operation: String, status: Int, body: String): String {
-        val detail = body.replace(Regex("\\s+"), " ").trim().take(240)
+        val compact = body.replace(Regex("\\s+"), " ").trim()
+        val exceptionText = Regex(
+            "<(?:\\\\w+:)?(?:ServiceException|ExceptionText)(?:\\\\s[^>]*)?>(.*?)</(?:\\\\w+:)?(?:ServiceException|ExceptionText)>",
+            setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
+        ).find(compact)?.groupValues?.get(1)
+        val detail = (exceptionText?.let(::xmlMessageText)
+            ?: if (compact.startsWith("<") || compact.contains("<?xml", ignoreCase = true)) xmlMessageText(compact) else compact)
+            .take(240)
         return "KNMI WMS $operation HTTP $status" + if (detail.isEmpty()) "." else ": $detail"
     }
 

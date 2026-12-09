@@ -92,6 +92,20 @@ class RadarParsingTest {
         assertEquals("KNMI gaf geen kaartafbeelding terug (text/plain). gateway busy", message)
         assertEquals(180, RadarParsing.nonImageResponseError("", "x".repeat(500)).substringAfter(". ").length)
     }
+    @Test fun http404ServiceExceptionIsShownAsReadableMessageNotRawXml() {
+        val xml = """<?xml version="1.0"?><!DOCTYPE ServiceExceptionReport><ServiceExceptionReport><ServiceException>Store has no result</ServiceException></ServiceExceptionReport>"""
+        assertEquals("KNMI WMS GetMap HTTP 404: Store has no result", RadarParsing.httpError("GetMap", 404, xml))
+    }
+
+    @Test fun httpErrorExtractsNamespacedExceptionTextWithNestedMarkup() {
+        val xml = """<ows:ExceptionReport><ows:Exception><ows:ExceptionText>Layer <b>rain</b> unavailable</ows:ExceptionText></ows:Exception></ows:ExceptionReport>"""
+        assertEquals("KNMI WMS GetMap HTTP 400: Layer rain unavailable", RadarParsing.httpError("GetMap", 400, xml))
+    }
+
+    @Test fun httpErrorSanitizesGenericXmlFallback() {
+        assertEquals("KNMI WMS GetMap HTTP 502: upstream busy", RadarParsing.httpError("GetMap", 502, "<Error><Message>upstream busy</Message></Error>"))
+    }
+
     @Test fun wmsHttpErrorsIdentifyOperationStatusAndCompactServerDetail() {
         assertEquals("KNMI WMS GetMap HTTP 404: layer not found", RadarParsing.httpError("GetMap", 404, "  layer\n not found  "))
         assertEquals("KNMI WMS GetCapabilities HTTP 503.", RadarParsing.httpError("GetCapabilities", 503, "  "))
