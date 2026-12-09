@@ -48,6 +48,8 @@ For each scenario in [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md), record **Pass
 | Offline cache and retry | Not run | | |
 | Partial model failures and charts | Not run | | |
 | Radar outage, timeline and attribution | Not run | | |
+| MapLibre style retry budget and exhausted retry affordance | Not run | | |
+| Overlay replacement failure shows current bitmap fallback and bounded recovery | Not run | | |
 | Alerts country selection, empty/error/details | Not run | | |
 | Settings persistence | Not run | | |
 | TalkBack, 200% font scale, contrast, targets | Not run | | |

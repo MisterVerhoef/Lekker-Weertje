@@ -31,6 +31,8 @@ CI can run JVM unit tests, Android lint and build the debug APK. The following r
 - [ ] Offline: cached forecast shown with its timestamp; no-cache error offers retry.
 - [ ] Models: partial provider failure and cached fallback; chart selection/series toggles.
 - [ ] Radar: WMS outage/error, timeline, playback, refresh, attribution and stale timestamp.
+- [ ] Radar map-style retry budget: force style load failure, verify bounded automatic retries and that manual retry is disabled after exhaustion; confirm no repeated MapView creation beyond the budget.
+- [ ] Radar overlay fallback: simulate source/layer replacement failure during frame change; verify the latest KNMI bitmap remains visible, stale MapLibre overlay is hidden, and recovery remains bounded.
 - [ ] Alerts: NL/BE/DE selection, empty feed, feed error, details and disclaimer.
 - [ ] Settings: unit changes apply consistently and persist after restart.
 - [ ] Accessibility: TalkBack focus/order and announcements; 200% font scale; contrast in all states; tap targets and controls; no color-only meaning.
