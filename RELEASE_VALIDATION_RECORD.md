@@ -68,3 +68,14 @@ For each scenario in [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md), record **Pass
 - Approver and date:
 
 Approval requires no unresolved release-blocking failures, a published final privacy policy, and a signed/reproducible release artifact. Keep this record factual; a “Not run” or “Blocked” item must not be represented as passed.
+
+
+## Automated CI evidence — 2026-12-10 (UTC)
+
+- Workflow: [Android build #521](https://github.com/MisterVerhoef/Lekker-Weertje/actions/runs/48453800272)
+- Run ID: `48453800272`
+- Candidate commit tested: `0fd5ddead5db8b3a0431b8914ab90839b24a670a`
+- Branch: `feature/live-weather-mvp`
+- Workflow conclusion: **success** (attempt 1).
+- Automated steps observed successful: privacy manifest guard helpers; privacy-sensitive manifest/backup validation; JVM unit tests; Android lint; debug APK assembly; APK/checksum generation; build provenance manifest; validation artifact upload.
+- Scope limitation: this is automated CI evidence for a debug validation artifact only. It is not a signed release build and does not establish device smoke-test, checksum/provenance verification by a human, accessibility, provider-terms/licence, published privacy policy, signing, or store approval. Those checklist items remain open until evidenced in a candidate-specific human validation record.
