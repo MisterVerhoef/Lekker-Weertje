@@ -56,4 +56,36 @@ class KnmiApiKeyValidationTest {
     @Test fun stripsLeadingWhitespaceAndBomBeforeXmlInspection() {
         assertNull(KnmiApiKeyValidation.classify(200, "\uFEFF  <?xml version=\"1.0\"?><WMS_Capabilities/>"))
     }
+    @Test fun rejectsRedirectEvenWhenBodyLooksLikeCapabilities() {
+        assertEquals(
+            "HTTP 302: validatieaanvraag geweigerd; key niet opgeslagen.",
+            KnmiApiKeyValidation.classify(302, "<WMS_Capabilities/>")
+        )
+    }
+
+    @Test fun rejectsEmptySuccessfulResponseWithoutCapabilities() {
+        assertEquals(
+            "HTTP 204 ontvangen, maar geen herkenbare WMS-capabilities. Key niet opgeslagen.",
+            KnmiApiKeyValidation.classify(204, "")
+        )
+    }
+
+    @Test fun rejectsExceptionReportEvenWhenHttpStatusIsSuccess() {
+        assertEquals(
+            "KNMI retourneerde een WMS-fout; controleer key en WMS-rechten.",
+            KnmiApiKeyValidation.classify(200, "<ExceptionReport><Exception/></ExceptionReport>")
+        )
+    }
+
+    @Test fun acceptsCapabilitiesOnAnotherSuccessfulHttpStatus() {
+        assertNull(KnmiApiKeyValidation.classify(201, "<WMS_Capabilities/>"))
+    }
+
+    @Test fun serverErrorTakesPrecedenceOverCapabilitiesLookingBody() {
+        assertEquals(
+            "HTTP 503: KNMI-service tijdelijk niet beschikbaar.",
+            KnmiApiKeyValidation.classify(503, "<WMS_Capabilities/>")
+        )
+    }
+
 }

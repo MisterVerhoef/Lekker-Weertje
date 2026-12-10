@@ -98,3 +98,13 @@ Approval requires no unresolved release-blocking failures, a published final pri
 - Branch: `feature/live-weather-mvp`; conclusion: **success**.
 - All observed job steps completed successfully: checkout, Java/Gradle setup, privacy guard helpers, manifest/backup validation, unit tests, Android lint, debug APK assembly, checksum generation, provenance manifest, and artifact upload.
 - Scope limitation: successful CI is evidence for this debug validation artifact only. Human checksum/provenance verification, device tests, accessibility, provider terms/licences, final published privacy policy, signing, and store approval remain unverified and open.
+
+
+## Automated CI evidence — 2026-12-10 (UTC), run #524
+
+- Workflow: [Android build #524](https://github.com/MisterVerhoef/Lekker-Weertje/actions/runs/48476956672)
+- Run ID: `48476956672`; attempt: 1; job: `build` (`148914769181`).
+- Candidate commit tested: `31448d82b5b72e01d2a354379fd7a315e4faf9a8`.
+- Branch: `feature/live-weather-mvp`; conclusion: **success**.
+- Successful steps: checkout, Java/Gradle setup, privacy guard helpers, manifest/backup validation, JVM unit tests, Android lint, debug APK assembly, checksum generation, provenance manifest, and validation artifact upload.
+- Scope limitation: this verifies the automated debug validation workflow only. It does not substitute for downloading the exact run artifact, independently checking APK checksum/provenance, device/accessibility tests, current provider terms and attribution, final published privacy policy, signing, or store approval. Those remain open.
