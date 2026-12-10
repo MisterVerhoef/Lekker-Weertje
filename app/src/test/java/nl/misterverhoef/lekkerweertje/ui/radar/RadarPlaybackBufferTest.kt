@@ -161,13 +161,14 @@ class RadarPlaybackBufferTest {
             val buffer = RadarPlaybackBuffer(frameCount)
             buffer.markLoaded(-1)
             buffer.markLoaded(frameCount)
-            (frameCount - 1 downTo 0).forEach { index ->
+            (frameCount - 1 downTo 0).forEachIndexed { loadedSoFar, index ->
                 val before = buffer.progressFraction
                 buffer.markLoaded(index)
                 buffer.markLoaded(-1)
                 buffer.markLoaded(frameCount)
                 assertTrue(buffer.progressFraction >= before)
-                assertEquals(index + 1, buffer.loadedCount)
+                assertEquals((loadedSoFar + 1) / frameCount.toFloat(), buffer.progressFraction, 0.000001f)
+                assertEquals(loadedSoFar + 1, buffer.loadedCount)
             }
             assertTrue(buffer.isComplete)
         }
