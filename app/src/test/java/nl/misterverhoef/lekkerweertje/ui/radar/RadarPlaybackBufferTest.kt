@@ -140,4 +140,51 @@ class RadarPlaybackBufferTest {
             assertEquals(4, buffer.loadedCount)
         }
     }
+
+    @Test fun progressAndCompletionRemainExactAcrossFrameCountBoundaries() {
+        // Exercise small timelines and powers-of-two boundaries without relying on one fixed size.
+        (1..64).forEach { frameCount ->
+            val buffer = RadarPlaybackBuffer(frameCount)
+            assertEquals(0f, buffer.progressFraction, 0f)
+            (frameCount - 1 downTo 0).forEachIndexed { loadedSoFar, index ->
+                buffer.markLoaded(index)
+                assertEquals((loadedSoFar + 1) / frameCount.toFloat(), buffer.progressFraction, 0.000001f)
+                assertEquals(loadedSoFar + 1, buffer.loadedCount)
+            }
+            assertTrue("Expected completion for $frameCount frames", buffer.isComplete)
+            assertEquals(1f, buffer.progressFraction, 0f)
+        }
+    }
+
+    @Test fun invalidBoundaryCallbacksDoNotDisturbReverseLoadProgress() {
+        (1..32).forEach { frameCount ->
+            val buffer = RadarPlaybackBuffer(frameCount)
+            buffer.markLoaded(-1)
+            buffer.markLoaded(frameCount)
+            (frameCount - 1 downTo 0).forEach { index ->
+                val before = buffer.progressFraction
+                buffer.markLoaded(index)
+                buffer.markLoaded(-1)
+                buffer.markLoaded(frameCount)
+                assertTrue(buffer.progressFraction >= before)
+                assertEquals(index + 1, buffer.loadedCount)
+            }
+            assertTrue(buffer.isComplete)
+        }
+    }
+
+    @Test fun duplicateCallbacksAcrossEveryFrameRemainIdempotent() {
+        (1..32).forEach { frameCount ->
+            val buffer = RadarPlaybackBuffer(frameCount)
+            repeat(3) {
+                (0 until frameCount).forEach { index ->
+                    buffer.markLoaded(index)
+                    buffer.markLoaded(index)
+                }
+            }
+            assertEquals(frameCount, buffer.loadedCount)
+            assertEquals(1f, buffer.progressFraction, 0f)
+            assertTrue(buffer.isComplete)
+        }
+    }
 }
