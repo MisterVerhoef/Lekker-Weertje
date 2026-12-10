@@ -127,3 +127,13 @@ Approval requires no unresolved release-blocking failures, a published final pri
 - Branch: `feature/live-weather-mvp`; conclusion: **success**. This is the verified branch HEAD at this monitor check.
 - All job steps succeeded: checkout, Java/Gradle setup, privacy guard helper tests, manifest/backup validation, JVM unit tests, Android lint, debug APK assembly, checksum generation, provenance manifest, and artifact upload.
 - Scope limitation: automated debug artifact only. Exact-artifact download and human checksum/provenance inspection, device/accessibility tests, current provider terms/licence/attribution, final public privacy policy, signing, and store approval remain unverified and open.
+
+
+## Automated CI evidence — 2026-12-10 (UTC), run #527
+
+- Workflow: [Android build #527](https://github.com/MisterVerhoef/Lekker-Weertje/actions/runs/48501479703)
+- Run ID: `48501479703`; attempt: 1; job ID: `148996577095`; job name: `build`.
+- Candidate commit tested: `07afdf95312410b8843948a11bb89083a6f17102`; branch: `feature/live-weather-mvp`; conclusion: **success**.
+- Verified successful job steps: checkout; Java 17 and Gradle setup; privacy guard helper tests; manifest/backup validation; JVM unit tests; Android lint; debug APK assembly; APK SHA-256 generation; build-provenance manifest; validation artifact upload; post-job cleanup.
+- The branch ref currently points to this exact tested SHA. The latest-ten branch-scoped Actions query shows #527 as newest and completed; preceding #526–#521 are successful, #520 failed, and #519 succeeded. No newer active run was returned.
+- Scope limitation: this run proves automated CI for a debug validation artifact only. It does not establish exact-artifact download and independent checksum/provenance verification, installation/device or accessibility testing, current provider terms/licence/attribution review, publication of a final privacy policy, signing, or store approval. Those remain open and are not marked passed.
