@@ -1,0 +1,304 @@
+package nl.misterverhoef.lekkerweertje.feature.weather
+
+import android.content.Context
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import nl.misterverhoef.lekkerweertje.core.data.AlertsRepository
+import nl.misterverhoef.lekkerweertje.core.data.LocationRepository
+import nl.misterverhoef.lekkerweertje.core.data.WeatherRepository
+import nl.misterverhoef.lekkerweertje.core.data.local.PreferencesStore
+import nl.misterverhoef.lekkerweertje.core.domain.AlertsSnapshot
+import nl.misterverhoef.lekkerweertje.core.domain.PrecipitationUnit
+import nl.misterverhoef.lekkerweertje.core.domain.SavedLocation
+import nl.misterverhoef.lekkerweertje.core.domain.TemperatureUnit
+import nl.misterverhoef.lekkerweertje.core.domain.ThemePreference
+import nl.misterverhoef.lekkerweertje.core.domain.UserPreferences
+import nl.misterverhoef.lekkerweertje.core.domain.WeatherSnapshot
+import nl.misterverhoef.lekkerweertje.core.domain.WindUnit
+import nl.misterverhoef.lekkerweertje.core.location.DeviceLocationProvider
+import nl.misterverhoef.lekkerweertje.feature.widgets.WidgetSyncManager
+
+data class WeatherUiState(
+    val activeLocation: SavedLocation = LocationRepository.DEFAULT_UTRECHT,
+    val savedLocations: List<SavedLocation> = emptyList(),
+    val snapshot: WeatherSnapshot? = null,
+    val activeCountryAlerts: AlertsSnapshot? = null,
+    val isRefreshing: Boolean = false,
+    val isInitialLoading: Boolean = true,
+    val isOffline: Boolean = false,
+    val errorMessage: String? = null,
+    val preferences: UserPreferences = UserPreferences(),
+    val cachedLocationsCount: Int = 0
+)
+
+data class LocationSearchState(
+    val query: String = "",
+    val results: List<SavedLocation> = emptyList(),
+    val isSearching: Boolean = false,
+    val isLocatingGps: Boolean = false,
+    val errorMessage: String? = null,
+    val gpsStatusMessage: String? = null
+)
+
+@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
+class MainWeatherViewModel(
+    private val appContext: Context,
+    private val locationRepository: LocationRepository,
+    private val weatherRepository: WeatherRepository,
+    private val alertsRepository: AlertsRepository,
+    private val preferencesStore: PreferencesStore,
+    private val deviceLocationProvider: DeviceLocationProvider
+) : ViewModel() {
+
+    private val _isRefreshing = MutableStateFlow(false)
+    private val _isOffline = MutableStateFlow(false)
+    private val _errorMessage = MutableStateFlow<String?>(null)
+    private val _searchQuery = MutableStateFlow("")
+    private val _searchState = MutableStateFlow(LocationSearchState())
+    val searchState: StateFlow<LocationSearchState> = _searchState.asStateFlow()
+
+    val activeLocation: StateFlow<SavedLocation> = locationRepository.activeLocation
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LocationRepository.DEFAULT_UTRECHT)
+
+    val preferences: StateFlow<UserPreferences> = preferencesStore.preferencesFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UserPreferences())
+
+    private val cachedWeatherFlow = locationRepository.activeLocation
+        .distinctUntilChanged { a, b -> a.id == b.id }
+        .flatMapLatest { loc -> weatherRepository.observeCachedWeather(loc.id) }
+
+    private val cachedAlertsFlow = locationRepository.activeLocation
+        .distinctUntilChanged { a, b -> a.countryCode == b.countryCode }
+        .flatMapLatest { loc -> alertsRepository.observeCachedAlerts(loc.countryCode) }
+
+    val uiState: StateFlow<WeatherUiState> = combine(
+        combine(
+            locationRepository.activeLocation,
+            locationRepository.savedLocations,
+            cachedWeatherFlow,
+            cachedAlertsFlow
+        ) { active, saved, weather, alerts ->
+            Quad(active, saved, weather, alerts)
+        },
+        combine(
+            _isRefreshing,
+            _isOffline,
+            _errorMessage,
+            preferencesStore.preferencesFlow,
+            weatherRepository.observeCachedLocationCount()
+        ) { refreshing, offline, error, prefs, cacheCount ->
+            Quint(refreshing, offline, error, prefs, cacheCount)
+        }
+    ) { left, right ->
+        WeatherUiState(
+            activeLocation = left.first,
+            savedLocations = left.second,
+            snapshot = left.third,
+            activeCountryAlerts = left.fourth,
+            isRefreshing = right.first,
+            isInitialLoading = left.third == null && right.first,
+            isOffline = right.second,
+            errorMessage = right.third,
+            preferences = right.fourth,
+            cachedLocationsCount = right.fifth
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WeatherUiState())
+
+    init {
+        viewModelScope.launch {
+            locationRepository.ensureDefaultLocations()
+        }
+
+        // Automatically refresh weather & country alerts when active location changes
+        viewModelScope.launch {
+            locationRepository.activeLocation
+                .distinctUntilChanged { a, b -> a.id == b.id && a.latitude == b.latitude && a.longitude == b.longitude }
+                .collectLatest { location ->
+                    refreshForLocation(location)
+                }
+        }
+
+        // Debounced live European location search
+        viewModelScope.launch {
+            _searchQuery
+                .debounce(350L)
+                .distinctUntilChanged()
+                .collectLatest { query ->
+                    if (query.trim().length < 2) {
+                        _searchState.update { it.copy(results = emptyList(), isSearching = false, errorMessage = null) }
+                        return@collectLatest
+                    }
+                    _searchState.update { it.copy(isSearching = true, errorMessage = null) }
+                    val res = locationRepository.searchEuropeanLocations(query)
+                    res.onSuccess { list ->
+                        _searchState.update { it.copy(results = list, isSearching = false, errorMessage = null) }
+                    }.onFailure { err ->
+                        _searchState.update {
+                            it.copy(
+                                isSearching = false,
+                                errorMessage = err.message ?: "Kon locaties niet ophalen"
+                            )
+                        }
+                    }
+                }
+        }
+    }
+
+    fun refreshActiveLocation() {
+        viewModelScope.launch {
+            refreshForLocation(activeLocation.value)
+        }
+    }
+
+    private suspend fun refreshForLocation(location: SavedLocation) {
+        _isRefreshing.value = true
+        _errorMessage.value = null
+
+        val weatherResult = weatherRepository.refreshWeather(location)
+        weatherResult.onSuccess {
+            _isOffline.value = false
+            _errorMessage.value = null
+        }.onFailure { err ->
+            _isOffline.value = true
+            _errorMessage.value = "Kon live weerdata niet verversen (${err.message ?: "geen verbinding"})."
+        }
+
+        // Refresh country alerts independently so failures never block weather
+        alertsRepository.refreshAlerts(location.countryCode)
+        _isRefreshing.value = false
+        WidgetSyncManager.updateAllWidgets(appContext)
+    }
+
+    fun selectSavedLocation(locationId: String) {
+        viewModelScope.launch {
+            locationRepository.setActiveLocation(locationId)
+            WidgetSyncManager.updateAllWidgets(appContext)
+        }
+    }
+
+    fun addAndSelectLocation(location: SavedLocation) {
+        viewModelScope.launch {
+            locationRepository.saveAndActivate(location)
+            clearSearch()
+            WidgetSyncManager.updateAllWidgets(appContext)
+        }
+    }
+
+    fun addFavoriteAndSelectLocation(location: SavedLocation) {
+        viewModelScope.launch {
+            locationRepository.saveFavoriteAndActivate(location)
+            clearSearch()
+            WidgetSyncManager.updateAllWidgets(appContext)
+        }
+    }
+
+    fun toggleFavorite(locationId: String, isFavorite: Boolean) {
+        viewModelScope.launch {
+            locationRepository.toggleFavorite(locationId, isFavorite)
+            WidgetSyncManager.updateAllWidgets(appContext)
+        }
+    }
+
+    fun deleteLocation(locationId: String) {
+        viewModelScope.launch {
+            locationRepository.deleteLocation(locationId)
+            WidgetSyncManager.updateAllWidgets(appContext)
+        }
+    }
+
+    fun updateSearchQuery(query: String) {
+        _searchQuery.value = query
+        _searchState.update { it.copy(query = query, gpsStatusMessage = null) }
+    }
+
+    fun clearSearch() {
+        _searchQuery.value = ""
+        _searchState.value = LocationSearchState()
+    }
+
+    fun hasLocationPermission(): Boolean = deviceLocationProvider.hasLocationPermission()
+
+    fun useOptInDeviceLocation(onComplete: () -> Unit = {}) {
+        viewModelScope.launch {
+            _searchState.update { it.copy(isLocatingGps = true, gpsStatusMessage = null) }
+            val result = deviceLocationProvider.fetchCurrentOptInLocation()
+            result.onSuccess { gpsLocation ->
+                locationRepository.saveAndActivate(gpsLocation)
+                _searchState.update {
+                    it.copy(
+                        isLocatingGps = false,
+                        gpsStatusMessage = "Locatie ingesteld op ${gpsLocation.displayTitle}"
+                    )
+                }
+                onComplete()
+            }.onFailure { err ->
+                _searchState.update {
+                    it.copy(
+                        isLocatingGps = false,
+                        gpsStatusMessage = err.message ?: "Locatiebepaling mislukt"
+                    )
+                }
+            }
+        }
+    }
+
+    fun onLocationPermissionDenied() {
+        _searchState.update {
+            it.copy(
+                isLocatingGps = false,
+                gpsStatusMessage = "Locatietoestemming geweigerd. Zoek handmatig een stad in Europa."
+            )
+        }
+    }
+
+    // Settings mutations
+    fun setTemperatureUnit(unit: TemperatureUnit) = viewModelScope.launch {
+        preferencesStore.setTemperatureUnit(unit)
+        WidgetSyncManager.updateAllWidgets(appContext)
+    }
+
+    fun setWindUnit(unit: WindUnit) = viewModelScope.launch {
+        preferencesStore.setWindUnit(unit)
+        WidgetSyncManager.updateAllWidgets(appContext)
+    }
+
+    fun setPrecipitationUnit(unit: PrecipitationUnit) = viewModelScope.launch {
+        preferencesStore.setPrecipitationUnit(unit)
+        WidgetSyncManager.updateAllWidgets(appContext)
+    }
+
+    fun setThemePreference(theme: ThemePreference) = viewModelScope.launch {
+        preferencesStore.setThemePreference(theme)
+        WidgetSyncManager.updateAllWidgets(appContext)
+    }
+
+    fun setReducedMotion(enabled: Boolean) = viewModelScope.launch {
+        preferencesStore.setReducedMotion(enabled)
+    }
+
+    fun setRadarOpacity(opacity: Float) = viewModelScope.launch {
+        preferencesStore.setRadarOpacity(opacity)
+    }
+
+    fun clearOfflineCache() = viewModelScope.launch {
+        weatherRepository.clearAllCaches()
+        refreshActiveLocation()
+    }
+}
+
+private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
+private data class Quint<A, B, C, D, E>(val first: A, val second: B, val third: C, val fourth: D, val fifth: E)

@@ -9,3 +9,4 @@
 *.apk
 *.aab
 app/build/
+.env

@@ -1,287 +1,676 @@
 package nl.misterverhoef.lekkerweertje
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.Radar
-import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Air
-import androidx.compose.material.icons.filled.WaterDrop
-import androidx.compose.material.icons.filled.WbSunny
-import androidx.compose.material.icons.filled.Cloud
-import androidx.compose.material.icons.filled.CloudQueue
-import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.filled.Radar
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Radar
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
+import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
+import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.delay
+import nl.misterverhoef.lekkerweertje.core.data.AppContainer
+import nl.misterverhoef.lekkerweertje.core.domain.SavedLocation
+import nl.misterverhoef.lekkerweertje.core.domain.SolarPhaseResolver
+import nl.misterverhoef.lekkerweertje.core.domain.ThemePreviewOverride
+import nl.misterverhoef.lekkerweertje.core.domain.WeatherAtmosphere
+import nl.misterverhoef.lekkerweertje.core.domain.WeatherFormatters
+import nl.misterverhoef.lekkerweertje.core.ui.components.GlassBottomNavigationBar
+import nl.misterverhoef.lekkerweertje.core.ui.components.GlassIconButton
+import nl.misterverhoef.lekkerweertje.core.ui.components.GlassNavigationRail
+import nl.misterverhoef.lekkerweertje.core.ui.components.GlassStatusBanner
+import nl.misterverhoef.lekkerweertje.core.ui.components.NavTabSpec
+import nl.misterverhoef.lekkerweertje.core.ui.components.WeatherAtmosphereBackdrop
+import nl.misterverhoef.lekkerweertje.core.ui.components.liquidCrystalSurface
+import nl.misterverhoef.lekkerweertje.core.ui.theme.AlertYellow
+import nl.misterverhoef.lekkerweertje.core.ui.theme.LekkerWeertjeTheme
+import nl.misterverhoef.lekkerweertje.core.ui.theme.LocalGlassPalette
+import nl.misterverhoef.lekkerweertje.feature.alerts.AlertsScreen
+import nl.misterverhoef.lekkerweertje.feature.alerts.AlertsViewModel
+import nl.misterverhoef.lekkerweertje.feature.locations.LocationSearchSheet
+import nl.misterverhoef.lekkerweertje.feature.models.ModelsScreen
+import nl.misterverhoef.lekkerweertje.feature.models.ModelsViewModel
+import nl.misterverhoef.lekkerweertje.feature.radar.RadarScreen
+import nl.misterverhoef.lekkerweertje.feature.radar.RadarViewModel
+import nl.misterverhoef.lekkerweertje.feature.settings.MoreScreen
+import nl.misterverhoef.lekkerweertje.feature.weather.MainWeatherViewModel
+import nl.misterverhoef.lekkerweertje.feature.weather.WeatherHomeScreen
+import nl.misterverhoef.lekkerweertje.feature.widgets.WidgetDeepLinks
+import nl.misterverhoef.lekkerweertje.feature.widgets.WidgetRefreshScheduler
+import java.time.Instant
+
+private data class WidgetLaunchRequest(
+    val locationId: String?,
+    val targetTab: String?,
+    val requestNonce: Long = System.nanoTime()
+)
 
 class MainActivity : ComponentActivity() {
+
+    private val appContainer: AppContainer by lazy { AppContainer.getInstance(applicationContext) }
+    private var pendingWidgetLaunch by mutableStateOf<WidgetLaunchRequest?>(null)
+
+    @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { LekkerWeertjeApp() }
+        handleWidgetLaunchIntent(intent)
+        WidgetRefreshScheduler.syncSchedule(applicationContext)
+
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.auto(
+                android.graphics.Color.TRANSPARENT,
+                android.graphics.Color.TRANSPARENT
+            ),
+            navigationBarStyle = SystemBarStyle.auto(
+                android.graphics.Color.TRANSPARENT,
+                android.graphics.Color.TRANSPARENT
+            )
+        )
+
+        setContent {
+            val windowSizeClass = calculateWindowSizeClass(this)
+            val useNavRail = windowSizeClass.widthSizeClass != WindowWidthSizeClass.Compact
+            LekkerWeertjeRoot(
+                container = appContainer,
+                useNavigationRail = useNavRail,
+                widgetLaunchRequest = pendingWidgetLaunch,
+                onConsumeWidgetLaunch = { pendingWidgetLaunch = null }
+            )
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleWidgetLaunchIntent(intent)
+    }
+
+    private fun handleWidgetLaunchIntent(intent: Intent?) {
+        val locId = intent?.getStringExtra(WidgetDeepLinks.EXTRA_WIDGET_LOCATION_ID)
+        val tab = intent?.getStringExtra(WidgetDeepLinks.EXTRA_WIDGET_TARGET_TAB)
+        if (!locId.isNullOrBlank() || !tab.isNullOrBlank()) {
+            pendingWidgetLaunch = WidgetLaunchRequest(locationId = locId, targetTab = tab)
+        }
     }
 }
 
-private val BlueTop = Color(0xFF0B4D7D)
-private val BlueMid = Color(0xFF07385F)
-private val BlueBottom = Color(0xFF041D35)
-private val Accent = Color(0xFF65CCFF)
-private val Muted = Color(0xFFD1E8F8)
-private val GlassBorder = Color.White.copy(alpha = .20f)
-
-private enum class AppTab(val label: String, val icon: ImageVector) {
-    Weather("Weer", Icons.Default.Home),
-    Models("Modellen", Icons.Default.BarChart),
-    Radar("Radar", Icons.Default.Radar),
-    Alerts("Alerts", Icons.Default.Warning),
-    More("Meer", Icons.Default.MoreHoriz)
+private object AppRoutes {
+    const val WEATHER = "weather"
+    const val MODELS = "models"
+    const val RADAR = "radar"
+    const val ALERTS = "alerts"
+    const val MORE = "more"
 }
 
 @Composable
-private fun LekkerWeertjeApp() {
-    var tab by remember { mutableStateOf(AppTab.Weather) }
-    var city by remember { mutableStateOf("Utrecht, NL") }
-    MaterialTheme(colorScheme = darkColorScheme(primary = Accent, background = BlueBottom, surface = BlueMid)) {
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(BlueTop, BlueMid, BlueBottom)))) {
-            Scaffold(containerColor = Color.Transparent, bottomBar = { GlassNavigation(tab, onTab = { tab = it }) }) { insets ->
-                Column(Modifier.fillMaxSize().padding(insets).statusBarsPadding()) {
-                    Header(city, onCity = { city = if (city.startsWith("Utrecht")) "Brussel, BE" else "Utrecht, NL" })
-                    when (tab) {
-                        AppTab.Weather -> HomeScreen(city)
-                        AppTab.Models -> ModelsScreen(city)
-                        AppTab.Radar -> PlaceholderScreen("Radar", "Neerslagradar en tijdlijn")
-                        AppTab.Alerts -> PlaceholderScreen("Waarschuwingen", "Officiële waarschuwingen per land en locatie")
-                        AppTab.More -> MoreScreen()
+private fun LekkerWeertjeRoot(
+    container: AppContainer,
+    useNavigationRail: Boolean,
+    widgetLaunchRequest: WidgetLaunchRequest?,
+    onConsumeWidgetLaunch: () -> Unit
+) {
+    val weatherVm: MainWeatherViewModel = viewModel(
+        factory = simpleFactory {
+            MainWeatherViewModel(
+                appContext = container.appContext,
+                locationRepository = container.locationRepository,
+                weatherRepository = container.weatherRepository,
+                alertsRepository = container.alertsRepository,
+                preferencesStore = container.preferencesStore,
+                deviceLocationProvider = container.deviceLocationProvider
+            )
+        }
+    )
+    val modelsVm: ModelsViewModel = viewModel(
+        factory = simpleFactory {
+            ModelsViewModel(
+                locationRepository = container.locationRepository,
+                weatherRepository = container.weatherRepository
+            )
+        }
+    )
+    val radarVm: RadarViewModel = viewModel(
+        factory = simpleFactory {
+            RadarViewModel(
+                radarRepository = container.radarRepository,
+                locationRepository = container.locationRepository,
+                bufferManager = container.radarBufferManager
+            )
+        }
+    )
+    val alertsVm: AlertsViewModel = viewModel(
+        factory = simpleFactory {
+            AlertsViewModel(
+                appContext = container.appContext,
+                locationRepository = container.locationRepository,
+                weatherRepository = container.weatherRepository,
+                alertsRepository = container.alertsRepository,
+                preferencesStore = container.preferencesStore
+            )
+        }
+    )
+
+    val weatherUiState by weatherVm.uiState.collectAsStateWithLifecycle()
+    val searchState by weatherVm.searchState.collectAsStateWithLifecycle()
+    val modelsUiState by modelsVm.uiState.collectAsStateWithLifecycle()
+    val radarUiState by radarVm.uiState.collectAsStateWithLifecycle()
+    val alertsUiState by alertsVm.uiState.collectAsStateWithLifecycle()
+
+    var currentTab by rememberSaveable { mutableStateOf(AppRoutes.WEATHER) }
+    var showLocationSheet by rememberSaveable { mutableStateOf(false) }
+    var themePreview by remember { mutableStateOf(ThemePreviewOverride()) }
+    var nowInstant by remember { mutableStateOf(Instant.now()) }
+
+    // Keep solar phase live as dawn/sunset/twilight progresses
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(60_000L)
+            nowInstant = Instant.now()
+        }
+    }
+
+    // Deep-link handling when launched from any home screen weather widget
+    LaunchedEffect(widgetLaunchRequest?.requestNonce) {
+        val req = widgetLaunchRequest ?: return@LaunchedEffect
+        if (!req.locationId.isNullOrBlank()) {
+            weatherVm.selectSavedLocation(req.locationId)
+        }
+        when (req.targetTab) {
+            WidgetDeepLinks.TAB_RADAR -> currentTab = AppRoutes.RADAR
+            WidgetDeepLinks.TAB_ALERTS -> currentTab = AppRoutes.ALERTS
+            WidgetDeepLinks.TAB_WEATHER -> currentTab = AppRoutes.WEATHER
+        }
+        onConsumeWidgetLaunch()
+    }
+
+    // Return to main Weather tab on system Back before leaving app
+    BackHandler(enabled = currentTab != AppRoutes.WEATHER) {
+        currentTab = AppRoutes.WEATHER
+    }
+
+    val activeAlertCount = (weatherUiState.activeCountryAlerts?.alerts?.size ?: 0) + alertsUiState.localAlerts.size
+    val liveSolarPhase = remember(
+        weatherUiState.activeLocation.timezone,
+        weatherUiState.snapshot?.daily,
+        weatherUiState.snapshot?.current?.isDay,
+        nowInstant
+    ) {
+        val today = weatherUiState.snapshot?.daily?.firstOrNull()
+        SolarPhaseResolver.resolve(
+            timezoneId = weatherUiState.activeLocation.timezone,
+            sunriseIso = today?.sunriseIso,
+            sunsetIso = today?.sunsetIso,
+            fallbackIsDay = weatherUiState.snapshot?.current?.isDay,
+            nowInstant = nowInstant
+        )
+    }
+
+    val liveAtmosphere = remember(weatherUiState.snapshot, liveSolarPhase) {
+        val current = weatherUiState.snapshot?.current
+        if (current != null) {
+            SolarPhaseResolver.normalizeAtmosphere(
+                WeatherFormatters.wmoAtmosphere(current.weatherCode, current.isDay),
+                liveSolarPhase
+            )
+        } else {
+            WeatherAtmosphere.PARTLY_CLOUDY
+        }
+    }
+
+    val effectiveSolarPhase = themePreview.solarPhase ?: liveSolarPhase
+    val effectiveAtmosphere = SolarPhaseResolver.normalizeAtmosphere(
+        themePreview.atmosphere ?: liveAtmosphere,
+        effectiveSolarPhase
+    )
+
+    val navTabs = remember(activeAlertCount) {
+        listOf(
+            NavTabSpec(AppRoutes.WEATHER, "Weer", Icons.Filled.Home, Icons.Outlined.Home),
+            NavTabSpec(AppRoutes.RADAR, "Radar", Icons.Filled.Radar, Icons.Outlined.Radar),
+            NavTabSpec(AppRoutes.MODELS, "Modellen", Icons.Filled.BarChart, Icons.Outlined.BarChart),
+            NavTabSpec(AppRoutes.ALERTS, "Alerts", Icons.Filled.Warning, Icons.Outlined.WarningAmber, badgeCount = activeAlertCount),
+            NavTabSpec(AppRoutes.MORE, "Meer", Icons.Filled.MoreHoriz, Icons.Outlined.MoreHoriz)
+        )
+    }
+
+    LekkerWeertjeTheme(
+        themePreference = weatherUiState.preferences.themePreference,
+        solarPhase = effectiveSolarPhase,
+        atmosphere = effectiveAtmosphere,
+        isPreviewActive = themePreview.isActive,
+        reducedMotion = weatherUiState.preferences.reducedMotion
+    ) {
+        val glass = LocalGlassPalette.current
+        WeatherAtmosphereBackdrop {
+            Row(modifier = Modifier.fillMaxSize()) {
+                if (useNavigationRail) {
+                    GlassNavigationRail(
+                        tabs = navTabs,
+                        selectedId = currentTab,
+                        onSelect = { currentTab = it }
+                    )
+                }
+
+                Scaffold(
+                    containerColor = Color.Transparent,
+                    bottomBar = {
+                        if (!useNavigationRail) {
+                            GlassBottomNavigationBar(
+                                tabs = navTabs,
+                                selectedId = currentTab,
+                                onSelect = { currentTab = it }
+                            )
+                        }
+                    }
+                ) { innerPadding ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding),
+                        contentAlignment = Alignment.TopCenter
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .widthIn(max = 860.dp)
+                                .statusBarsPadding()
+                        ) {
+                            val favoriteLocations = remember(weatherUiState.savedLocations) {
+                                weatherUiState.savedLocations.filter { it.isFavorite }
+                            }
+                            PersistentAppHeader(
+                                activeLocation = weatherUiState.activeLocation,
+                                favoriteLocations = favoriteLocations,
+                                activeAlertCount = activeAlertCount,
+                                onSelectFavorite = weatherVm::selectSavedLocation,
+                                onToggleActiveFavorite = {
+                                    val loc = weatherUiState.activeLocation
+                                    weatherVm.toggleFavorite(loc.id, !loc.isFavorite)
+                                },
+                                onOpenLocationPicker = { showLocationSheet = true },
+                                onOpenAlerts = { currentTab = AppRoutes.ALERTS }
+                            )
+
+                            AnimatedVisibility(visible = themePreview.isActive) {
+                                GlassStatusBanner(
+                                    message = "Sfeer-preview: ${effectiveSolarPhase.labelNl} · ${effectiveAtmosphere.labelNl}",
+                                    icon = Icons.Outlined.AutoAwesome,
+                                    accentColor = glass.accent,
+                                    actionLabel = "Live weer",
+                                    onAction = { themePreview = ThemePreviewOverride() },
+                                    modifier = Modifier
+                                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                                        .testTag("active_theme_preview_banner")
+                                )
+                            }
+
+                            Box(modifier = Modifier.weight(1f)) {
+                                when (currentTab) {
+                                    AppRoutes.WEATHER -> WeatherHomeScreen(
+                                        uiState = weatherUiState,
+                                        localAlerts = alertsUiState.localAlerts,
+                                        onRefresh = { weatherVm.refreshActiveLocation() },
+                                        onOpenAlerts = { currentTab = AppRoutes.ALERTS },
+                                        onOpenModels = { currentTab = AppRoutes.MODELS }
+                                    )
+
+                                    AppRoutes.MODELS -> ModelsScreen(
+                                        uiState = modelsUiState,
+                                        preferences = weatherUiState.preferences,
+                                        onSelectDayOffset = modelsVm::selectDayOffset,
+                                        onSelectHour = modelsVm::selectHour,
+                                        onSelectParameter = modelsVm::selectParameter,
+                                        onToggleModel = modelsVm::toggleModel,
+                                        onRefresh = modelsVm::refresh
+                                    )
+
+                                    AppRoutes.RADAR -> RadarScreen(
+                                        uiState = radarUiState,
+                                        activeLocation = weatherUiState.activeLocation,
+                                        minutelyPrecipitation = weatherUiState.snapshot?.minutely15.orEmpty(),
+                                        preferences = weatherUiState.preferences,
+                                        bufferManager = container.radarBufferManager,
+                                        onSelectSource = radarVm::selectSource,
+                                        onSelectFrame = radarVm::selectFrame,
+                                        onTogglePlayback = radarVm::togglePlayback,
+                                        onPausePlayback = radarVm::pausePlayback,
+                                        onOpacityChange = weatherVm::setRadarOpacity,
+                                        onRefresh = { radarVm.refreshTimeline() }
+                                    )
+
+                                    AppRoutes.ALERTS -> AlertsScreen(
+                                        uiState = alertsUiState,
+                                        onSelectCountry = alertsVm::selectCountry,
+                                        onRefresh = alertsVm::refresh,
+                                        onNotificationsToggle = alertsVm::setNotificationsEnabled,
+                                        onNotificationPermissionResult = alertsVm::onNotificationPermissionResult,
+                                        onSendTestNotification = alertsVm::sendTestNotification,
+                                        onRainAlertToggle = alertsVm::setRainAlertEnabled,
+                                        onRainSensitivityChange = alertsVm::setRainSensitivity,
+                                        onThunderstormToggle = alertsVm::setThunderstormAlertEnabled,
+                                        onWindToggle = alertsVm::setWindAlertEnabled,
+                                        onWindThresholdChange = alertsVm::setWindGustThreshold,
+                                        onFrostSnowToggle = alertsVm::setFrostSnowAlertEnabled,
+                                        onHeatUvToggle = alertsVm::setHeatUvAlertEnabled,
+                                        onAirQualityToggle = alertsVm::setAirQualityAlertEnabled,
+                                        onOfficialPushToggle = alertsVm::setOfficialWarningsPushEnabled
+                                    )
+
+                                    AppRoutes.MORE -> MoreScreen(
+                                        activeLocation = weatherUiState.activeLocation,
+                                        snapshot = weatherUiState.snapshot,
+                                        savedLocations = weatherUiState.savedLocations,
+                                        activeLocationId = weatherUiState.activeLocation.id,
+                                        searchState = searchState,
+                                        preferences = weatherUiState.preferences,
+                                        themePreview = themePreview,
+                                        liveSolarPhase = liveSolarPhase,
+                                        liveAtmosphere = liveAtmosphere,
+                                        cachedLocationsCount = weatherUiState.cachedLocationsCount,
+                                        hasLocationPermission = weatherVm::hasLocationPermission,
+                                        onQueryChange = weatherVm::updateSearchQuery,
+                                        onSelectSaved = weatherVm::selectSavedLocation,
+                                        onAddAndSelect = weatherVm::addAndSelectLocation,
+                                        onAddAsFavorite = weatherVm::addFavoriteAndSelectLocation,
+                                        onToggleFavorite = weatherVm::toggleFavorite,
+                                        onDeleteSaved = weatherVm::deleteLocation,
+                                        onRequestGpsLocation = { weatherVm.useOptInDeviceLocation() },
+                                        onPermissionDenied = weatherVm::onLocationPermissionDenied,
+                                        onTemperatureUnitChange = weatherVm::setTemperatureUnit,
+                                        onWindUnitChange = weatherVm::setWindUnit,
+                                        onPrecipitationUnitChange = weatherVm::setPrecipitationUnit,
+                                        onThemeChange = weatherVm::setThemePreference,
+                                        onUpdateThemePreview = { themePreview = it },
+                                        onClearThemePreview = { themePreview = ThemePreviewOverride() },
+                                        onReducedMotionChange = weatherVm::setReducedMotion,
+                                        onClearCache = weatherVm::clearOfflineCache
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
+            }
+
+            if (showLocationSheet) {
+                LocationSearchSheet(
+                    savedLocations = weatherUiState.savedLocations,
+                    activeLocationId = weatherUiState.activeLocation.id,
+                    searchState = searchState,
+                    hasLocationPermission = weatherVm::hasLocationPermission,
+                    onQueryChange = weatherVm::updateSearchQuery,
+                    onSelectSaved = weatherVm::selectSavedLocation,
+                    onAddAndSelect = weatherVm::addAndSelectLocation,
+                    onAddAsFavorite = weatherVm::addFavoriteAndSelectLocation,
+                    onToggleFavorite = weatherVm::toggleFavorite,
+                    onDeleteSaved = weatherVm::deleteLocation,
+                    onRequestGpsLocation = {
+                        weatherVm.useOptInDeviceLocation { showLocationSheet = false }
+                    },
+                    onPermissionDenied = weatherVm::onLocationPermissionDenied,
+                    onDismiss = {
+                        weatherVm.clearSearch()
+                        showLocationSheet = false
+                    }
+                )
             }
         }
     }
 }
 
 @Composable
-private fun Header(city: String, onCity: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("🌤️", fontSize = 25.sp)
+private fun PersistentAppHeader(
+    activeLocation: SavedLocation,
+    favoriteLocations: List<SavedLocation>,
+    activeAlertCount: Int,
+    onSelectFavorite: (String) -> Unit,
+    onToggleActiveFavorite: () -> Unit,
+    onOpenLocationPicker: () -> Unit,
+    onOpenAlerts: () -> Unit
+) {
+    val glass = LocalGlassPalette.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.img_launcher_emblem_1796797255161),
+                contentDescription = "Lekker Weertje logo",
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = "Lekker Weertje?",
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                color = glass.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            GlassIconButton(
+                icon = Icons.Outlined.Search,
+                contentDescription = "Locatie zoeken",
+                onClick = onOpenLocationPicker,
+                modifier = Modifier.testTag("header_search_button")
+            )
             Spacer(Modifier.width(8.dp))
-            Text("Lekker Weertje?", fontWeight = FontWeight.Bold, fontSize = 20.sp, modifier = Modifier.weight(1f))
-            RoundIcon(Icons.Default.Search, "Zoeken")
-            Spacer(Modifier.width(7.dp))
-            RoundIcon(Icons.Default.Notifications, "Meldingen")
+            GlassIconButton(
+                icon = Icons.Outlined.Notifications,
+                contentDescription = "Weerwaarschuwingen bekijken",
+                onClick = onOpenAlerts,
+                badgeCount = activeAlertCount,
+                modifier = Modifier.testTag("header_alerts_button")
+            )
         }
-        Spacer(Modifier.height(12.dp))
-        Surface(onClick = onCity, shape = CircleShape, color = Color.White.copy(alpha = .12f), border = BorderStroke(1.dp, GlassBorder)) {
-            Row(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.LocationOn, null, tint = Accent, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(city, fontSize = 14.sp)
-                Text("  ▾", color = Muted)
-            }
-        }
-    }
-}
 
-@Composable
-private fun HomeScreen(city: String) {
-    val isBrussels = city.startsWith("Brussel")
-    val temp = if (isBrussels) 12 else 14
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("$temp°", fontSize = 82.sp, fontWeight = FontWeight.Light, lineHeight = 86.sp)
-                Text("Voelt als ${temp - 1}°", color = Muted, fontSize = 17.sp)
-                Text(if (isBrussels) "Regenachtig" else "Licht bewolkt", fontSize = 20.sp, fontWeight = FontWeight.Medium)
-                Text("H: ${temp + 1}°   L: ${temp - 5}°", color = Muted, fontSize = 14.sp)
-            }
-            Text(if (isBrussels) "🌧️" else "🌤️", fontSize = 78.sp)
-        }
-        GlassCard {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                Metric(Icons.Default.Air, "Wind", "18 km/u", "ZW")
-                ThinDivider()
-                Metric(Icons.Default.WaterDrop, "Regen", "20%", "0,2 mm")
-                ThinDivider()
-                Metric(Icons.Default.WbSunny, "UV", "3", "Matig")
-            }
-        }
-        GlassCard {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.CloudQueue, null, tint = Accent, modifier = Modifier.size(25.dp))
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("Luchtkwaliteit", fontWeight = FontWeight.SemiBold)
-                    Text("AQI 28 · Goed (demo)", color = Muted, fontSize = 12.sp)
-                }
-                Text("GOED", color = Color(0xFF7BE8A0), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-            }
-        }
-        GlassCard {
-            Text("Komende uren", fontWeight = FontWeight.Bold, fontSize = 17.sp)
-            Spacer(Modifier.height(10.dp))
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val times = listOf("Nu", "13:00", "14:00", "15:00", "16:00", "17:00", "18:00")
-                val icons = listOf("🌦️", "🌧️", "🌧️", "☁️", "🌤️", "🌤️", "☀️")
-                val rain = listOf(20, 60, 70, 40, 20, 10, 5)
-                times.forEachIndexed { i, time ->
-                    Column(Modifier.width(66.dp).clip(RoundedCornerShape(16.dp)).background(if (i == 0) Accent.copy(alpha = .20f) else Color.White.copy(alpha = .06f)).padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(time, fontSize = 11.sp, color = Muted)
-                        Text(icons[i], fontSize = 24.sp, modifier = Modifier.padding(vertical = 7.dp))
-                        Text("${temp + (i / 3)}°", fontWeight = FontWeight.Bold)
-                        Text("💧${rain[i]}%", fontSize = 10.sp, color = Muted)
+        Spacer(Modifier.height(10.dp))
+
+        // Quick one-tap Favorite Places strip + active location switcher
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .testTag("header_favorites_strip"),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // If active location is not yet favorited, show it first with a 1-tap star toggle
+            if (!activeLocation.isFavorite) {
+                Row(
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 44.dp)
+                        .liquidCrystalSurface(
+                            glass = glass,
+                            shape = CircleShape,
+                            borderColorOverride = glass.borderHighlight
+                        )
+                        .clickable(role = Role.Button, onClick = onOpenLocationPicker)
+                        .testTag("header_location_pill")
+                        .padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.LocationOn,
+                        contentDescription = null,
+                        tint = glass.accent,
+                        modifier = Modifier.size(17.dp)
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        text = activeLocation.displayTitle,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        color = glass.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .clickable(role = Role.Button, onClick = onToggleActiveFavorite)
+                            .testTag("header_star_active_location"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.StarOutline,
+                            contentDescription = "Zet ${activeLocation.name} in favorieten",
+                            tint = AlertYellow,
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
                 }
             }
-        }
-        GlassCard {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Cloud, null, tint = Accent)
-                Spacer(Modifier.width(9.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("Vandaag", fontWeight = FontWeight.Bold)
-                    Text("Later kans op een bui, daarna droger.", color = Muted, fontSize = 12.sp)
-                }
-                Text("${temp + 1}° / ${temp - 5}°", fontWeight = FontWeight.Bold)
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-    }
-}
 
-@Composable
-private fun ModelsScreen(city: String) {
-    var selectedDay by remember { mutableIntStateOf(0) }
-    val dates = listOf("Morgen", "Overmorgen", "Vrijdag")
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Weermodellen", fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Text("Modelvergelijking · $city", color = Muted, fontSize = 13.sp)
-        GlassCard {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { selectedDay = (selectedDay - 1).coerceAtLeast(0) }) { Text("‹", fontSize = 22.sp) }
-                Text("${dates[selectedDay]} · 12:00", modifier = Modifier.weight(1f), textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold)
-                TextButton(onClick = { selectedDay = (selectedDay + 1).coerceAtMost(2) }) { Text("›", fontSize = 22.sp) }
-            }
-            HorizontalDivider(color = GlassBorder)
-            Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("MODEL", color = Muted, fontSize = 10.sp)
-                Text("TEMP", color = Muted, fontSize = 10.sp)
-                Text("REGEN", color = Muted, fontSize = 10.sp)
-                Text("WIND", color = Muted, fontSize = 10.sp)
-            }
-            ModelLine("ECMWF", "14°", "0,8 mm", "18 km/u")
-            ModelLine("ICON", "13°", "2,1 mm", "21 km/u")
-            ModelLine("KNMI", "15°", "0,0 mm", "17 km/u")
-            ModelLine("GFS", "14°", "1,5 mm", "20 km/u")
-        }
-        GlassCard {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Layers, null, tint = Accent, modifier = Modifier.size(30.dp))
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("Modelindicatie", fontWeight = FontWeight.Bold)
-                    Text("14° · gemiddelde demo-data", color = Muted, fontSize = 12.sp)
+            // One-tap chips for all Favorite Places
+            favoriteLocations.forEach { fav ->
+                val isSelected = fav.id == activeLocation.id
+                Row(
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 44.dp)
+                        .liquidCrystalSurface(
+                            glass = glass,
+                            shape = CircleShape,
+                            borderColorOverride = if (isSelected) glass.accent else null
+                        )
+                        .clickable(role = Role.Button) {
+                            if (isSelected) onOpenLocationPicker() else onSelectFavorite(fav.id)
+                        }
+                        .testTag(if (isSelected) "header_location_pill" else "header_favorite_${fav.id}")
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Star,
+                        contentDescription = null,
+                        tint = AlertYellow,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        text = fav.name,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                        ),
+                        color = if (isSelected) glass.textPrimary else glass.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (isSelected) {
+                        Spacer(Modifier.width(3.dp))
+                        Icon(
+                            imageVector = Icons.Outlined.KeyboardArrowDown,
+                            contentDescription = "Beheer favorieten",
+                            tint = glass.textSecondary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             }
-            Text("Deze cijfers zijn placeholders en geen actuele modelruns.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 10.dp))
-        }
-        Spacer(Modifier.height(8.dp))
-    }
-}
 
-@Composable
-private fun ModelLine(model: String, temperature: String, rain: String, wind: String) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(model, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-        Text(temperature, modifier = Modifier.weight(.65f), fontWeight = FontWeight.Bold)
-        Text(rain, modifier = Modifier.weight(1f), fontSize = 12.sp)
-        Text(wind, modifier = Modifier.weight(1f), fontSize = 12.sp)
-    }
-    HorizontalDivider(color = Color.White.copy(alpha = .08f))
-}
-
-@Composable
-private fun PlaceholderScreen(title: String, description: String) {
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(title, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        GlassCard {
-            Text(description, fontSize = 16.sp)
-            Text("Deze functie volgt in een volgende ontwikkelstap.", color = Muted, fontSize = 13.sp)
-        }
-    }
-}
-
-@Composable
-private fun MoreScreen() {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Meer", fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        listOf("Locaties", "Weerhistorie", "Kaarten", "Instellingen", "Databronnen", "Over de app").forEach { item ->
-            GlassCard { Text(item, fontWeight = FontWeight.SemiBold); Text("Beheer en informatie", color = Muted, fontSize = 12.sp) }
-        }
-    }
-}
-
-@Composable
-private fun RowScope.Metric(icon: ImageVector, title: String, value: String, detail: String) {
-    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(icon, null, tint = Accent, modifier = Modifier.size(21.dp))
-        Text(title, color = Muted, fontSize = 11.sp)
-        Text(value, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-        Text(detail, color = Muted, fontSize = 10.sp)
-    }
-}
-
-@Composable
-private fun ThinDivider() {
-    Box(Modifier.width(1.dp).height(45.dp).background(GlassBorder))
-}
-
-@Composable
-private fun GlassCard(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.verticalGradient(listOf(Color.White.copy(alpha = .15f), Color.White.copy(alpha = .075f)))).padding(15.dp), content = content)
-}
-
-@Composable
-private fun RoundIcon(icon: ImageVector, description: String) {
-    Surface(onClick = {}, shape = CircleShape, color = Color.White.copy(alpha = .12f), border = BorderStroke(1.dp, GlassBorder), modifier = Modifier.size(40.dp)) {
-        Box(contentAlignment = Alignment.Center) { Icon(icon, description, modifier = Modifier.size(20.dp)) }
-    }
-}
-
-@Composable
-private fun GlassNavigation(current: AppTab, onTab: (AppTab) -> Unit) {
-    Surface(shape = RoundedCornerShape(25.dp), color = Color.White.copy(alpha = .10f), border = BorderStroke(1.dp, GlassBorder), modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 3.dp, vertical = 5.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-            AppTab.entries.forEach { item ->
-                val active = item == current
-                Column(Modifier.clip(RoundedCornerShape(16.dp)).background(if (active) Accent.copy(alpha = .22f) else Color.Transparent).clickable { onTab(item) }.padding(horizontal = 8.dp, vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(item.icon, null, tint = if (active) Accent else Color.White.copy(alpha = .85f), modifier = Modifier.size(20.dp))
-                    Text(item.label, fontSize = 10.sp)
-                }
+            // Quick add / manage favorite places pill
+            Row(
+                modifier = Modifier
+                    .defaultMinSize(minHeight = 44.dp)
+                    .liquidCrystalSurface(glass = glass, shape = CircleShape)
+                    .clickable(role = Role.Button, onClick = onOpenLocationPicker)
+                    .testTag("header_add_favorite_chip")
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Add,
+                    contentDescription = "Plaats toevoegen",
+                    tint = glass.accent,
+                    modifier = Modifier.size(17.dp)
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = "Plaats",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = glass.textSecondary
+                )
             }
         }
     }
+}
+
+private inline fun <reified VM : ViewModel> simpleFactory(
+    crossinline create: () -> VM
+): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
+    @Suppress("UNCHECKED_CAST")
+    override fun <T : ViewModel> create(modelClass: Class<T>): T = create() as T
 }

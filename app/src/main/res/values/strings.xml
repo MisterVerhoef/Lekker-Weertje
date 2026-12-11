@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Lekker Weertje?</string>
+    <string name="tab_weather">Weer</string>
+    <string name="tab_models">Modellen</string>
+    <string name="tab_radar">Radar</string>
+    <string name="tab_alerts">Alerts</string>
+    <string name="tab_more">Meer</string>
+    <string name="action_search_location">Locatie zoeken</string>
+    <string name="action_open_alerts">Weerwaarschuwingen bekijken</string>
+    <string name="action_refresh">Verversen</string>
+    <string name="action_retry">Opnieuw proberen</string>
+    <string name="widget_current_label">Actueel weer</string>
+    <string name="widget_current_description">Actuele temperatuur, gevoelstemperatuur, wind en actieve waarschuwingen in OLED-kristalglas (2×2 &amp; 4×1).</string>
+    <string name="widget_rain_hourly_label">Regen 2 uur &amp; Uren</string>
+    <string name="widget_rain_hourly_description">Neerslaggrafiek per kwartier voor de komende 2 uur plus uurverwachting in OLED-kristalglas (4×2).</string>
+    <string name="widget_extended_label">Uitgebreid 5-daags</string>
+    <string name="widget_extended_description">Actueel weer, regenstatus, alerts en 5-daagse verwachting in OLED-kristalglas (4×3).</string>
+    <string name="widget_configure_title">Widget instellen</string>
+</resources>

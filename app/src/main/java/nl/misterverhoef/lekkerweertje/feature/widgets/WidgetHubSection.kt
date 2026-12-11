@@ -1,0 +1,579 @@
+package nl.misterverhoef.lekkerweertje.feature.widgets
+
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.AddToHomeScreen
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.WaterDrop
+import androidx.compose.material.icons.outlined.Widgets
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import nl.misterverhoef.lekkerweertje.core.domain.SavedLocation
+import nl.misterverhoef.lekkerweertje.core.domain.UserPreferences
+import nl.misterverhoef.lekkerweertje.core.domain.WeatherFormatters
+import nl.misterverhoef.lekkerweertje.core.domain.WeatherSnapshot
+import nl.misterverhoef.lekkerweertje.core.ui.components.GlassCard
+import nl.misterverhoef.lekkerweertje.core.ui.components.GlassStatusBanner
+import nl.misterverhoef.lekkerweertje.core.ui.components.WeatherGlyph
+import nl.misterverhoef.lekkerweertje.core.ui.theme.AlertOrange
+import nl.misterverhoef.lekkerweertje.core.ui.theme.AlertYellow
+import nl.misterverhoef.lekkerweertje.core.ui.theme.LocalGlassPalette
+import nl.misterverhoef.lekkerweertje.core.ui.theme.LocalLiquidGlassScene
+import nl.misterverhoef.lekkerweertje.core.ui.theme.OledBlack
+
+/**
+ * In-app OLED Weather Widgets Hub inside Meer -> Weerwidgets.
+ * Shows live OLED previews of all 3 widgets using real weather data for the active location,
+ * one-tap home screen pinning via AppWidgetManager.requestPinAppWidget, and manual sync controls.
+ */
+@Composable
+fun WidgetHubSection(
+    activeLocation: SavedLocation,
+    snapshot: WeatherSnapshot?,
+    preferences: UserPreferences
+) {
+    val context = LocalContext.current
+    val glass = LocalGlassPalette.current
+    val scene = LocalLiquidGlassScene.current
+    val scope = rememberCoroutineScope()
+
+    var placedCount by remember { mutableIntStateOf(0) }
+    var statusMessage by remember { mutableStateOf<String?>(null) }
+    var isSyncing by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        placedCount = WidgetSyncManager.getPlacedWidgetCount(context)
+    }
+
+    val rainSummary = remember(snapshot, preferences) {
+        WidgetRainSummaryCalculator.summarize(
+            minutely15 = snapshot?.minutely15.orEmpty(),
+            hourly = snapshot?.hourly.orEmpty(),
+            prefs = preferences
+        )
+    }
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+    // Status & auto-sync overview card
+    GlassCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = Icons.Outlined.Widgets,
+                contentDescription = null,
+                tint = glass.accent,
+                modifier = Modifier.size(22.dp)
+            )
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = "OLED Liquid Crystal Widgets",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = glass.textPrimary
+                )
+                Text(
+                    text = if (placedCount > 0) {
+                        "$placedCount actieve widget(s) · ververst automatisch elke 30 min"
+                    } else {
+                        "Kies per widget een favoriete plaats of volg je actieve stad"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = glass.textSecondary
+                )
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Schedule,
+                contentDescription = null,
+                tint = glass.accent,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = "Automatische achtergrond-sync: elke 30 minuten + directe vernieuwknop op elke widget.",
+                style = MaterialTheme.typography.bodySmall,
+                color = glass.textSecondary,
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        OutlinedButton(
+            onClick = {
+                if (isSyncing) return@OutlinedButton
+                isSyncing = true
+                scope.launch {
+                    WidgetSyncManager.updateAllWidgets(context)
+                    WidgetRefreshScheduler.syncSchedule(context)
+                    placedCount = WidgetSyncManager.getPlacedWidgetCount(context)
+                    statusMessage = if (placedCount > 0) {
+                        "Alle $placedCount geplaatste widget(s) zijn bijgewerkt."
+                    } else {
+                        "Nog geen widgets geplaatst. Tik hieronder op 'Zet op startscherm'."
+                    }
+                    isSyncing = false
+                }
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 48.dp)
+                .testTag("widget_hub_sync_all_button")
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Refresh,
+                contentDescription = null,
+                tint = glass.accent,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = if (isSyncing) "Widgets bijwerken..." else "Ververs alle widgets nu",
+                color = glass.textPrimary
+            )
+        }
+    }
+
+    if (statusMessage != null) {
+        GlassStatusBanner(
+            message = statusMessage!!,
+            icon = Icons.Outlined.Widgets,
+            accentColor = glass.accent
+        )
+    }
+
+    val current = snapshot?.current
+    val tempStr = current?.let { WeatherFormatters.formatTemperature(it.temperatureC, preferences.temperatureUnit) } ?: "16°"
+    val feelsStr = current?.let { WeatherFormatters.formatTemperature(it.apparentTemperatureC, preferences.temperatureUnit) } ?: "15°"
+    val descStr = current?.let { WeatherFormatters.wmoDescriptionNl(it.weatherCode) } ?: "Half bewolkt"
+    val windStr = current?.let {
+        WidgetWeatherLoader.formatCompactWind(it.windSpeedKmh, it.windGustsKmh, it.windDirectionDeg, preferences)
+    } ?: "ZW 18 km/u"
+
+    val previewBackdrop = Brush.verticalGradient(
+        colors = listOf(scene.skyTop, scene.skyMid, scene.skyBottom)
+    )
+
+    // Widget 1: Current Weather (2x2 & 4x1)
+    WidgetPreviewOfferCard(
+        title = "Actueel weer",
+        sizeTag = "2×2 & 4×1 responsief",
+        description = "Temperatuur, gevoelstemperatuur, wind/windstoten en actieve alerts. Schakelt automatisch tussen vierkante kaart en smalle 4×1 balk.",
+        buttonTag = "pin_widget_current_button",
+        onPin = {
+            statusMessage = requestPinWidget(
+                context = context,
+                receiverClass = CurrentWeatherWidgetReceiver::class.java,
+                widgetName = "Actueel weer"
+            )
+        }
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp))
+                .background(previewBackdrop)
+                .border(1.2.dp, glass.borderHighlight, RoundedCornerShape(22.dp))
+                .padding(14.dp)
+        ) {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (activeLocation.isFavorite) {
+                        Icon(
+                            imageVector = Icons.Filled.Star,
+                            contentDescription = null,
+                            tint = AlertYellow,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                    }
+                    Text(
+                        text = activeLocation.name,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = glass.textPrimary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Icon(
+                        imageVector = Icons.Outlined.Refresh,
+                        contentDescription = null,
+                        tint = glass.textSecondary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    WeatherGlyph(
+                        weatherCode = current?.weatherCode ?: 2,
+                        isDay = current?.isDay ?: true,
+                        size = 38.dp
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = tempStr,
+                            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                            color = glass.textPrimary
+                        )
+                        Text(
+                            text = "$descStr · Voelt als $feelsStr",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = glass.textSecondary
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = windStr,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = glass.accent,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(innerGlassColor(scene.isDark))
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                )
+            }
+        }
+    }
+
+    // Widget 2: Rain 2 hours & Hourly (4x2)
+    WidgetPreviewOfferCard(
+        title = "Regen 2 uur & Uurverwachting",
+        sizeTag = "4×2",
+        description = "15-minuten neerslagbalkjes voor de komende 2 uur, slimme buiensamenvatting (tik opent Radar) en de komende 5 uur.",
+        buttonTag = "pin_widget_rain_hourly_button",
+        onPin = {
+            statusMessage = requestPinWidget(
+                context = context,
+                receiverClass = RainHourlyWidgetReceiver::class.java,
+                widgetName = "Regen 2 uur & Uren"
+            )
+        }
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp))
+                .background(previewBackdrop)
+                .border(1.2.dp, glass.borderHighlight, RoundedCornerShape(22.dp))
+                .padding(14.dp)
+        ) {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    WeatherGlyph(
+                        weatherCode = current?.weatherCode ?: 61,
+                        isDay = current?.isDay ?: true,
+                        size = 24.dp
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = "${activeLocation.name} · $tempStr",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = glass.textPrimary
+                        )
+                        Text(
+                            text = rainSummary.headlineNl,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = glass.accent
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                // Mini 8-bar 2-hour rain preview
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(innerGlassColor(scene.isDark))
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    rainSummary.bars.forEach { bar ->
+                        val heightDp = if (bar.intensityFraction <= 0f) 4.dp else (5f + bar.intensityFraction * 20f).dp
+                        val color = when {
+                            bar.intensityFraction <= 0f -> glass.borderSubtle
+                            bar.isHeavy -> AlertOrange
+                            else -> glass.accent
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(heightDp)
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(color)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    val sampleHours = snapshot?.hourly?.take(4).orEmpty()
+                    if (sampleHours.isNotEmpty()) {
+                        sampleHours.forEach { h ->
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(h.hourLabel, style = MaterialTheme.typography.labelSmall, color = glass.textSecondary)
+                                Text(
+                                    WeatherFormatters.formatTemperature(h.temperatureC, preferences.temperatureUnit),
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = glass.textPrimary
+                                )
+                            }
+                        }
+                    } else {
+                        listOf("Nu", "+1u", "+2u", "+3u").forEach { lbl ->
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(lbl, style = MaterialTheme.typography.labelSmall, color = glass.textSecondary)
+                                Text(tempStr, style = MaterialTheme.typography.labelMedium, color = glass.textPrimary)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Widget 3: Extended 5-day (4x3)
+    WidgetPreviewOfferCard(
+        title = "Uitgebreid weer & 5-daags",
+        sizeTag = "4×3",
+        description = "Compleet OLED-overzicht met actueel weer, wind, regen- of waarschuwingspil en de 5-daagse verwachting met min/max temperaturen.",
+        buttonTag = "pin_widget_extended_button",
+        onPin = {
+            statusMessage = requestPinWidget(
+                context = context,
+                receiverClass = ExtendedForecastWidgetReceiver::class.java,
+                widgetName = "Uitgebreid 5-daags"
+            )
+        }
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp))
+                .background(previewBackdrop)
+                .border(1.2.dp, glass.borderHighlight, RoundedCornerShape(22.dp))
+                .padding(14.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    WeatherGlyph(
+                        weatherCode = current?.weatherCode ?: 2,
+                        isDay = current?.isDay ?: true,
+                        size = 30.dp
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = tempStr,
+                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                        color = glass.textPrimary
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = "${activeLocation.name} · $descStr",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            color = glass.textPrimary
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Outlined.WaterDrop,
+                                contentDescription = null,
+                                tint = glass.accent,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = rainSummary.headlineNl,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = glass.accent
+                            )
+                        }
+                    }
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(innerGlassColor(scene.isDark))
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    val previewDays = snapshot?.daily?.take(4).orEmpty()
+                    if (previewDays.isNotEmpty()) {
+                        previewDays.forEachIndexed { idx, day ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = WidgetWeatherLoader.formatCompactDayNl(day.dateIso, idx),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (idx == 0) glass.textPrimary else glass.textSecondary,
+                                    modifier = Modifier.width(68.dp)
+                                )
+                                WeatherGlyph(weatherCode = day.weatherCode, isDay = true, size = 16.dp)
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = if (day.precipitationProbabilityMax >= 15) "${day.precipitationProbabilityMax}%" else "",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = glass.accent,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = "${WeatherFormatters.formatTemperature(day.tempMinC, preferences.temperatureUnit)} / ${WeatherFormatters.formatTemperature(day.tempMaxC, preferences.temperatureUnit)}",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = glass.textPrimary
+                                )
+                            }
+                        }
+                    } else {
+                        Text(
+                            text = "5-daagse verwachting laadt zodra weerdata beschikbaar is.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = glass.textSecondary
+                        )
+                    }
+                }
+            }
+        }
+    }
+    }
+}
+
+@Composable
+private fun WidgetPreviewOfferCard(
+    title: String,
+    sizeTag: String,
+    description: String,
+    buttonTag: String,
+    onPin: () -> Unit,
+    previewContent: @Composable () -> Unit
+) {
+    val glass = LocalGlassPalette.current
+    GlassCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = glass.textPrimary,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = sizeTag,
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = glass.accent,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(glass.activeChipBackground)
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = description,
+            style = MaterialTheme.typography.bodySmall,
+            color = glass.textSecondary
+        )
+        Spacer(Modifier.height(12.dp))
+        previewContent()
+        Spacer(Modifier.height(12.dp))
+        Button(
+            onClick = onPin,
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = glass.accent,
+                contentColor = if (glass.isDark) OledBlack else Color.White
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 48.dp)
+                .testTag(buttonTag)
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.AddToHomeScreen,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            Text("Zet op startscherm", fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+private fun requestPinWidget(
+    context: Context,
+    receiverClass: Class<*>,
+    widgetName: String
+): String {
+    val appWidgetManager = AppWidgetManager.getInstance(context)
+    val provider = ComponentName(context, receiverClass)
+    return if (appWidgetManager.isRequestPinAppWidgetSupported) {
+        val launched = runCatching {
+            appWidgetManager.requestPinAppWidget(provider, null, null)
+        }.getOrDefault(false)
+        if (launched) {
+            "Systeemdialoog geopend om '$widgetName' op je startscherm te zetten."
+        } else {
+            "Kon '$widgetName' niet direct pinnen. Houd je startscherm lang ingedrukt → Widgets → Lekker Weertje?."
+        }
+    } else {
+        "Je startscherm ondersteunt geen direct pinnen. Houd een lege plek op je startscherm lang ingedrukt → Widgets → Lekker Weertje?."
+    }
+}
