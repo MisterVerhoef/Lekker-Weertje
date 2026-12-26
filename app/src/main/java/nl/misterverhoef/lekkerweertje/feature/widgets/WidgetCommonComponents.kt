@@ -1,7 +1,6 @@
 package nl.misterverhoef.lekkerweertje.feature.widgets
 
 import android.content.Context
-import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
@@ -44,13 +43,13 @@ import nl.misterverhoef.lekkerweertje.core.ui.theme.StatusGreen
 import nl.misterverhoef.lekkerweertje.core.ui.theme.StatusGreenDark
 
 /**
- * Shared OLED Liquid Crystal Glass widget shell and atomic UI building blocks.
- * Uses native XML layer-list drawables (zero Bitmap Binder overhead) for instant,
- * crash- and freeze-free rendering on all Android launchers including Honor MagicOS.
+ * Shared translucent glass widget shell and atomic UI building blocks.
+ * Uses native ARGB ColorProvider fills + lightweight XML shape drawables (zero large Bitmaps
+ * across Binder IPC) for instant, freeze-free rendering on all Android launchers including Honor MagicOS.
  */
 @Composable
 internal fun OledCrystalWidgetContainer(
-    @DrawableRes backdropRes: Int,
+    surface: ResolvedWidgetSurface,
     context: Context,
     locationId: String,
     targetTab: String = WidgetDeepLinks.TAB_WEATHER,
@@ -63,15 +62,43 @@ internal fun OledCrystalWidgetContainer(
         targetTab = targetTab
     )
 
-    Box(
-        modifier = GlanceModifier
-            .fillMaxSize()
-            .cornerRadius(24.dp)
-            .background(ImageProvider(backdropRes))
-            .clickable(actionStartActivity(openIntent))
-            .padding(padding)
-    ) {
-        content()
+    val richBackdrop = surface.richBackdropDrawableRes
+    if (richBackdrop != null) {
+        Box(
+            modifier = GlanceModifier
+                .fillMaxSize()
+                .cornerRadius(24.dp)
+                .background(ImageProvider(richBackdrop))
+                .clickable(actionStartActivity(openIntent))
+                .padding(padding)
+        ) {
+            content()
+        }
+    } else {
+        Box(
+            modifier = GlanceModifier
+                .fillMaxSize()
+                .cornerRadius(24.dp)
+                .background(ColorProvider(surface.fillColor))
+                .clickable(actionStartActivity(openIntent))
+        ) {
+            val frameRes = surface.frameDrawableRes
+            if (frameRes != null) {
+                Box(
+                    modifier = GlanceModifier
+                        .fillMaxSize()
+                        .cornerRadius(24.dp)
+                        .background(ImageProvider(frameRes))
+                ) {}
+            }
+            Box(
+                modifier = GlanceModifier
+                    .fillMaxSize()
+                    .padding(padding)
+            ) {
+                content()
+            }
+        }
     }
 }
 
@@ -81,7 +108,7 @@ internal fun WidgetRefreshIconButton(
     compact: Boolean = false
 ) {
     val glass = data.scene.glassPalette
-    val pillBg = if (glass.isDark) Color.White.copy(alpha = 0.12f) else Color(0xFF0B4D7D).copy(alpha = 0.10f)
+    val pillBg = data.surface.refreshPillColor
     val tint = if (data.isRefreshing) glass.accent else glass.textSecondary
     val buttonSize = if (compact) 28.dp else 30.dp
     val iconSize = if (compact) 15.dp else 16.dp

@@ -126,6 +126,9 @@ class WidgetConfigureActivity : ComponentActivity() {
             var windOverride by remember { mutableStateOf<WindUnit?>(null) }
             var precipOverride by remember { mutableStateOf<PrecipitationUnit?>(null) }
             var intervalOverride by remember { mutableStateOf<WidgetRefreshInterval?>(null) }
+            var transparencyOverride by remember { mutableStateOf<Int?>(null) }
+            var glassStyleOverride by remember { mutableStateOf<WidgetGlassStyle?>(null) }
+            var showBorderOverride by remember { mutableStateOf<Boolean?>(null) }
             var isLoading by remember { mutableStateOf(true) }
             var isSaving by remember { mutableStateOf(false) }
             val scope = rememberCoroutineScope()
@@ -143,8 +146,20 @@ class WidgetConfigureActivity : ComponentActivity() {
                 windOverride = existing.windUnitOverride
                 precipOverride = existing.precipitationUnitOverride
                 intervalOverride = existing.refreshIntervalOverride
+                transparencyOverride = existing.transparencyPercentOverride
+                glassStyleOverride = existing.glassStyleOverride
+                showBorderOverride = existing.showBorderOverride
                 isLoading = false
             }
+
+            val isFollowingDefaultAppearance = transparencyOverride == null &&
+                glassStyleOverride == null &&
+                showBorderOverride == null
+            val effectiveAppearance = WidgetAppearance(
+                transparencyPercent = transparencyOverride ?: globalSettings.transparencyPercent,
+                glassStyle = glassStyleOverride ?: globalSettings.glassStyle,
+                showBorder = showBorderOverride ?: globalSettings.showBorder
+            )
 
             LekkerWeertjeTheme(
                 themePreference = appPreferences.themePreference,
@@ -163,6 +178,8 @@ class WidgetConfigureActivity : ComponentActivity() {
                         selectedWind = windOverride,
                         selectedPrecipitation = precipOverride,
                         selectedInterval = intervalOverride,
+                        effectiveAppearance = effectiveAppearance,
+                        isFollowingDefaultAppearance = isFollowingDefaultAppearance,
                         isLoading = isLoading,
                         isSaving = isSaving,
                         onSelectFollowActive = {
@@ -177,6 +194,32 @@ class WidgetConfigureActivity : ComponentActivity() {
                         onWindChange = { windOverride = it },
                         onPrecipitationChange = { precipOverride = it },
                         onIntervalChange = { intervalOverride = it },
+                        onToggleFollowDefaultAppearance = { followDefault ->
+                            if (followDefault) {
+                                transparencyOverride = null
+                                glassStyleOverride = null
+                                showBorderOverride = null
+                            } else {
+                                transparencyOverride = globalSettings.transparencyPercent
+                                glassStyleOverride = globalSettings.glassStyle
+                                showBorderOverride = globalSettings.showBorder
+                            }
+                        },
+                        onTransparencyChange = { pct ->
+                            transparencyOverride = pct
+                            if (glassStyleOverride == null) glassStyleOverride = globalSettings.glassStyle
+                            if (showBorderOverride == null) showBorderOverride = globalSettings.showBorder
+                        },
+                        onGlassStyleChange = { style ->
+                            glassStyleOverride = style
+                            if (transparencyOverride == null) transparencyOverride = globalSettings.transparencyPercent
+                            if (showBorderOverride == null) showBorderOverride = globalSettings.showBorder
+                        },
+                        onShowBorderChange = { show ->
+                            showBorderOverride = show
+                            if (transparencyOverride == null) transparencyOverride = globalSettings.transparencyPercent
+                            if (glassStyleOverride == null) glassStyleOverride = globalSettings.glassStyle
+                        },
                         onCancel = { finish() },
                         onConfirm = {
                             if (isSaving) return@WidgetConfigureContent
@@ -189,7 +232,10 @@ class WidgetConfigureActivity : ComponentActivity() {
                                     temperatureUnitOverride = tempOverride,
                                     windUnitOverride = windOverride,
                                     precipitationUnitOverride = precipOverride,
-                                    refreshIntervalOverride = intervalOverride
+                                    refreshIntervalOverride = intervalOverride,
+                                    transparencyPercentOverride = transparencyOverride,
+                                    glassStyleOverride = glassStyleOverride,
+                                    showBorderOverride = showBorderOverride
                                 )
 
                                 // Never block configuration exit on network I/O; sync asynchronously if cache is missing
@@ -233,6 +279,8 @@ private fun WidgetConfigureContent(
     selectedWind: WindUnit?,
     selectedPrecipitation: PrecipitationUnit?,
     selectedInterval: WidgetRefreshInterval?,
+    effectiveAppearance: WidgetAppearance,
+    isFollowingDefaultAppearance: Boolean,
     isLoading: Boolean,
     isSaving: Boolean,
     onSelectFollowActive: () -> Unit,
@@ -241,6 +289,10 @@ private fun WidgetConfigureContent(
     onWindChange: (WindUnit?) -> Unit,
     onPrecipitationChange: (PrecipitationUnit?) -> Unit,
     onIntervalChange: (WidgetRefreshInterval?) -> Unit,
+    onToggleFollowDefaultAppearance: (Boolean) -> Unit,
+    onTransparencyChange: (Int) -> Unit,
+    onGlassStyleChange: (WidgetGlassStyle) -> Unit,
+    onShowBorderChange: (Boolean) -> Unit,
     onCancel: () -> Unit,
     onConfirm: () -> Unit
 ) {
@@ -389,6 +441,34 @@ private fun WidgetConfigureContent(
                                 modifier = Modifier.testTag("widget_config_loc_${loc.id}")
                             )
                         }
+                    }
+
+                    item(key = "appearance") {
+                        Spacer(Modifier.height(4.dp))
+                        val previewLocationName = if (!followActive && !selectedLocationId.isNullOrBlank()) {
+                            savedLocations.firstOrNull { it.id == selectedLocationId }?.name ?: activeLocation.name
+                        } else {
+                            activeLocation.name
+                        }
+                        WidgetAppearanceCard(
+                            title = "Transparantie & glaseffect",
+                            subtitle = "Kies transparantie, rookglas-stijl en glasrand voor deze widget.",
+                            appearance = effectiveAppearance,
+                            previewCity = previewLocationName,
+                            previewTemp = "12°",
+                            previewSubtitle = "Droog komende 2 uur",
+                            previewWeatherCode = 2,
+                            previewIsDay = true,
+                            allowFollowDefault = true,
+                            isFollowingDefault = isFollowingDefaultAppearance,
+                            defaultSummaryLabel = "${globalSettings.transparencyPercent}% · ${globalSettings.glassStyle.labelNl}",
+                            tagPrefix = "widget_cfg",
+                            onToggleFollowDefault = onToggleFollowDefaultAppearance,
+                            onTransparencyPreviewChange = onTransparencyChange,
+                            onTransparencyCommit = onTransparencyChange,
+                            onGlassStyleChange = onGlassStyleChange,
+                            onShowBorderChange = onShowBorderChange
+                        )
                     }
 
                     item(key = "units_and_interval") {

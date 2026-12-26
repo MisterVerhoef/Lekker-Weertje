@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -37,19 +38,59 @@ enum class WidgetRefreshInterval(
 }
 
 /**
- * Default widget display units & refresh cadence configured in Meer -> Weerwidgets.
+ * Visual glass tint style for Glance home screen widgets.
+ */
+enum class WidgetGlassStyle(
+    val labelNl: String,
+    val subtitleNl: String
+) {
+    HOMESCREEN_GLASS(
+        labelNl = "Homescreen-glas",
+        subtitleNl = "Neutraal donker rookglas zoals klok- en systeemwidgets"
+    ),
+    WEATHER_GLASS(
+        labelNl = "Weersfeer",
+        subtitleNl = "Kleurt subtiel mee met het actuele weer en dagdeel"
+    )
+}
+
+/**
+ * Effective visual appearance applied to a Glance home screen widget.
+ * [transparencyPercent] ranges from 0 (fully solid OLED card) to 100 (fully clear floating text).
+ */
+data class WidgetAppearance(
+    val transparencyPercent: Int = 35,
+    val glassStyle: WidgetGlassStyle = WidgetGlassStyle.WEATHER_GLASS,
+    val showBorder: Boolean = true
+) {
+    val clampedTransparency: Int
+        get() = transparencyPercent.coerceIn(0, 100)
+
+    /**
+     * Background fill alpha derived continuously from [transparencyPercent]:
+     * 0% transparency -> 0.94 alpha, 50% -> 0.47 alpha, 100% -> 0.00 alpha.
+     */
+    val backgroundAlpha: Float
+        get() = ((100 - clampedTransparency) / 100f * 0.94f).coerceIn(0f, 0.94f)
+}
+
+/**
+ * Default widget display units, refresh cadence, and glass transparency configured in Meer -> Weerwidgets.
  * Null unit fields follow the main app's [UserPreferences].
  */
 data class WidgetGlobalSettings(
     val refreshInterval: WidgetRefreshInterval = WidgetRefreshInterval.MINUTES_30,
     val temperatureUnitOverride: TemperatureUnit? = null,
     val windUnitOverride: WindUnit? = null,
-    val precipitationUnitOverride: PrecipitationUnit? = null
+    val precipitationUnitOverride: PrecipitationUnit? = null,
+    val transparencyPercent: Int = 35,
+    val glassStyle: WidgetGlassStyle = WidgetGlassStyle.WEATHER_GLASS,
+    val showBorder: Boolean = true
 )
 
 /**
  * Per-widget instance configuration stored cleanly in DataStore keyed by [appWidgetId].
- * Null unit or interval overrides fall back to [WidgetGlobalSettings] and then app [UserPreferences].
+ * Null unit, interval, or visual overrides fall back to [WidgetGlobalSettings] and then app [UserPreferences].
  */
 data class WidgetBinding(
     val appWidgetId: Int,
@@ -59,6 +100,9 @@ data class WidgetBinding(
     val windUnitOverride: WindUnit? = null,
     val precipitationUnitOverride: PrecipitationUnit? = null,
     val refreshIntervalOverride: WidgetRefreshInterval? = null,
+    val transparencyPercentOverride: Int? = null,
+    val glassStyleOverride: WidgetGlassStyle? = null,
+    val showBorderOverride: Boolean? = null,
     val isRefreshing: Boolean = false,
     val lastSyncError: String? = null,
     val revision: Long = 0L
@@ -89,6 +133,15 @@ object WidgetSettingsResolver {
         globalSettings: WidgetGlobalSettings,
         binding: WidgetBinding? = null
     ): WidgetRefreshInterval = binding?.refreshIntervalOverride ?: globalSettings.refreshInterval
+
+    fun resolveEffectiveAppearance(
+        globalSettings: WidgetGlobalSettings,
+        binding: WidgetBinding? = null
+    ): WidgetAppearance = WidgetAppearance(
+        transparencyPercent = (binding?.transparencyPercentOverride ?: globalSettings.transparencyPercent).coerceIn(0, 100),
+        glassStyle = binding?.glassStyleOverride ?: globalSettings.glassStyle,
+        showBorder = binding?.showBorderOverride ?: globalSettings.showBorder
+    )
 
     /**
      * Computes the periodic WorkManager interval in minutes across all placed widgets.
@@ -124,6 +177,9 @@ class WidgetConfigStore(private val context: Context) {
         val TEMP_UNIT = stringPreferencesKey("global_widget_temp_unit")
         val WIND_UNIT = stringPreferencesKey("global_widget_wind_unit")
         val PRECIP_UNIT = stringPreferencesKey("global_widget_precip_unit")
+        val TRANSPARENCY_PERCENT = intPreferencesKey("global_widget_transparency_pct")
+        val GLASS_STYLE = stringPreferencesKey("global_widget_glass_style")
+        val SHOW_BORDER = booleanPreferencesKey("global_widget_show_border")
         val SCHEDULED_INTERVAL_MINUTES = longPreferencesKey("global_widget_scheduled_interval_min")
     }
 
@@ -133,6 +189,9 @@ class WidgetConfigStore(private val context: Context) {
     private fun windUnitKey(id: Int) = stringPreferencesKey("w_${id}_wind_unit")
     private fun precipUnitKey(id: Int) = stringPreferencesKey("w_${id}_precip_unit")
     private fun refreshIntervalKey(id: Int) = stringPreferencesKey("w_${id}_refresh_interval")
+    private fun transparencyKey(id: Int) = intPreferencesKey("w_${id}_transparency_pct")
+    private fun glassStyleKey(id: Int) = stringPreferencesKey("w_${id}_glass_style")
+    private fun showBorderKey(id: Int) = booleanPreferencesKey("w_${id}_show_border")
     private fun refreshingKey(id: Int) = booleanPreferencesKey("w_${id}_refreshing")
     private fun errorKey(id: Int) = stringPreferencesKey("w_${id}_error")
     private fun revisionKey(id: Int) = longPreferencesKey("w_${id}_rev")
@@ -164,6 +223,9 @@ class WidgetConfigStore(private val context: Context) {
             } else {
                 prefs.remove(GlobalKeys.PRECIP_UNIT)
             }
+            prefs[GlobalKeys.TRANSPARENCY_PERCENT] = settings.transparencyPercent.coerceIn(0, 100)
+            prefs[GlobalKeys.GLASS_STYLE] = settings.glassStyle.name
+            prefs[GlobalKeys.SHOW_BORDER] = settings.showBorder
         }
     }
 
@@ -189,7 +251,10 @@ class WidgetConfigStore(private val context: Context) {
         temperatureUnitOverride: TemperatureUnit?,
         windUnitOverride: WindUnit?,
         precipitationUnitOverride: PrecipitationUnit?,
-        refreshIntervalOverride: WidgetRefreshInterval?
+        refreshIntervalOverride: WidgetRefreshInterval?,
+        transparencyPercentOverride: Int? = null,
+        glassStyleOverride: WidgetGlassStyle? = null,
+        showBorderOverride: Boolean? = null
     ) {
         context.widgetConfigDataStore.edit { prefs ->
             prefs[followKey(appWidgetId)] = followActiveLocation
@@ -219,6 +284,21 @@ class WidgetConfigStore(private val context: Context) {
             } else {
                 prefs.remove(refreshIntervalKey(appWidgetId))
             }
+            if (transparencyPercentOverride != null) {
+                prefs[transparencyKey(appWidgetId)] = transparencyPercentOverride.coerceIn(0, 100)
+            } else {
+                prefs.remove(transparencyKey(appWidgetId))
+            }
+            if (glassStyleOverride != null) {
+                prefs[glassStyleKey(appWidgetId)] = glassStyleOverride.name
+            } else {
+                prefs.remove(glassStyleKey(appWidgetId))
+            }
+            if (showBorderOverride != null) {
+                prefs[showBorderKey(appWidgetId)] = showBorderOverride
+            } else {
+                prefs.remove(showBorderKey(appWidgetId))
+            }
 
             prefs.remove(errorKey(appWidgetId))
             prefs[revisionKey(appWidgetId)] = (prefs[revisionKey(appWidgetId)] ?: 0L) + 1L
@@ -238,7 +318,10 @@ class WidgetConfigStore(private val context: Context) {
             temperatureUnitOverride = existing.temperatureUnitOverride,
             windUnitOverride = existing.windUnitOverride,
             precipitationUnitOverride = existing.precipitationUnitOverride,
-            refreshIntervalOverride = existing.refreshIntervalOverride
+            refreshIntervalOverride = existing.refreshIntervalOverride,
+            transparencyPercentOverride = existing.transparencyPercentOverride,
+            glassStyleOverride = existing.glassStyleOverride,
+            showBorderOverride = existing.showBorderOverride
         )
     }
 
@@ -278,6 +361,9 @@ class WidgetConfigStore(private val context: Context) {
                 prefs.remove(windUnitKey(id))
                 prefs.remove(precipUnitKey(id))
                 prefs.remove(refreshIntervalKey(id))
+                prefs.remove(transparencyKey(id))
+                prefs.remove(glassStyleKey(id))
+                prefs.remove(showBorderKey(id))
                 prefs.remove(refreshingKey(id))
                 prefs.remove(errorKey(id))
                 prefs.remove(revisionKey(id))
@@ -300,11 +386,19 @@ class WidgetConfigStore(private val context: Context) {
             ?.let { runCatching { WindUnit.valueOf(it) }.getOrNull() }
         val precip = prefs[GlobalKeys.PRECIP_UNIT]
             ?.let { runCatching { PrecipitationUnit.valueOf(it) }.getOrNull() }
+        val transparency = (prefs[GlobalKeys.TRANSPARENCY_PERCENT] ?: 35).coerceIn(0, 100)
+        val glassStyle = prefs[GlobalKeys.GLASS_STYLE]
+            ?.let { runCatching { WidgetGlassStyle.valueOf(it) }.getOrNull() }
+            ?: WidgetGlassStyle.WEATHER_GLASS
+        val showBorder = prefs[GlobalKeys.SHOW_BORDER] ?: true
         return WidgetGlobalSettings(
             refreshInterval = interval,
             temperatureUnitOverride = temp,
             windUnitOverride = wind,
-            precipitationUnitOverride = precip
+            precipitationUnitOverride = precip,
+            transparencyPercent = transparency,
+            glassStyle = glassStyle,
+            showBorder = showBorder
         )
     }
 
@@ -319,6 +413,10 @@ class WidgetConfigStore(private val context: Context) {
             ?.let { runCatching { PrecipitationUnit.valueOf(it) }.getOrNull() }
         val interval = prefs[refreshIntervalKey(appWidgetId)]
             ?.let { runCatching { WidgetRefreshInterval.valueOf(it) }.getOrNull() }
+        val transparency = prefs[transparencyKey(appWidgetId)]?.coerceIn(0, 100)
+        val glassStyle = prefs[glassStyleKey(appWidgetId)]
+            ?.let { runCatching { WidgetGlassStyle.valueOf(it) }.getOrNull() }
+        val showBorder = prefs[showBorderKey(appWidgetId)]
         return WidgetBinding(
             appWidgetId = appWidgetId,
             followActiveLocation = follow,
@@ -327,6 +425,9 @@ class WidgetConfigStore(private val context: Context) {
             windUnitOverride = wind,
             precipitationUnitOverride = precip,
             refreshIntervalOverride = interval,
+            transparencyPercentOverride = transparency,
+            glassStyleOverride = glassStyle,
+            showBorderOverride = showBorder,
             isRefreshing = prefs[refreshingKey(appWidgetId)] ?: false,
             lastSyncError = prefs[errorKey(appWidgetId)],
             revision = prefs[revisionKey(appWidgetId)] ?: 0L

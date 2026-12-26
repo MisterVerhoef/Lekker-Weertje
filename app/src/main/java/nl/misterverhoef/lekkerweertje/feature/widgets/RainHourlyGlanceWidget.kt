@@ -58,11 +58,10 @@ class RainHourlyGlanceWidget : GlanceAppWidget() {
         }.getOrDefault(AppWidgetManager.INVALID_APPWIDGET_ID)
 
         val data = WidgetWeatherLoader.loadForWidget(context, appWidgetId)
-        val backdropRes = WidgetOledBackdropRenderer.resolveBackdropDrawable(data.scene)
 
         provideContent {
             OledCrystalWidgetContainer(
-                backdropRes = backdropRes,
+                surface = data.surface,
                 context = context,
                 locationId = data.location.id,
                 targetTab = WidgetDeepLinks.TAB_WEATHER,
@@ -156,7 +155,7 @@ private fun RainHourlyContent(
             modifier = GlanceModifier
                 .fillMaxWidth()
                 .cornerRadius(14.dp)
-                .background(ColorProvider(innerGlassColor(data.scene.isDark)))
+                .background(ColorProvider(data.surface.innerCardColor))
                 .clickable(actionStartActivity(openRadarIntent))
                 .padding(horizontal = 8.dp, vertical = 6.dp)
         ) {

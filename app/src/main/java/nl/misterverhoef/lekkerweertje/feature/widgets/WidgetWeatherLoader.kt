@@ -77,6 +77,8 @@ data class WidgetWeatherData(
     val isFollowingActive: Boolean,
     val snapshot: WeatherSnapshot?,
     val scene: OledLiquidGlassScene,
+    val appearance: WidgetAppearance,
+    val surface: ResolvedWidgetSurface,
     val preferences: UserPreferences,
     val topAlert: WidgetAlertBadge?,
     val rainSummary: WidgetRainSummary,
@@ -235,6 +237,7 @@ object WidgetWeatherLoader {
         val appPrefs = container.preferencesStore.preferencesFlow.first()
         val userPrefs = WidgetSettingsResolver.resolveEffectivePreferences(appPrefs, globalSettings, binding)
         val effectiveInterval = WidgetSettingsResolver.resolveEffectiveInterval(globalSettings, binding)
+        val effectiveAppearance = WidgetSettingsResolver.resolveEffectiveAppearance(globalSettings, binding)
         val alertPrefs = container.preferencesStore.alertPreferencesFlow.first()
 
         val resolvedLocation = resolveBoundLocation(
@@ -270,6 +273,7 @@ object WidgetWeatherLoader {
             solarPhase = solarPhase,
             rawAtmosphere = rawAtmosphere
         )
+        val surface = WidgetOledBackdropRenderer.resolveSurface(scene, effectiveAppearance)
 
         val localAlerts = if (snapshot != null) {
             LocalWeatherAlertEvaluator.evaluate(
@@ -323,6 +327,8 @@ object WidgetWeatherLoader {
             isFollowingActive = binding.followActiveLocation,
             snapshot = snapshot,
             scene = scene,
+            appearance = effectiveAppearance,
+            surface = surface,
             preferences = userPrefs,
             topAlert = topAlert,
             rainSummary = rainSummary,

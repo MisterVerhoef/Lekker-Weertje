@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -85,6 +86,11 @@ fun WidgetHubSection(
     var placedBindings by remember { mutableStateOf<Map<Int, WidgetBinding>>(emptyMap()) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var isSyncing by remember { mutableStateOf(false) }
+    var liveTransparencyPercent by remember { mutableIntStateOf(globalSettings.transparencyPercent) }
+
+    LaunchedEffect(globalSettings.transparencyPercent) {
+        liveTransparencyPercent = globalSettings.transparencyPercent
+    }
 
     LaunchedEffect(Unit) {
         val placed = WidgetSyncManager.getPlacedWidgetsInfo(context)
@@ -94,6 +100,21 @@ fun WidgetHubSection(
 
     val effectiveWidgetPrefs = remember(preferences, globalSettings) {
         WidgetSettingsResolver.resolveEffectivePreferences(preferences, globalSettings)
+    }
+
+    val liveAppearance = remember(
+        liveTransparencyPercent,
+        globalSettings.glassStyle,
+        globalSettings.showBorder
+    ) {
+        WidgetAppearance(
+            transparencyPercent = liveTransparencyPercent,
+            glassStyle = globalSettings.glassStyle,
+            showBorder = globalSettings.showBorder
+        )
+    }
+    val liveSurface = remember(scene, liveAppearance) {
+        WidgetOledBackdropRenderer.resolveSurface(scene, liveAppearance)
     }
 
     val rainSummary = remember(snapshot, effectiveWidgetPrefs) {
@@ -209,6 +230,53 @@ fun WidgetHubSection(
         }
     }
 
+    val current = snapshot?.current
+    val tempStr = current?.let { WeatherFormatters.formatTemperature(it.temperatureC, effectiveWidgetPrefs.temperatureUnit) } ?: "16°"
+    val feelsStr = current?.let { WeatherFormatters.formatTemperature(it.apparentTemperatureC, effectiveWidgetPrefs.temperatureUnit) } ?: "15°"
+    val descStr = current?.let { WeatherFormatters.wmoDescriptionNl(it.weatherCode) } ?: "Half bewolkt"
+    val windStr = current?.let {
+        WidgetWeatherLoader.formatCompactWind(it.windSpeedKmh, it.windGustsKmh, it.windDirectionDeg, effectiveWidgetPrefs)
+    } ?: "ZW 18 km/u"
+
+    // Widget glass transparency, style & border settings with live homescreen preview
+    WidgetAppearanceCard(
+        title = "Transparantie & glaseffect",
+        subtitle = "Stem je weerwidgets af op je startscherm, klokwidget en dock.",
+        appearance = liveAppearance,
+        previewCity = activeLocation.name,
+        previewTemp = tempStr,
+        previewSubtitle = rainSummary.headlineNl,
+        previewWeatherCode = current?.weatherCode ?: 2,
+        previewIsDay = current?.isDay ?: true,
+        allowFollowDefault = false,
+        isFollowingDefault = false,
+        defaultSummaryLabel = null,
+        tagPrefix = "widget_hub",
+        onToggleFollowDefault = {},
+        onTransparencyPreviewChange = { pct ->
+            liveTransparencyPercent = pct
+        },
+        onTransparencyCommit = { pct ->
+            liveTransparencyPercent = pct
+            updateGlobalWidgetSettings(
+                globalSettings.copy(transparencyPercent = pct),
+                "Widget-transparantie ingesteld op $pct%."
+            )
+        },
+        onGlassStyleChange = { style ->
+            updateGlobalWidgetSettings(
+                globalSettings.copy(glassStyle = style),
+                "Widgetstijl ingesteld op ${style.labelNl}."
+            )
+        },
+        onShowBorderChange = { showBorder ->
+            updateGlobalWidgetSettings(
+                globalSettings.copy(showBorder = showBorder),
+                if (showBorder) "Glasrand op widgets ingeschakeld." else "Glasrand op widgets uitgeschakeld."
+            )
+        }
+    )
+
     // Widget display units & background refresh interval settings
     WidgetUnitsAndIntervalCard(
         title = "Widget-instellingen",
@@ -258,7 +326,7 @@ fun WidgetHubSection(
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "Tik op een widget om locatie, eenheden of update-interval afzonderlijk aan te passen.",
+                text = "Tik op een widget om locatie, transparantie, eenheden of update-interval afzonderlijk aan te passen.",
                 style = MaterialTheme.typography.bodySmall,
                 color = glass.textSecondary
             )
@@ -268,12 +336,13 @@ fun WidgetHubSection(
                     val binding = placedBindings[info.appWidgetId]
                     val effPrefs = WidgetSettingsResolver.resolveEffectivePreferences(preferences, globalSettings, binding)
                     val effInterval = WidgetSettingsResolver.resolveEffectiveInterval(globalSettings, binding)
+                    val effAppearance = WidgetSettingsResolver.resolveEffectiveAppearance(globalSettings, binding)
                     val locLabel = if (binding == null || binding.followActiveLocation) {
                         "Actieve stad"
                     } else {
                         "Vaste locatie"
                     }
-                    val summary = "$locLabel · ${effPrefs.temperatureUnit.symbol}, ${effPrefs.windUnit.symbol}, ${effPrefs.precipitationUnit.symbol} · ${effInterval.shortLabelNl}"
+                    val summary = "$locLabel · ${effAppearance.clampedTransparency}% transparant · ${effPrefs.temperatureUnit.symbol} · ${effInterval.shortLabelNl}"
                     PlacedWidgetConfigureRow(
                         typeLabel = info.typeLabelNl,
                         summaryLine = summary,
@@ -298,18 +367,6 @@ fun WidgetHubSection(
         )
     }
 
-    val current = snapshot?.current
-    val tempStr = current?.let { WeatherFormatters.formatTemperature(it.temperatureC, effectiveWidgetPrefs.temperatureUnit) } ?: "16°"
-    val feelsStr = current?.let { WeatherFormatters.formatTemperature(it.apparentTemperatureC, effectiveWidgetPrefs.temperatureUnit) } ?: "15°"
-    val descStr = current?.let { WeatherFormatters.wmoDescriptionNl(it.weatherCode) } ?: "Half bewolkt"
-    val windStr = current?.let {
-        WidgetWeatherLoader.formatCompactWind(it.windSpeedKmh, it.windGustsKmh, it.windDirectionDeg, effectiveWidgetPrefs)
-    } ?: "ZW 18 km/u"
-
-    val previewBackdrop = Brush.verticalGradient(
-        colors = listOf(scene.skyTop, scene.skyMid, scene.skyBottom)
-    )
-
     // Widget 1: Current Weather (2x2 & 4x1)
     WidgetPreviewOfferCard(
         title = "Actueel weer",
@@ -324,13 +381,10 @@ fun WidgetHubSection(
             )
         }
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(22.dp))
-                .background(previewBackdrop)
-                .border(1.2.dp, glass.borderHighlight, RoundedCornerShape(22.dp))
-                .padding(14.dp)
+        WidgetWallpaperPreviewStage(
+            scene = scene,
+            appearance = liveAppearance,
+            surface = liveSurface
         ) {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -384,7 +438,7 @@ fun WidgetHubSection(
                     color = glass.accent,
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
-                        .background(innerGlassColor(scene.isDark))
+                        .background(liveSurface.innerCardColor)
                         .padding(horizontal = 10.dp, vertical = 4.dp)
                 )
             }
@@ -405,13 +459,10 @@ fun WidgetHubSection(
             )
         }
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(22.dp))
-                .background(previewBackdrop)
-                .border(1.2.dp, glass.borderHighlight, RoundedCornerShape(22.dp))
-                .padding(14.dp)
+        WidgetWallpaperPreviewStage(
+            scene = scene,
+            appearance = liveAppearance,
+            surface = liveSurface
         ) {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -440,7 +491,7 @@ fun WidgetHubSection(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(innerGlassColor(scene.isDark))
+                        .background(liveSurface.innerCardColor)
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                     verticalAlignment = Alignment.Bottom
@@ -505,13 +556,10 @@ fun WidgetHubSection(
             )
         }
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(22.dp))
-                .background(previewBackdrop)
-                .border(1.2.dp, glass.borderHighlight, RoundedCornerShape(22.dp))
-                .padding(14.dp)
+        WidgetWallpaperPreviewStage(
+            scene = scene,
+            appearance = liveAppearance,
+            surface = liveSurface
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -554,7 +602,7 @@ fun WidgetHubSection(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
-                        .background(innerGlassColor(scene.isDark))
+                        .background(liveSurface.innerCardColor)
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {

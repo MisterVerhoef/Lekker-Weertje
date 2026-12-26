@@ -60,13 +60,12 @@ class CurrentWeatherGlanceWidget : GlanceAppWidget() {
         }.getOrDefault(AppWidgetManager.INVALID_APPWIDGET_ID)
 
         val data = WidgetWeatherLoader.loadForWidget(context, appWidgetId)
-        val backdropRes = WidgetOledBackdropRenderer.resolveBackdropDrawable(data.scene)
 
         provideContent {
             val size = LocalSize.current
             val isWideStrip = size.width >= 210.dp && size.height < 105.dp
             OledCrystalWidgetContainer(
-                backdropRes = backdropRes,
+                surface = data.surface,
                 context = context,
                 locationId = data.location.id,
                 targetTab = WidgetDeepLinks.TAB_WEATHER,
@@ -302,7 +301,7 @@ private fun CurrentWeatherSquareContent(
                 modifier = GlanceModifier
                     .fillMaxWidth()
                     .cornerRadius(12.dp)
-                    .background(ColorProvider(innerGlassColor(data.scene.isDark)))
+                    .background(ColorProvider(data.surface.innerCardColor))
                     .padding(horizontal = 8.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
