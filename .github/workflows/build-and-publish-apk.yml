@@ -30,21 +30,55 @@ jobs:
       version_code: ${{ steps.meta.outputs.version_code }}
       apk_name: ${{ steps.meta.outputs.apk_name }}
       tag_name: ${{ steps.meta.outputs.tag_name }}
+      pages_ready: ${{ steps.pages.outputs.pages_ready }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up JDK 17
+      - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
-      - name: Setup Gradle
+      - name: Accept Android SDK licenses
+        run: |
+          SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          if [[ -n "$SDK_ROOT" && -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]]; then
+            yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          fi
+
+      - name: Setup Gradle 9.3.1
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
 
-      - name: Ensure gradlew is executable
-        run: chmod +x ./gradlew
+      - name: Resolve Gradle command (wrapper or system Gradle fallback)
+        id: gradle_cmd
+        run: |
+          if [[ -f ./gradlew && -f gradle/wrapper/gradle-wrapper.jar ]]; then
+            chmod +x ./gradlew
+            echo "cmd=./gradlew" >> "$GITHUB_OUTPUT"
+            echo "Using repository Gradle Wrapper (./gradlew)"
+          else
+            echo "cmd=gradle" >> "$GITHUB_OUTPUT"
+            echo "Gradle Wrapper files not found in repo — using setup-gradle (gradle 9.3.1)"
+          fi
+
+      - name: Prepare .env for BuildConfig
+        env:
+          KNMI_EDR_API_KEY: ${{ secrets.KNMI_EDR_API_KEY }}
+          KNMI_WMS_API_KEY: ${{ secrets.KNMI_WMS_API_KEY }}
+        run: |
+          {
+            echo "GITHUB_UPDATE_REPO=${GITHUB_REPOSITORY}"
+            if [[ -n "${KNMI_EDR_API_KEY}" ]]; then
+              echo "KNMI_EDR_API_KEY=${KNMI_EDR_API_KEY}"
+            fi
+            if [[ -n "${KNMI_WMS_API_KEY}" ]]; then
+              echo "KNMI_WMS_API_KEY=${KNMI_WMS_API_KEY}"
+            fi
+          } > .env
 
       - name: Extract app version metadata from Gradle
         id: meta
@@ -68,7 +102,7 @@ jobs:
           echo "Detected Lekker Weertje? v${VERSION_NAME} (versionCode=${VERSION_CODE}, build=#${BUILD_NUM}, tag=${TAG_NAME})"
 
       - name: Run unit tests
-        run: ./gradlew :app:testDebugUnitTest --stacktrace
+        run: ${{ steps.gradle_cmd.outputs.cmd }} :app:testDebugUnitTest --stacktrace
 
       - name: Build Android APK
         id: build_apk
@@ -81,8 +115,8 @@ jobs:
           mkdir -p dist
           if [[ -n "$SIGNING_KEYSTORE_BASE64" && -n "$SIGNING_KEY_ALIAS" && -n "$SIGNING_STORE_PASSWORD" && -n "$SIGNING_KEY_PASSWORD" ]]; then
             echo "Building release APK and signing with configured GitHub Secrets..."
-            ./gradlew :app:assembleRelease --stacktrace
-            echo "$SIGNING_KEYSTORE_BASE64" | base64 --decode > release-signing.keystore
+            ${{ steps.gradle_cmd.outputs.cmd }} :app:assembleRelease --stacktrace
+            printf '%s' "$SIGNING_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > release-signing.keystore
             BUILD_TOOLS_DIR=$(ls -d "${ANDROID_SDK_ROOT:-$ANDROID_HOME}"/build-tools/* | sort -V | tail -n1)
             UNSIGNED_APK=$(find app/build/outputs/apk/release -name '*.apk' | head -n1)
             "${BUILD_TOOLS_DIR}/zipalign" -v -p 4 "$UNSIGNED_APK" dist/aligned.apk
@@ -97,7 +131,7 @@ jobs:
             echo "build_type=Release (ondertekend)" >> "$GITHUB_OUTPUT"
           else
             echo "No release signing secrets configured — building installable debug APK..."
-            ./gradlew :app:assembleDebug --stacktrace
+            ${{ steps.gradle_cmd.outputs.cmd }} :app:assembleDebug --stacktrace
             BUILT_APK=$(find app/build/outputs/apk/debug -name '*.apk' | head -n1)
             cp "$BUILT_APK" "dist/${{ steps.meta.outputs.apk_name }}"
             echo "build_type=Debug APK" >> "$GITHUB_OUTPUT"
@@ -107,6 +141,13 @@ jobs:
           SIZE_MB=$(awk "BEGIN {printf \"%.1f\", ${SIZE_BYTES}/1048576}")
           echo "sha256=${SHA256}" >> "$GITHUB_OUTPUT"
           echo "size_mb=${SIZE_MB}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload APK as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lekker-weertje-v${{ steps.meta.outputs.version_name }}-b${{ steps.meta.outputs.build_number }}
+          path: dist/${{ steps.meta.outputs.apk_name }}
+          if-no-files-found: error
 
       - name: Publish GitHub Release with APK
         uses: softprops/action-gh-release@v2
@@ -125,10 +166,30 @@ jobs:
           files: dist/${{ steps.meta.outputs.apk_name }}
 
       - name: Configure GitHub Pages
-        id: pages
+        id: configure_pages
+        continue-on-error: true
         uses: actions/configure-pages@v5
 
+      - name: Check GitHub Pages availability
+        id: pages
+        run: |
+          if [[ "${{ steps.configure_pages.outcome }}" == "success" ]]; then
+            echo "pages_ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "pages_ready=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "### GitHub Pages staat nog niet ingeschakeld"
+              echo ""
+              echo "De APK is succesvol gebouwd en gepubliceerd bij **GitHub Releases** en als workflow-artifact."
+              echo "Om ook automatisch de downloadpagina + \`version.json\` op GitHub Pages te publiceren:"
+              echo "1. Open **Settings → Pages** in deze repository."
+              echo "2. Zet **Build and deployment → Source** op **GitHub Actions**."
+              echo "3. Draai deze workflow opnieuw."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Generate versioned GitHub Pages site and version.json
+        if: steps.pages.outputs.pages_ready == 'true'
         env:
           VERSION_NAME: ${{ steps.meta.outputs.version_name }}
           VERSION_CODE: ${{ steps.meta.outputs.version_code }}
@@ -139,8 +200,8 @@ jobs:
           BUILD_TYPE: ${{ steps.build_apk.outputs.build_type }}
           SHA256: ${{ steps.build_apk.outputs.sha256 }}
           SIZE_MB: ${{ steps.build_apk.outputs.size_mb }}
-          PAGE_URL: ${{ steps.pages.outputs.base_url }}
-          RELEASE_NOTES: ${{ github.event.inputs.release_notes || 'Nieuwste Android APK-build met radar, pollen, zonboog, stille uren en ochtendbriefing.' }}
+          PAGE_URL: ${{ steps.configure_pages.outputs.base_url }}
+          RELEASE_NOTES: ${{ github.event.inputs.release_notes || 'Nieuwste Android APK-build met radar, pollen, zonboog, transparante widgets, stille uren en ochtendbriefing.' }}
         run: |
           mkdir -p _site
           cp "dist/${APK_NAME}" "_site/${APK_NAME}"
@@ -151,11 +212,13 @@ jobs:
             REPO=$(echo "${GITHUB_REPOSITORY}" | cut -d'/' -f2)
             BASE_URL="https://${OWNER}.github.io/${REPO}"
           fi
-          APK_URL="${BASE_URL}/${APK_NAME}"
           RELEASE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG_NAME}"
 
           python3 - <<'PYEOF'
           import json, os
+
+          owner, repo = os.environ["GITHUB_REPOSITORY"].split("/", 1)
+          base_url = os.environ.get("PAGE_URL", "").rstrip("/") or f"https://{owner}.github.io/{repo}"
 
           manifest = {
               "appName": "Lekker Weertje?",
@@ -166,9 +229,9 @@ jobs:
               "releaseDate": os.environ["RELEASE_DATE"],
               "buildType": os.environ["BUILD_TYPE"],
               "apkFileName": os.environ["APK_NAME"],
-              "apkUrl": f"{os.environ['PAGE_URL'].rstrip('/') or 'https://' + os.environ['GITHUB_REPOSITORY'].split('/')[0] + '.github.io/' + os.environ['GITHUB_REPOSITORY'].split('/')[1]}/{os.environ['APK_NAME']}",
+              "apkUrl": f"{base_url}/{os.environ['APK_NAME']}",
               "releaseUrl": f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/tag/{os.environ['TAG_NAME']}",
-              "pageUrl": (os.environ["PAGE_URL"].rstrip("/") or f"https://{os.environ['GITHUB_REPOSITORY'].split('/')[0]}.github.io/{os.environ['GITHUB_REPOSITORY'].split('/')[1]}") + "/",
+              "pageUrl": f"{base_url}/",
               "sha256": os.environ["SHA256"],
               "apkSizeMb": os.environ["SIZE_MB"],
               "releaseNotes": os.environ["RELEASE_NOTES"]
@@ -302,12 +365,14 @@ jobs:
           HTMLEOF
 
       - name: Upload GitHub Pages artifact
+        if: steps.pages.outputs.pages_ready == 'true'
         uses: actions/upload-pages-artifact@v3
         with:
           path: _site
 
   deploy-pages:
     needs: build-and-release
+    if: needs.build-and-release.outputs.pages_ready == 'true'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
