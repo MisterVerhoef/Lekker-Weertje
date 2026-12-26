@@ -223,6 +223,102 @@ class WeatherDomainTest {
     }
 
     @Test
+    fun seasonalThemeResolverMapsDutchHolidaysAndSeasons() {
+        val resolver = nl.misterverhoef.lekkerweertje.core.domain.SeasonalThemeResolver
+        assertEquals(
+            nl.misterverhoef.lekkerweertje.core.domain.SeasonalEffect.SUMMER,
+            resolver.resolve(java.time.LocalDate.of(2026, 7, 20))
+        )
+        assertEquals(
+            nl.misterverhoef.lekkerweertje.core.domain.SeasonalEffect.AUTUMN,
+            resolver.resolve(java.time.LocalDate.of(2026, 10, 18))
+        )
+        assertEquals(
+            nl.misterverhoef.lekkerweertje.core.domain.SeasonalEffect.SINTERKLAAS,
+            resolver.resolve(java.time.LocalDate.of(2026, 12, 5))
+        )
+        assertEquals(
+            nl.misterverhoef.lekkerweertje.core.domain.SeasonalEffect.CHRISTMAS,
+            resolver.resolve(java.time.LocalDate.of(2026, 12, 11))
+        )
+        assertEquals(
+            nl.misterverhoef.lekkerweertje.core.domain.SeasonalEffect.NEW_YEAR,
+            resolver.resolve(java.time.LocalDate.of(2026, 12, 31))
+        )
+        assertEquals(
+            nl.misterverhoef.lekkerweertje.core.domain.SeasonalEffect.WINTER,
+            resolver.resolve(java.time.LocalDate.of(2026, 2, 10))
+        )
+        assertEquals(
+            nl.misterverhoef.lekkerweertje.core.domain.SeasonalEffect.SPRING,
+            resolver.resolve(java.time.LocalDate.of(2026, 4, 10))
+        )
+        assertEquals(
+            nl.misterverhoef.lekkerweertje.core.domain.SeasonalEffect.KONINGSDAG,
+            resolver.resolve(java.time.LocalDate.of(2026, 4, 27))
+        )
+    }
+
+    @Test
+    fun officialAlertLocationMatcherFiltersToActiveProvinceOnly() {
+        val heukelum = nl.misterverhoef.lekkerweertje.core.domain.SavedLocation(
+            id = "nl_heukelum",
+            name = "Heukelum",
+            adminRegion = "Gelderland",
+            countryName = "Nederland",
+            countryCode = "NL",
+            latitude = 51.8736,
+            longitude = 5.0786
+        )
+        val amsterdamEnglishAdmin = nl.misterverhoef.lekkerweertje.core.domain.SavedLocation(
+            id = "nl_amsterdam",
+            name = "Amsterdam",
+            adminRegion = "North Holland",
+            countryName = "Nederland",
+            countryCode = "NL",
+            latitude = 52.3676,
+            longitude = 4.9041
+        )
+
+        fun alertFor(area: String) = nl.misterverhoef.lekkerweertje.core.domain.WeatherAlert(
+            id = "a_$area",
+            countryCode = "NL",
+            title = "Code Geel - $area",
+            eventType = "Windstoten",
+            severity = nl.misterverhoef.lekkerweertje.core.domain.AlertSeverity.YELLOW,
+            areaDesc = area,
+            senderName = "KNMI",
+            effectiveIso = "2026-12-11T10:00:00Z",
+            expiresIso = "2026-12-11T18:00:00Z",
+            description = "Waarschuwing",
+            instruction = ""
+        )
+
+        val allNlAlerts = listOf(
+            alertFor("Waddeneilanden"),
+            alertFor("Friesland"),
+            alertFor("Zeeland"),
+            alertFor("Gelderland"),
+            alertFor("Noord-Holland"),
+            alertFor("Zuid-Holland")
+        )
+
+        val heukelumMatches = nl.misterverhoef.lekkerweertje.core.domain.OfficialAlertLocationMatcher
+            .filterForLocation(allNlAlerts, heukelum)
+        assertEquals(listOf("Gelderland"), heukelumMatches.map { it.areaDesc })
+
+        // North Holland (English Geocoder) matches Noord-Holland but NEVER Zuid-Holland
+        val amsterdamMatches = nl.misterverhoef.lekkerweertje.core.domain.OfficialAlertLocationMatcher
+            .filterForLocation(allNlAlerts, amsterdamEnglishAdmin)
+        assertEquals(listOf("Noord-Holland"), amsterdamMatches.map { it.areaDesc })
+
+        // Nationwide alerts still match every Dutch location
+        val nationwideMatches = nl.misterverhoef.lekkerweertje.core.domain.OfficialAlertLocationMatcher
+            .filterForLocation(listOf(alertFor("Nederland")), heukelum)
+        assertEquals(1, nationwideMatches.size)
+    }
+
+    @Test
     fun solarPhaseResolverTracksSunriseSunsetAcrossDayAndNight() {
         val tz = "Europe/Amsterdam" // UTC+1 in December
         val sunrise = "2026-12-09T08:38"

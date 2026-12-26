@@ -18,8 +18,10 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import nl.misterverhoef.lekkerweertje.core.data.AppContainer
 import nl.misterverhoef.lekkerweertje.core.domain.SavedLocation
@@ -142,25 +144,53 @@ object WidgetRefreshScheduler {
     private const val PERIODIC_WORK_NAME = "lekker_weertje_widget_refresh_30m"
     private const val IMMEDIATE_WORK_NAME = "lekker_weertje_widget_refresh_now"
 
-    fun syncSchedule(context: Context) {
-        val count = WidgetSyncManager.getPlacedWidgetCount(context)
-        if (count <= 0) {
-            cancel(context)
+    fun syncSchedule(context: Context, forceUpdate: Boolean = false) {
+        val appContext = context.applicationContext
+        CoroutineScope(Dispatchers.IO).launch {
+            syncScheduleNow(appContext, forceUpdate = forceUpdate)
+        }
+    }
+
+    suspend fun syncScheduleNow(context: Context, forceUpdate: Boolean = false) {
+        val appContext = context.applicationContext
+        val allIds = WidgetSyncManager.getAllPlacedAppWidgetIds(appContext)
+        val configStore = WidgetConfigStore(appContext)
+        if (allIds.isEmpty()) {
+            cancel(appContext)
+            configStore.setLastScheduledIntervalMinutes(-1L)
             return
         }
+
+        val globalSettings = configStore.getGlobalSettings()
+        val bindings = configStore.getBindingsForIds(allIds).values
+        val intervalMinutes = WidgetSettingsResolver.resolveWorkManagerIntervalMinutes(globalSettings, bindings)
+        if (intervalMinutes == null || intervalMinutes < 15L) {
+            cancel(appContext)
+            configStore.setLastScheduledIntervalMinutes(0L)
+            return
+        }
+
+        val lastScheduled = configStore.getLastScheduledIntervalMinutes()
+        val policy = if (forceUpdate || lastScheduled != intervalMinutes) {
+            ExistingPeriodicWorkPolicy.UPDATE
+        } else {
+            ExistingPeriodicWorkPolicy.KEEP
+        }
+
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
 
-        val request = PeriodicWorkRequestBuilder<WidgetRefreshWorker>(30, TimeUnit.MINUTES)
+        val request = PeriodicWorkRequestBuilder<WidgetRefreshWorker>(intervalMinutes, TimeUnit.MINUTES)
             .setConstraints(constraints)
             .build()
 
-        WorkManager.getInstance(context.applicationContext).enqueueUniquePeriodicWork(
+        WorkManager.getInstance(appContext).enqueueUniquePeriodicWork(
             PERIODIC_WORK_NAME,
-            ExistingPeriodicWorkPolicy.KEEP,
+            policy,
             request
         )
+        configStore.setLastScheduledIntervalMinutes(intervalMinutes)
     }
 
     fun triggerImmediateSync(context: Context) {
@@ -184,6 +214,11 @@ object WidgetRefreshScheduler {
     }
 }
 
+data class PlacedWidgetInfo(
+    val appWidgetId: Int,
+    val typeLabelNl: String
+)
+
 object WidgetSyncManager {
     private val allWidgets: List<GlanceAppWidget> = listOf(
         CurrentWeatherGlanceWidget(),
@@ -191,17 +226,22 @@ object WidgetSyncManager {
         ExtendedForecastGlanceWidget()
     )
 
-    fun getAllPlacedAppWidgetIds(context: Context): List<Int> {
+    fun getPlacedWidgetsInfo(context: Context): List<PlacedWidgetInfo> {
         val appWidgetManager = AppWidgetManager.getInstance(context)
-        val receivers = listOf(
-            ComponentName(context, CurrentWeatherWidgetReceiver::class.java),
-            ComponentName(context, RainHourlyWidgetReceiver::class.java),
-            ComponentName(context, ExtendedForecastWidgetReceiver::class.java)
+        val providers = listOf(
+            ComponentName(context, CurrentWeatherWidgetReceiver::class.java) to "Actueel weer (2×2 / 4×1)",
+            ComponentName(context, RainHourlyWidgetReceiver::class.java) to "Regen & uren (4×2)",
+            ComponentName(context, ExtendedForecastWidgetReceiver::class.java) to "5-daags overzicht (4×3)"
         )
-        return receivers.flatMap { component ->
-            runCatching { appWidgetManager.getAppWidgetIds(component).toList() }.getOrDefault(emptyList())
+        return providers.flatMap { (component, label) ->
+            runCatching { appWidgetManager.getAppWidgetIds(component).toList() }
+                .getOrDefault(emptyList())
+                .map { id -> PlacedWidgetInfo(appWidgetId = id, typeLabelNl = label) }
         }
     }
+
+    fun getAllPlacedAppWidgetIds(context: Context): List<Int> =
+        getPlacedWidgetsInfo(context).map { it.appWidgetId }
 
     fun getPlacedWidgetCount(context: Context): Int = getAllPlacedAppWidgetIds(context).size
 

@@ -142,6 +142,17 @@ class WeatherRepository(
             entity?.let { runCatching { json.decodeFromString<WeatherSnapshot>(it.payloadJson) }.getOrNull() }
         }
 
+    fun observeAllCachedWeather(): Flow<Map<String, WeatherSnapshot>> =
+        cacheDao.observeAllWeather().map { entities ->
+            buildMap {
+                entities.forEach { entity ->
+                    runCatching { json.decodeFromString<WeatherSnapshot>(entity.payloadJson) }
+                        .getOrNull()
+                        ?.let { put(entity.locationId, it) }
+                }
+            }
+        }
+
     fun observeCachedModels(locationId: String): Flow<ModelComparisonSnapshot?> =
         cacheDao.observeModels(locationId).map { entity ->
             entity?.let { runCatching { json.decodeFromString<ModelComparisonSnapshot>(it.payloadJson) }.getOrNull() }
@@ -256,6 +267,7 @@ class AppContainer(context: Context) {
     val radarRepository = RadarRepository(rainViewerClient, knmiWmsClient)
     val alertsRepository = AlertsRepository(database.cacheDao(), meteoAlarmClient)
     val radarBufferManager = nl.misterverhoef.lekkerweertje.feature.radar.RadarBufferManager(appContext, okHttpClient)
+    val appUpdateChecker = nl.misterverhoef.lekkerweertje.core.network.AppUpdateChecker(okHttpClient)
 
     companion object {
         @Volatile

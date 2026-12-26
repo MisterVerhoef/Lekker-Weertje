@@ -22,6 +22,7 @@ import nl.misterverhoef.lekkerweertje.core.data.LocationRepository
 import nl.misterverhoef.lekkerweertje.core.data.WeatherRepository
 import nl.misterverhoef.lekkerweertje.core.data.local.PreferencesStore
 import nl.misterverhoef.lekkerweertje.core.domain.AlertsSnapshot
+import nl.misterverhoef.lekkerweertje.core.domain.OfficialAlertLocationMatcher
 import nl.misterverhoef.lekkerweertje.core.domain.PrecipitationUnit
 import nl.misterverhoef.lekkerweertje.core.domain.SavedLocation
 import nl.misterverhoef.lekkerweertje.core.domain.TemperatureUnit
@@ -29,13 +30,17 @@ import nl.misterverhoef.lekkerweertje.core.domain.ThemePreference
 import nl.misterverhoef.lekkerweertje.core.domain.UserPreferences
 import nl.misterverhoef.lekkerweertje.core.domain.WeatherSnapshot
 import nl.misterverhoef.lekkerweertje.core.domain.WindUnit
+import nl.misterverhoef.lekkerweertje.BuildConfig
 import nl.misterverhoef.lekkerweertje.core.location.DeviceLocationProvider
+import nl.misterverhoef.lekkerweertje.core.network.AppUpdateChecker
+import nl.misterverhoef.lekkerweertje.core.network.AppUpdateUiState
 import nl.misterverhoef.lekkerweertje.feature.widgets.WidgetSyncManager
 
 data class WeatherUiState(
     val activeLocation: SavedLocation = LocationRepository.DEFAULT_UTRECHT,
     val savedLocations: List<SavedLocation> = emptyList(),
     val snapshot: WeatherSnapshot? = null,
+    val cachedSnapshotsByLocationId: Map<String, WeatherSnapshot> = emptyMap(),
     val activeCountryAlerts: AlertsSnapshot? = null,
     val isRefreshing: Boolean = false,
     val isInitialLoading: Boolean = true,
@@ -43,7 +48,21 @@ data class WeatherUiState(
     val errorMessage: String? = null,
     val preferences: UserPreferences = UserPreferences(),
     val cachedLocationsCount: Int = 0
-)
+) {
+    /**
+     * Ordered list of locations navigable by horizontal swipe on the Weather Home screen.
+     * Always includes the active location alongside all favorite locations.
+     */
+    val pagerLocations: List<SavedLocation>
+        get() {
+            val favorites = savedLocations.filter { it.isFavorite }
+            return when {
+                favorites.isEmpty() -> listOf(activeLocation)
+                favorites.any { it.id == activeLocation.id } -> favorites
+                else -> listOf(activeLocation) + favorites
+            }
+        }
+}
 
 data class LocationSearchState(
     val query: String = "",
@@ -61,7 +80,8 @@ class MainWeatherViewModel(
     private val weatherRepository: WeatherRepository,
     private val alertsRepository: AlertsRepository,
     private val preferencesStore: PreferencesStore,
-    private val deviceLocationProvider: DeviceLocationProvider
+    private val deviceLocationProvider: DeviceLocationProvider,
+    private val appUpdateChecker: AppUpdateChecker
 ) : ViewModel() {
 
     private val _isRefreshing = MutableStateFlow(false)
@@ -70,6 +90,16 @@ class MainWeatherViewModel(
     private val _searchQuery = MutableStateFlow("")
     private val _searchState = MutableStateFlow(LocationSearchState())
     val searchState: StateFlow<LocationSearchState> = _searchState.asStateFlow()
+
+    private val _updateUiState = MutableStateFlow<AppUpdateUiState>(AppUpdateUiState.Idle)
+    val updateUiState: StateFlow<AppUpdateUiState> = _updateUiState.asStateFlow()
+
+    val githubUpdateRepo: StateFlow<String> = preferencesStore.githubUpdateRepoFlow
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            BuildConfig.GITHUB_UPDATE_REPO.ifBlank { "misterverhoef/lekker-weertje" }
+        )
 
     val activeLocation: StateFlow<SavedLocation> = locationRepository.activeLocation
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LocationRepository.DEFAULT_UTRECHT)
@@ -90,9 +120,10 @@ class MainWeatherViewModel(
             locationRepository.activeLocation,
             locationRepository.savedLocations,
             cachedWeatherFlow,
-            cachedAlertsFlow
-        ) { active, saved, weather, alerts ->
-            Quad(active, saved, weather, alerts)
+            cachedAlertsFlow,
+            weatherRepository.observeAllCachedWeather()
+        ) { active, saved, weather, alerts, allCached ->
+            Quint(active, saved, weather, alerts, allCached)
         },
         combine(
             _isRefreshing,
@@ -108,7 +139,8 @@ class MainWeatherViewModel(
             activeLocation = left.first,
             savedLocations = left.second,
             snapshot = left.third,
-            activeCountryAlerts = left.fourth,
+            cachedSnapshotsByLocationId = left.fifth,
+            activeCountryAlerts = OfficialAlertLocationMatcher.filterSnapshotForLocation(left.fourth, left.first),
             isRefreshing = right.first,
             isInitialLoading = left.third == null && right.first,
             isOffline = right.second,
@@ -290,6 +322,10 @@ class MainWeatherViewModel(
         preferencesStore.setReducedMotion(enabled)
     }
 
+    fun setSeasonalEffectsEnabled(enabled: Boolean) = viewModelScope.launch {
+        preferencesStore.setSeasonalEffectsEnabled(enabled)
+    }
+
     fun setRadarOpacity(opacity: Float) = viewModelScope.launch {
         preferencesStore.setRadarOpacity(opacity)
     }
@@ -297,6 +333,37 @@ class MainWeatherViewModel(
     fun clearOfflineCache() = viewModelScope.launch {
         weatherRepository.clearAllCaches()
         refreshActiveLocation()
+    }
+
+    fun saveGithubUpdateRepo(repo: String) = viewModelScope.launch {
+        preferencesStore.setGithubUpdateRepo(repo.trim())
+        _updateUiState.value = AppUpdateUiState.Idle
+    }
+
+    fun checkForAppUpdates(repoOverride: String? = null) = viewModelScope.launch {
+        val candidateRepo = (repoOverride ?: githubUpdateRepo.value)
+            .ifBlank { BuildConfig.GITHUB_UPDATE_REPO }
+            .ifBlank { "misterverhoef/lekker-weertje" }
+        if (!repoOverride.isNullOrBlank()) {
+            preferencesStore.setGithubUpdateRepo(repoOverride.trim())
+        }
+        _updateUiState.value = AppUpdateUiState.Checking
+        val result = appUpdateChecker.checkForUpdate(
+            repoInput = candidateRepo,
+            currentVersionName = BuildConfig.VERSION_NAME,
+            currentVersionCode = BuildConfig.VERSION_CODE
+        )
+        result.onSuccess { info ->
+            _updateUiState.value = if (info.isUpdateAvailable) {
+                AppUpdateUiState.UpdateAvailable(info)
+            } else {
+                AppUpdateUiState.UpToDate(info)
+            }
+        }.onFailure { err ->
+            _updateUiState.value = AppUpdateUiState.Error(
+                err.message ?: "Kon niet controleren op updates. Controleer of GitHub Pages of Releases is gepubliceerd."
+            )
+        }
     }
 }
 

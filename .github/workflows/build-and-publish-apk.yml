@@ -1,0 +1,318 @@
+name: Build APK & Publish GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_notes:
+        description: 'Optionele release-notities voor op de GitHub Page'
+        required: false
+        default: 'Automatische Android APK-build via GitHub Actions.'
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    outputs:
+      version_name: ${{ steps.meta.outputs.version_name }}
+      version_code: ${{ steps.meta.outputs.version_code }}
+      apk_name: ${{ steps.meta.outputs.apk_name }}
+      tag_name: ${{ steps.meta.outputs.tag_name }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Ensure gradlew is executable
+        run: chmod +x ./gradlew
+
+      - name: Extract app version metadata from Gradle
+        id: meta
+        run: |
+          VERSION_NAME=$(grep -E 'versionName\s*=' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
+          VERSION_CODE=$(grep -E 'versionCode\s*=' app/build.gradle.kts | head -n1 | sed -E 's/[^0-9]*([0-9]+).*/\1/')
+          BUILD_NUM="${GITHUB_RUN_NUMBER}"
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG_NAME="${GITHUB_REF_NAME}"
+          else
+            TAG_NAME="v${VERSION_NAME}-b${BUILD_NUM}"
+          fi
+          APK_NAME="lekker-weertje-v${VERSION_NAME}.apk"
+          RELEASE_DATE=$(date -u +"%Y-%m-%d")
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "build_number=${BUILD_NUM}" >> "$GITHUB_OUTPUT"
+          echo "tag_name=${TAG_NAME}" >> "$GITHUB_OUTPUT"
+          echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
+          echo "release_date=${RELEASE_DATE}" >> "$GITHUB_OUTPUT"
+          echo "Detected Lekker Weertje? v${VERSION_NAME} (versionCode=${VERSION_CODE}, build=#${BUILD_NUM}, tag=${TAG_NAME})"
+
+      - name: Run unit tests
+        run: ./gradlew :app:testDebugUnitTest --stacktrace
+
+      - name: Build Android APK
+        id: build_apk
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          mkdir -p dist
+          if [[ -n "$SIGNING_KEYSTORE_BASE64" && -n "$SIGNING_KEY_ALIAS" && -n "$SIGNING_STORE_PASSWORD" && -n "$SIGNING_KEY_PASSWORD" ]]; then
+            echo "Building release APK and signing with configured GitHub Secrets..."
+            ./gradlew :app:assembleRelease --stacktrace
+            echo "$SIGNING_KEYSTORE_BASE64" | base64 --decode > release-signing.keystore
+            BUILD_TOOLS_DIR=$(ls -d "${ANDROID_SDK_ROOT:-$ANDROID_HOME}"/build-tools/* | sort -V | tail -n1)
+            UNSIGNED_APK=$(find app/build/outputs/apk/release -name '*.apk' | head -n1)
+            "${BUILD_TOOLS_DIR}/zipalign" -v -p 4 "$UNSIGNED_APK" dist/aligned.apk
+            "${BUILD_TOOLS_DIR}/apksigner" sign \
+              --ks release-signing.keystore \
+              --ks-key-alias "$SIGNING_KEY_ALIAS" \
+              --ks-pass "pass:${SIGNING_STORE_PASSWORD}" \
+              --key-pass "pass:${SIGNING_KEY_PASSWORD}" \
+              --out "dist/${{ steps.meta.outputs.apk_name }}" \
+              dist/aligned.apk
+            rm -f release-signing.keystore dist/aligned.apk
+            echo "build_type=Release (ondertekend)" >> "$GITHUB_OUTPUT"
+          else
+            echo "No release signing secrets configured — building installable debug APK..."
+            ./gradlew :app:assembleDebug --stacktrace
+            BUILT_APK=$(find app/build/outputs/apk/debug -name '*.apk' | head -n1)
+            cp "$BUILT_APK" "dist/${{ steps.meta.outputs.apk_name }}"
+            echo "build_type=Debug APK" >> "$GITHUB_OUTPUT"
+          fi
+          SHA256=$(sha256sum "dist/${{ steps.meta.outputs.apk_name }}" | awk '{print $1}')
+          SIZE_BYTES=$(stat -c%s "dist/${{ steps.meta.outputs.apk_name }}")
+          SIZE_MB=$(awk "BEGIN {printf \"%.1f\", ${SIZE_BYTES}/1048576}")
+          echo "sha256=${SHA256}" >> "$GITHUB_OUTPUT"
+          echo "size_mb=${SIZE_MB}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Release with APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag_name }}
+          name: "Lekker Weertje? v${{ steps.meta.outputs.version_name }} (build #${{ steps.meta.outputs.build_number }})"
+          body: |
+            ## Lekker Weertje? v${{ steps.meta.outputs.version_name }}
+
+            - **Versie:** `v${{ steps.meta.outputs.version_name }}` (code `${{ steps.meta.outputs.version_code }}`, build `#${{ steps.meta.outputs.build_number }}`)
+            - **Buildtype:** ${{ steps.build_apk.outputs.build_type }}
+            - **Bestandsgrootte:** ${{ steps.build_apk.outputs.size_mb }} MB
+            - **SHA-256:** `${{ steps.build_apk.outputs.sha256 }}`
+
+            ${{ github.event.inputs.release_notes || 'Automatische Android APK-build vanuit GitHub Actions.' }}
+          files: dist/${{ steps.meta.outputs.apk_name }}
+
+      - name: Configure GitHub Pages
+        id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Generate versioned GitHub Pages site and version.json
+        env:
+          VERSION_NAME: ${{ steps.meta.outputs.version_name }}
+          VERSION_CODE: ${{ steps.meta.outputs.version_code }}
+          BUILD_NUMBER: ${{ steps.meta.outputs.build_number }}
+          TAG_NAME: ${{ steps.meta.outputs.tag_name }}
+          APK_NAME: ${{ steps.meta.outputs.apk_name }}
+          RELEASE_DATE: ${{ steps.meta.outputs.release_date }}
+          BUILD_TYPE: ${{ steps.build_apk.outputs.build_type }}
+          SHA256: ${{ steps.build_apk.outputs.sha256 }}
+          SIZE_MB: ${{ steps.build_apk.outputs.size_mb }}
+          PAGE_URL: ${{ steps.pages.outputs.base_url }}
+          RELEASE_NOTES: ${{ github.event.inputs.release_notes || 'Nieuwste Android APK-build met radar, pollen, zonboog, stille uren en ochtendbriefing.' }}
+        run: |
+          mkdir -p _site
+          cp "dist/${APK_NAME}" "_site/${APK_NAME}"
+
+          BASE_URL="${PAGE_URL%/}"
+          if [[ -z "$BASE_URL" ]]; then
+            OWNER=$(echo "${GITHUB_REPOSITORY}" | cut -d'/' -f1)
+            REPO=$(echo "${GITHUB_REPOSITORY}" | cut -d'/' -f2)
+            BASE_URL="https://${OWNER}.github.io/${REPO}"
+          fi
+          APK_URL="${BASE_URL}/${APK_NAME}"
+          RELEASE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG_NAME}"
+
+          python3 - <<'PYEOF'
+          import json, os
+
+          manifest = {
+              "appName": "Lekker Weertje?",
+              "versionName": os.environ["VERSION_NAME"],
+              "versionCode": int(os.environ["VERSION_CODE"]),
+              "buildNumber": int(os.environ["BUILD_NUMBER"]),
+              "tag": os.environ["TAG_NAME"],
+              "releaseDate": os.environ["RELEASE_DATE"],
+              "buildType": os.environ["BUILD_TYPE"],
+              "apkFileName": os.environ["APK_NAME"],
+              "apkUrl": f"{os.environ['PAGE_URL'].rstrip('/') or 'https://' + os.environ['GITHUB_REPOSITORY'].split('/')[0] + '.github.io/' + os.environ['GITHUB_REPOSITORY'].split('/')[1]}/{os.environ['APK_NAME']}",
+              "releaseUrl": f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/tag/{os.environ['TAG_NAME']}",
+              "pageUrl": (os.environ["PAGE_URL"].rstrip("/") or f"https://{os.environ['GITHUB_REPOSITORY'].split('/')[0]}.github.io/{os.environ['GITHUB_REPOSITORY'].split('/')[1]}") + "/",
+              "sha256": os.environ["SHA256"],
+              "apkSizeMb": os.environ["SIZE_MB"],
+              "releaseNotes": os.environ["RELEASE_NOTES"]
+          }
+
+          with open("_site/version.json", "w", encoding="utf-8") as f:
+              json.dump(manifest, f, indent=2, ensure_ascii=False)
+          PYEOF
+
+          cat > _site/index.html <<HTMLEOF
+          <!DOCTYPE html>
+          <html lang="nl">
+          <head>
+            <meta charset="utf-8" />
+            <meta name="viewport" content="width=device-width, initial-scale=1" />
+            <title>Lekker Weertje? · v${VERSION_NAME} Android APK</title>
+            <style>
+              :root { color-scheme: dark; }
+              * { box-sizing: border-box; }
+              body {
+                margin: 0;
+                min-height: 100vh;
+                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+                background: radial-gradient(circle at 20% 10%, #102a49 0%, #050a14 55%, #000000 100%);
+                color: #f3f7ff;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                padding: 24px;
+              }
+              .card {
+                width: 100%;
+                max-width: 560px;
+                background: rgba(15, 25, 42, 0.78);
+                border: 1px solid rgba(114, 214, 255, 0.28);
+                border-radius: 28px;
+                padding: 32px 26px;
+                backdrop-filter: blur(18px);
+                box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+              }
+              .badge-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+              .badge {
+                display: inline-flex;
+                align-items: center;
+                padding: 6px 12px;
+                border-radius: 999px;
+                font-size: 13px;
+                font-weight: 700;
+                background: rgba(86, 204, 242, 0.16);
+                border: 1px solid rgba(86, 204, 242, 0.5);
+                color: #7ee3ff;
+              }
+              .badge-subtle {
+                background: rgba(255, 255, 255, 0.06);
+                border-color: rgba(255, 255, 255, 0.16);
+                color: #c2d1e5;
+                font-weight: 500;
+              }
+              h1 { margin: 0 0 8px; font-size: 30px; letter-spacing: -0.02em; }
+              p.lead { margin: 0 0 22px; color: #b7c8df; line-height: 1.55; }
+              .cta {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                width: 100%;
+                min-height: 54px;
+                border-radius: 16px;
+                text-decoration: none;
+                font-weight: 700;
+                font-size: 16px;
+                background: linear-gradient(135deg, #38bdf8, #0ea5e9);
+                color: #03111f;
+                margin-bottom: 12px;
+              }
+              .secondary {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                width: 100%;
+                min-height: 48px;
+                border-radius: 14px;
+                text-decoration: none;
+                font-weight: 600;
+                font-size: 14px;
+                border: 1px solid rgba(255, 255, 255, 0.18);
+                color: #dce8f8;
+                background: rgba(255, 255, 255, 0.04);
+              }
+              .meta {
+                margin-top: 22px;
+                padding-top: 18px;
+                border-top: 1px solid rgba(255, 255, 255, 0.12);
+                font-size: 13px;
+                color: #9cb2ce;
+                display: grid;
+                gap: 8px;
+              }
+              code {
+                word-break: break-all;
+                font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+                font-size: 11.5px;
+                color: #cfe6ff;
+              }
+            </style>
+          </head>
+          <body>
+            <main class="card">
+              <div class="badge-row">
+                <span class="badge">Versie v${VERSION_NAME}</span>
+                <span class="badge badge-subtle">Build #${BUILD_NUMBER} · code ${VERSION_CODE}</span>
+                <span class="badge badge-subtle">${RELEASE_DATE}</span>
+              </div>
+              <h1>Lekker Weertje?</h1>
+              <p class="lead">${RELEASE_NOTES}</p>
+
+              <a class="cta" href="./${APK_NAME}" download>
+                Download Android APK (${SIZE_MB} MB)
+              </a>
+              <a class="secondary" href="${RELEASE_URL}" target="_blank" rel="noopener">
+                Bekijk op GitHub Releases (${TAG_NAME})
+              </a>
+
+              <div class="meta">
+                <div><strong>Bestand:</strong> ${APK_NAME} (${BUILD_TYPE})</div>
+                <div><strong>SHA-256:</strong> <code>${SHA256}</code></div>
+                <div><strong>Update-manifest voor app:</strong> <a href="./version.json" style="color:#7ee3ff;">version.json</a></div>
+              </div>
+            </main>
+          </body>
+          </html>
+          HTMLEOF
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy-pages:
+    needs: build-and-release
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

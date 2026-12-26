@@ -29,18 +29,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MyLocation
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.WaterDrop
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,12 +50,14 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
@@ -67,11 +67,15 @@ import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import nl.misterverhoef.lekkerweertje.core.domain.MinutelyPrecipitation
 import nl.misterverhoef.lekkerweertje.core.domain.RadarFrame
@@ -84,8 +88,6 @@ import nl.misterverhoef.lekkerweertje.core.ui.components.GlassCard
 import nl.misterverhoef.lekkerweertje.core.ui.components.GlassErrorCard
 import nl.misterverhoef.lekkerweertje.core.ui.components.GlassShimmerCard
 import nl.misterverhoef.lekkerweertje.core.ui.components.GlassStatusBanner
-import nl.misterverhoef.lekkerweertje.core.ui.theme.AlertOrange
-import nl.misterverhoef.lekkerweertje.core.ui.theme.AlertRed
 import nl.misterverhoef.lekkerweertje.core.ui.theme.AlertYellow
 import nl.misterverhoef.lekkerweertje.core.ui.theme.LocalGlassPalette
 import nl.misterverhoef.lekkerweertje.core.ui.theme.SkyAccent
@@ -97,6 +99,7 @@ import kotlin.math.roundToInt
 fun RadarScreen(
     uiState: RadarUiState,
     activeLocation: SavedLocation,
+    favoriteLocations: List<SavedLocation> = emptyList(),
     minutelyPrecipitation: List<MinutelyPrecipitation>,
     preferences: UserPreferences,
     bufferManager: RadarBufferManager,
@@ -104,6 +107,8 @@ fun RadarScreen(
     onSelectFrame: (Int) -> Unit,
     onTogglePlayback: () -> Unit,
     onPausePlayback: () -> Unit,
+    onCyclePlaybackSpeed: () -> Unit = {},
+    onJumpToNow: () -> Unit = {},
     onOpacityChange: (Float) -> Unit,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier
@@ -117,6 +122,17 @@ fun RadarScreen(
     var mapZoom by remember { mutableIntStateOf(defaultZoom) }
     var centerLat by remember { mutableDoubleStateOf(activeLocation.latitude) }
     var centerLon by remember { mutableDoubleStateOf(activeLocation.longitude) }
+    var isFullscreen by rememberSaveable { mutableStateOf(false) }
+    var showFavoritePins by rememberSaveable { mutableStateOf(true) }
+
+    val cycleOpacity: () -> Unit = {
+        val next = when {
+            preferences.radarOpacity >= 0.85f -> 0.45f
+            preferences.radarOpacity >= 0.65f -> 0.92f
+            else -> 0.72f
+        }
+        onOpacityChange(next)
+    }
 
     LaunchedEffect(maxZoom) {
         if (mapZoom > maxZoom) mapZoom = maxZoom
@@ -241,8 +257,11 @@ fun RadarScreen(
                         centerLat = centerLat,
                         centerLon = centerLon,
                         zoom = mapZoom,
+                        activeLocationName = activeLocation.name,
                         markerLat = activeLocation.latitude,
                         markerLon = activeLocation.longitude,
+                        favoriteLocations = favoriteLocations,
+                        showFavoritePins = showFavoritePins,
                         isDarkMap = glass.isDark,
                         timeline = timeline,
                         selectedFrameIndex = uiState.selectedFrameIndex,
@@ -260,49 +279,28 @@ fun RadarScreen(
 
                     // Top-left live timestamp + progressive readiness badge
                     activeFrame?.let { frame ->
-                        Surface(
-                            shape = CircleShape,
-                            color = glass.navBackground,
-                            border = BorderStroke(1.dp, glass.border),
+                        RadarTimestampBadge(
+                            frame = frame,
+                            isConnecting = frames.isNotEmpty() && readyCount == 0,
                             modifier = Modifier
                                 .align(Alignment.TopStart)
                                 .padding(12.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                if (frames.isNotEmpty() && readyCount == 0) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(12.dp),
-                                        strokeWidth = 1.8.dp,
-                                        color = glass.accent
-                                    )
-                                } else {
-                                    Box(
-                                        Modifier
-                                            .size(8.dp)
-                                            .clip(CircleShape)
-                                            .background(if (frame.isNowcast) AlertYellow else StatusGreen)
-                                    )
-                                }
-                                Spacer(Modifier.width(7.dp))
-                                Text(
-                                    text = "${if (frame.isNowcast) "Verwachting" else "Radar"} · ${WeatherFormatters.formatEpochTimeNl(frame.timestampSec)}",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = glass.textPrimary
-                                )
-                            }
-                        }
+                        )
                     }
 
-                    // Top-right Zoom & Recenter Controls
+                    // Top-right Fullscreen, Zoom & Recenter Controls
                     Column(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(10.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
+                        MapControlButton(
+                            icon = Icons.Outlined.Fullscreen,
+                            description = "Volledig scherm openen",
+                            onClick = { isFullscreen = true },
+                            tag = "radar_fullscreen_button"
+                        )
                         MapControlButton(
                             icon = Icons.Filled.Add,
                             description = "Inzoomen",
@@ -327,40 +325,49 @@ fun RadarScreen(
                         )
                     }
 
-                    // Bottom-left opacity quick-cycle pill
-                    Surface(
-                        onClick = {
-                            val next = when {
-                                preferences.radarOpacity >= 0.85f -> 0.45f
-                                preferences.radarOpacity >= 0.65f -> 0.92f
-                                else -> 0.72f
-                            }
-                            onOpacityChange(next)
-                        },
-                        shape = CircleShape,
-                        color = glass.navBackground,
-                        border = BorderStroke(1.dp, glass.border),
+                    // Bottom-left opacity quick-cycle pill + favorite pins toggle
+                    Row(
                         modifier = Modifier
                             .align(Alignment.BottomStart)
-                            .padding(10.dp)
-                            .defaultMinSize(minHeight = 40.dp)
-                            .testTag("radar_opacity_button")
+                            .padding(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        Surface(
+                            onClick = cycleOpacity,
+                            shape = CircleShape,
+                            color = glass.navBackground,
+                            border = BorderStroke(1.dp, glass.border),
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 48.dp)
+                                .testTag("radar_opacity_button")
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Layers,
-                                contentDescription = "Radar transparantie wijzigen",
-                                tint = glass.accent,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = "${(preferences.radarOpacity * 100).roundToInt()}%",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = glass.textPrimary
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Layers,
+                                    contentDescription = "Radar transparantie wijzigen",
+                                    tint = glass.accent,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "${(preferences.radarOpacity * 100).roundToInt()}%",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = glass.textPrimary
+                                )
+                            }
+                        }
+
+                        if (favoriteLocations.isNotEmpty()) {
+                            MapControlButton(
+                                icon = if (showFavoritePins) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                                description = if (showFavoritePins) "Verberg favorieten-pins" else "Toon favorieten-pins",
+                                tintOverride = if (showFavoritePins) AlertYellow else null,
+                                onClick = { showFavoritePins = !showFavoritePins },
+                                tag = "radar_toggle_favorites_pins"
                             )
                         }
                     }
@@ -370,111 +377,16 @@ fun RadarScreen(
             if (frames.isNotEmpty()) {
                 item(key = "playback_dock") {
                     GlassCard {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Surface(
-                                onClick = onTogglePlayback,
-                                shape = CircleShape,
-                                color = glass.activeChipBackground,
-                                border = BorderStroke(1.dp, glass.accent.copy(alpha = 0.55f)),
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .testTag("radar_play_pause")
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = if (uiState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                        contentDescription = if (uiState.isPlaying) "Pauzeer radar" else "Speel radar af",
-                                        tint = glass.textPrimary,
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    val bufferText = when {
-                                        readyCount == 0 -> "Radar verbinden..."
-                                        !buffer.isFullyBuffered && buffer.isPlayable ->
-                                            "Speelklaar · $readyCount/${frames.size}"
-                                        !buffer.isFullyBuffered ->
-                                            "Bufferen ($readyCount/${frames.size})"
-                                        else -> activeFrame?.let {
-                                            if (it.isNowcast) "Nowcast (kortetermijn)" else "Waargenomen neerslag"
-                                        } ?: "Tijdlijn"
-                                    }
-                                    Text(
-                                        text = bufferText,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = if (!buffer.isFullyBuffered && buffer.isPlayable) glass.accent else glass.textPrimary
-                                    )
-                                    Text(
-                                        text = "${uiState.selectedFrameIndex + 1} / ${frames.size}",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = glass.textSecondary
-                                    )
-                                }
-                                Slider(
-                                    value = uiState.selectedFrameIndex.toFloat(),
-                                    onValueChange = { onSelectFrame(it.roundToInt()) },
-                                    valueRange = 0f..(frames.lastIndex.coerceAtLeast(1)).toFloat(),
-                                    steps = (frames.size - 2).coerceAtLeast(0),
-                                    colors = SliderDefaults.colors(
-                                        thumbColor = glass.accent,
-                                        activeTrackColor = glass.accent,
-                                        inactiveTrackColor = glass.border
-                                    ),
-                                    modifier = Modifier.testTag("radar_timeline_slider")
-                                )
-                                // Progressive per-frame buffer readiness strip
-                                RadarBufferProgressStrip(
-                                    totalFrames = frames.size,
-                                    readyIndices = buffer.readyFrameIndices,
-                                    selectedIndex = uiState.selectedFrameIndex,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 4.dp)
-                                        .testTag("radar_buffer_progress_strip")
-                                )
-                            }
-                        }
-                        Spacer(Modifier.height(10.dp))
-                        Column {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(7.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        Brush.horizontalGradient(
-                                            listOf(
-                                                Color(0xFF65CCFF),
-                                                Color(0xFF1F78FF),
-                                                StatusGreen,
-                                                AlertYellow,
-                                                AlertOrange,
-                                                AlertRed
-                                            )
-                                        )
-                                    )
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text("Licht", style = MaterialTheme.typography.labelSmall, color = glass.textSecondary)
-                                Text("Matig", style = MaterialTheme.typography.labelSmall, color = glass.textSecondary)
-                                Text("Zwaar", style = MaterialTheme.typography.labelSmall, color = glass.textSecondary)
-                                Text("Extreem / Hagel", style = MaterialTheme.typography.labelSmall, color = glass.textSecondary)
-                            }
-                        }
+                        RadarPlaybackDockContent(
+                            uiState = uiState,
+                            frames = frames,
+                            activeFrame = activeFrame,
+                            onTogglePlayback = onTogglePlayback,
+                            onSelectFrame = onSelectFrame,
+                            onCyclePlaybackSpeed = onCyclePlaybackSpeed,
+                            onJumpToNow = onJumpToNow,
+                            showLegend = true
+                        )
                     }
                 }
             }
@@ -524,47 +436,49 @@ fun RadarScreen(
             Spacer(Modifier.height(8.dp))
         }
     }
-}
 
-@Composable
-private fun RadarBufferProgressStrip(
-    totalFrames: Int,
-    readyIndices: Set<Int>,
-    selectedIndex: Int,
-    modifier: Modifier = Modifier
-) {
-    val glass = LocalGlassPalette.current
-    Row(
-        modifier = modifier.height(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        for (idx in 0 until totalFrames) {
-            val isSelected = idx == selectedIndex
-            val isReady = idx in readyIndices
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(if (isSelected) 4.dp else 3.dp)
-                    .clip(CircleShape)
-                    .background(
-                        when {
-                            isSelected -> glass.textPrimary
-                            isReady -> glass.accent.copy(alpha = 0.72f)
-                            else -> glass.borderSubtle
-                        }
-                    )
-            )
-        }
+    if (isFullscreen && timeline != null) {
+        FullscreenRadarDialog(
+            uiState = uiState,
+            activeLocation = activeLocation,
+            favoriteLocations = favoriteLocations,
+            showFavoritePins = showFavoritePins,
+            centerLat = centerLat,
+            centerLon = centerLon,
+            zoom = mapZoom,
+            maxZoom = maxZoom,
+            radarOpacity = preferences.radarOpacity,
+            bufferManager = bufferManager,
+            onPanTo = { newLat, newLon ->
+                centerLat = newLat.coerceIn(34.0, 71.0)
+                centerLon = newLon.coerceIn(-12.0, 35.0)
+            },
+            onZoomStep = { delta ->
+                mapZoom = (mapZoom + delta).coerceIn(4, maxZoom)
+            },
+            onRecenter = {
+                centerLat = activeLocation.latitude
+                centerLon = activeLocation.longitude
+                mapZoom = defaultZoom
+            },
+            onToggleFavoritePins = { showFavoritePins = !showFavoritePins },
+            onCycleOpacity = cycleOpacity,
+            onTogglePlayback = onTogglePlayback,
+            onSelectFrame = onSelectFrame,
+            onCyclePlaybackSpeed = onCyclePlaybackSpeed,
+            onJumpToNow = onJumpToNow,
+            onDismiss = { isFullscreen = false }
+        )
     }
 }
 
 @Composable
-private fun MapControlButton(
+internal fun MapControlButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     description: String,
     onClick: () -> Unit,
-    tag: String
+    tag: String,
+    tintOverride: Color? = null
 ) {
     val glass = LocalGlassPalette.current
     Surface(
@@ -580,7 +494,7 @@ private fun MapControlButton(
             Icon(
                 imageVector = icon,
                 contentDescription = description,
-                tint = glass.textPrimary,
+                tint = tintOverride ?: glass.textPrimary,
                 modifier = Modifier.size(20.dp)
             )
         }
@@ -593,14 +507,18 @@ private fun MapControlButton(
  * - Renders KNMI WMS frames as 1 composite viewport-aligned PNG (6x faster than tile splitting)
  * - Renders RainViewer frames from parallel sliding-window cached 256x256 tiles
  * - Retains last rendered KNMI viewport during smooth dragging so rain never blinks out
+ * - Renders active location marker + optional labeled favorite city pins
  */
 @Composable
-private fun SmoothCanvasRadarMap(
+internal fun SmoothCanvasRadarMap(
     centerLat: Double,
     centerLon: Double,
     zoom: Int,
+    activeLocationName: String,
     markerLat: Double,
     markerLon: Double,
+    favoriteLocations: List<SavedLocation>,
+    showFavoritePins: Boolean,
     isDarkMap: Boolean,
     timeline: RadarTimeline?,
     selectedFrameIndex: Int,
@@ -612,6 +530,7 @@ private fun SmoothCanvasRadarMap(
 ) {
     val allFrames = timeline?.frames.orEmpty()
     val density = LocalDensity.current
+    val textMeasurer = rememberTextMeasurer()
     val tileSizePx = with(density) { 256.dp.toPx() }
     val tileSizeInt = tileSizePx.roundToInt()
 
@@ -810,7 +729,67 @@ private fun SmoothCanvasRadarMap(
                 }
             }
 
-            // 3. Draw active city glowing pin marker
+            // 3. Draw favorite locations as labeled gold pins when enabled
+            val labelStyle = TextStyle(
+                color = Color(0xFFF4FAFF),
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            if (showFavoritePins) {
+                favoriteLocations.forEach { fav ->
+                    val isSameAsActive = abs(fav.latitude - markerLat) < 0.0005 && abs(fav.longitude - markerLon) < 0.0005
+                    if (!isSameAsActive) {
+                        val (fxTile, fyTile) = radarLatLonToTileDouble(fav.latitude, fav.longitude, zoom)
+                        val fx = (widthPx / 2f) + ((fxTile - centerTileX) * tileSizePx).toFloat()
+                        val fy = (heightPx / 2f) + ((fyTile - centerTileY) * tileSizePx).toFloat()
+                        if (fx in -24f..(widthPx + 24f) && fy in -24f..(heightPx + 24f)) {
+                            val favCenter = Offset(fx, fy)
+                            drawCircle(
+                                color = AlertYellow.copy(alpha = 0.28f),
+                                radius = 9.dp.toPx(),
+                                center = favCenter
+                            )
+                            drawCircle(
+                                color = AlertYellow,
+                                radius = 4.5.dp.toPx(),
+                                center = favCenter
+                            )
+                            drawCircle(
+                                color = Color(0xFF040B16),
+                                radius = 4.5.dp.toPx(),
+                                center = favCenter,
+                                style = Stroke(width = 1.5.dp.toPx())
+                            )
+                            val measured = textMeasurer.measure(fav.name, style = labelStyle)
+                            val padH = 5.dp.toPx()
+                            val padV = 2.dp.toPx()
+                            val pillW = measured.size.width + padH * 2f
+                            val pillH = measured.size.height + padV * 2f
+                            val pillLeft = (fx - pillW / 2f).coerceIn(4.dp.toPx(), (widthPx - pillW - 4.dp.toPx()).coerceAtLeast(4.dp.toPx()))
+                            val pillTop = fy - 11.dp.toPx() - pillH
+                            drawRoundRect(
+                                color = Color(0xCC040B16),
+                                topLeft = Offset(pillLeft, pillTop),
+                                size = Size(pillW, pillH),
+                                cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
+                            )
+                            drawRoundRect(
+                                color = AlertYellow.copy(alpha = 0.55f),
+                                topLeft = Offset(pillLeft, pillTop),
+                                size = Size(pillW, pillH),
+                                cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
+                                style = Stroke(width = 0.8.dp.toPx())
+                            )
+                            drawText(
+                                textLayoutResult = measured,
+                                topLeft = Offset(pillLeft + padH, pillTop + padV)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 4. Draw active city glowing pin marker + crisp label pill
             val (pinTileX, pinTileY) = radarLatLonToTileDouble(markerLat, markerLon, zoom)
             val pinX = (widthPx / 2f) + ((pinTileX - centerTileX) * tileSizePx).toFloat()
             val pinY = (heightPx / 2f) + ((pinTileY - centerTileY) * tileSizePx).toFloat()
@@ -832,6 +811,32 @@ private fun SmoothCanvasRadarMap(
                 center = pinCenter,
                 style = Stroke(width = 2.5.dp.toPx())
             )
+            if (activeLocationName.isNotBlank() && pinX in -24f..(widthPx + 24f) && pinY in -24f..(heightPx + 24f)) {
+                val measured = textMeasurer.measure(activeLocationName, style = labelStyle.copy(fontWeight = FontWeight.Bold))
+                val padH = 6.dp.toPx()
+                val padV = 2.5.dp.toPx()
+                val pillW = measured.size.width + padH * 2f
+                val pillH = measured.size.height + padV * 2f
+                val pillLeft = (pinX - pillW / 2f).coerceIn(4.dp.toPx(), (widthPx - pillW - 4.dp.toPx()).coerceAtLeast(4.dp.toPx()))
+                val pillTop = pinY + 11.dp.toPx()
+                drawRoundRect(
+                    color = Color(0xDD040B16),
+                    topLeft = Offset(pillLeft, pillTop),
+                    size = Size(pillW, pillH),
+                    cornerRadius = CornerRadius(7.dp.toPx(), 7.dp.toPx())
+                )
+                drawRoundRect(
+                    color = SkyAccent.copy(alpha = 0.72f),
+                    topLeft = Offset(pillLeft, pillTop),
+                    size = Size(pillW, pillH),
+                    cornerRadius = CornerRadius(7.dp.toPx(), 7.dp.toPx()),
+                    style = Stroke(width = 1.dp.toPx())
+                )
+                drawText(
+                    textLayoutResult = measured,
+                    topLeft = Offset(pillLeft + padH, pillTop + padV)
+                )
+            }
         }
     }
 }

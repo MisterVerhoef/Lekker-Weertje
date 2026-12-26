@@ -22,6 +22,7 @@ import nl.misterverhoef.lekkerweertje.core.domain.AlertPreferences
 import nl.misterverhoef.lekkerweertje.core.domain.AlertsSnapshot
 import nl.misterverhoef.lekkerweertje.core.domain.LocalWeatherAlert
 import nl.misterverhoef.lekkerweertje.core.domain.LocalWeatherAlertEvaluator
+import nl.misterverhoef.lekkerweertje.core.domain.OfficialAlertLocationMatcher
 import nl.misterverhoef.lekkerweertje.core.domain.RainSensitivity
 import nl.misterverhoef.lekkerweertje.core.domain.SavedLocation
 import nl.misterverhoef.lekkerweertje.core.domain.UserPreferences
@@ -31,6 +32,8 @@ import nl.misterverhoef.lekkerweertje.core.notifications.WeatherAlertScheduler
 
 data class AlertsUiState(
     val activeLocationName: String = "Utrecht",
+    val activeLocationScopeLabel: String = "Utrecht",
+    val isFilteredToActiveLocation: Boolean = true,
     val selectedCountryCode: String = "NL",
     val activeLocationCountryCode: String = "NL",
     val localAlerts: List<LocalWeatherAlert> = emptyList(),
@@ -105,15 +108,24 @@ class AlertsViewModel(
         cachedAlertsFlow,
         statusFlow
     ) { selectedCode, localBundle, officialSnap, status ->
+        val activeCountry = localBundle.location.countryCode.ifBlank { "NL" }.uppercase()
+        val isOwnCountry = selectedCode.equals(activeCountry, ignoreCase = true)
+        val scopedSnapshot = if (isOwnCountry) {
+            OfficialAlertLocationMatcher.filterSnapshotForLocation(officialSnap, localBundle.location)
+        } else {
+            officialSnap
+        }
         AlertsUiState(
             activeLocationName = localBundle.location.name,
+            activeLocationScopeLabel = OfficialAlertLocationMatcher.formatLocationScopeLabel(localBundle.location),
+            isFilteredToActiveLocation = isOwnCountry,
             selectedCountryCode = selectedCode,
-            activeLocationCountryCode = localBundle.location.countryCode.ifBlank { "NL" },
+            activeLocationCountryCode = activeCountry,
             localAlerts = localBundle.localAlerts,
             alertPreferences = localBundle.alertPrefs,
             hasNotificationPermission = status.hasPermission,
             notificationFeedback = status.feedback,
-            snapshot = officialSnap,
+            snapshot = scopedSnapshot,
             isLoading = status.loading && officialSnap == null,
             isOffline = status.offline,
             errorMessage = status.error
@@ -206,6 +218,31 @@ class AlertsViewModel(
         }
     }
 
+    fun sendTestMorningBriefing() {
+        viewModelScope.launch {
+            val activeLoc = locationRepository.activeLocation.first()
+            val userPrefs = preferencesStore.preferencesFlow.first()
+            val snapshot = weatherRepository.observeCachedWeather(activeLoc.id).first()
+                ?: weatherRepository.refreshWeather(activeLoc).getOrNull()
+            if (snapshot == null) {
+                _notificationFeedback.value = "Geen actuele weerdata beschikbaar voor voorbeeld-briefing."
+                return@launch
+            }
+            val sent = WeatherAlertNotifier.notifyMorningBriefing(
+                context = appContext,
+                locationName = activeLoc.name,
+                snapshot = snapshot,
+                userPrefs = userPrefs
+            )
+            _permissionVersion.value++
+            _notificationFeedback.value = if (sent) {
+                "Voorbeeld-ochtendbriefing verzonden voor ${activeLoc.name}."
+            } else {
+                "Geen meldingstoestemming. Schakel meldingen eerst in."
+            }
+        }
+    }
+
     fun setRainAlertEnabled(enabled: Boolean) = updatePrefs { it.copy(rainEnabled = enabled) }
     fun setRainSensitivity(sensitivity: RainSensitivity) = updatePrefs { it.copy(rainSensitivity = sensitivity) }
     fun setThunderstormAlertEnabled(enabled: Boolean) = updatePrefs { it.copy(thunderstormEnabled = enabled) }
@@ -215,6 +252,16 @@ class AlertsViewModel(
     fun setHeatUvAlertEnabled(enabled: Boolean) = updatePrefs { it.copy(heatUvEnabled = enabled) }
     fun setAirQualityAlertEnabled(enabled: Boolean) = updatePrefs { it.copy(airQualityEnabled = enabled) }
     fun setOfficialWarningsPushEnabled(enabled: Boolean) = updatePrefs { it.copy(officialWarningsPushEnabled = enabled) }
+
+    fun setQuietHoursEnabled(enabled: Boolean) = updatePrefs { it.copy(quietHoursEnabled = enabled) }
+    fun setQuietHoursWindow(startHour: Int, endHour: Int) = updatePrefs {
+        it.copy(quietStartHour = startHour.coerceIn(0, 23), quietEndHour = endHour.coerceIn(0, 23))
+    }
+    fun setQuietHoursAllowRed(allow: Boolean) = updatePrefs { it.copy(quietHoursAllowRed = allow) }
+    fun setMorningBriefingEnabled(enabled: Boolean) = updatePrefs { it.copy(morningBriefingEnabled = enabled) }
+    fun setMorningBriefingTime(hour: Int, minute: Int) = updatePrefs {
+        it.copy(morningBriefingHour = hour.coerceIn(0, 23), morningBriefingMinute = minute.coerceIn(0, 59))
+    }
 
     private fun updatePrefs(transform: (AlertPreferences) -> AlertPreferences) {
         viewModelScope.launch {

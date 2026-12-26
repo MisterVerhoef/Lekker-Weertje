@@ -13,6 +13,7 @@ import nl.misterverhoef.lekkerweertje.core.domain.MinutelyPrecipitation
 import nl.misterverhoef.lekkerweertje.core.domain.ModelComparisonSnapshot
 import nl.misterverhoef.lekkerweertje.core.domain.ModelForecastSeries
 import nl.misterverhoef.lekkerweertje.core.domain.ModelHourlyPoint
+import nl.misterverhoef.lekkerweertje.core.domain.PollenInfo
 import nl.misterverhoef.lekkerweertje.core.domain.SavedLocation
 import nl.misterverhoef.lekkerweertje.core.domain.WeatherFormatters
 import nl.misterverhoef.lekkerweertje.core.domain.WeatherModelId
@@ -48,6 +49,7 @@ class OpenMeteoClient(
             ?: throw IllegalStateException("Geen actuele weerdata ontvangen van Open-Meteo")
 
         val hourlyList = buildHourlyList(forecast.hourly, currentDto.time)
+        val extendedHourlyList = buildExtendedHourlyList(forecast.hourly)
         val minutelyList = buildMinutelyList(forecast.minutely15, currentDto.time)
         val dailyList = buildDailyList(forecast.daily)
 
@@ -69,24 +71,51 @@ class OpenMeteoClient(
             observationTimeIso = currentDto.time
         )
 
-        val aqi = airQualityDto?.current?.europeanAqi?.let { value ->
+        val aqiCurrent = airQualityDto?.current
+        val aqi = aqiCurrent?.europeanAqi?.let { value ->
             AirQualityInfo(
                 europeanAqi = value,
-                pm25 = airQualityDto.current.pm25,
-                pm10 = airQualityDto.current.pm10,
-                nitrogenDioxide = airQualityDto.current.nitrogenDioxide,
-                ozone = airQualityDto.current.ozone,
-                measuredTimeIso = airQualityDto.current.time
+                pm25 = aqiCurrent.pm25,
+                pm10 = aqiCurrent.pm10,
+                nitrogenDioxide = aqiCurrent.nitrogenDioxide,
+                ozone = aqiCurrent.ozone,
+                measuredTimeIso = aqiCurrent.time
             )
+        }
+
+        val pollen = aqiCurrent?.let { curr ->
+            val hasAnyReading = listOf(
+                curr.alderPollen,
+                curr.birchPollen,
+                curr.grassPollen,
+                curr.mugwortPollen,
+                curr.olivePollen,
+                curr.ragweedPollen
+            ).any { it != null }
+            if (hasAnyReading) {
+                PollenInfo(
+                    alder = curr.alderPollen,
+                    birch = curr.birchPollen,
+                    grass = curr.grassPollen,
+                    mugwort = curr.mugwortPollen,
+                    olive = curr.olivePollen,
+                    ragweed = curr.ragweedPollen,
+                    measuredTimeIso = curr.time
+                )
+            } else {
+                null
+            }
         }
 
         WeatherSnapshot(
             locationId = location.id,
             current = current,
             hourly = hourlyList,
+            extendedHourly = extendedHourlyList,
             minutely15 = minutelyList,
             daily = dailyList,
             airQuality = aqi,
+            pollen = pollen,
             fetchedAtEpochMs = nowMs
         )
     }
@@ -162,7 +191,10 @@ class OpenMeteoClient(
         val url = "https://air-quality-api.open-meteo.com/v1/air-quality".toHttpUrl().newBuilder()
             .addQueryParameter("latitude", formatCoord(lat))
             .addQueryParameter("longitude", formatCoord(lon))
-            .addQueryParameter("current", "european_aqi,pm2_5,pm10,nitrogen_dioxide,ozone")
+            .addQueryParameter(
+                "current",
+                "european_aqi,pm2_5,pm10,nitrogen_dioxide,ozone,alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,olive_pollen,ragweed_pollen"
+            )
             .addQueryParameter("domains", "cams_europe")
             .addQueryParameter("timezone", "auto")
             .build()
@@ -274,6 +306,28 @@ class OpenMeteoClient(
             HourlyForecast(
                 timeIso = timeIso,
                 hourLabel = if (offset == 0) "Nu" else WeatherFormatters.formatIsoHour(timeIso),
+                temperatureC = hourly.temperature2m.getOrNull(idx) ?: 0.0,
+                apparentTemperatureC = hourly.apparentTemperature.getOrNull(idx)
+                    ?: hourly.temperature2m.getOrNull(idx) ?: 0.0,
+                precipitationProbability = hourly.precipitationProbability.getOrNull(idx) ?: 0,
+                precipitationMm = hourly.precipitation.getOrNull(idx) ?: 0.0,
+                weatherCode = hourly.weatherCode.getOrNull(idx) ?: 0,
+                isDay = (hourly.isDay.getOrNull(idx) ?: 1) == 1,
+                windSpeedKmh = hourly.windSpeed10m.getOrNull(idx) ?: 0.0,
+                windDirectionDeg = hourly.windDirection10m.getOrNull(idx) ?: 0,
+                cloudCoverPercent = hourly.cloudCover.getOrNull(idx) ?: 0,
+                uvIndex = hourly.uvIndex.getOrNull(idx) ?: 0.0
+            )
+        }
+    }
+
+    private fun buildExtendedHourlyList(hourly: HourlyDto?): List<HourlyForecast> {
+        if (hourly == null || hourly.time.isEmpty()) return emptyList()
+        return hourly.time.indices.map { idx ->
+            val timeIso = hourly.time[idx]
+            HourlyForecast(
+                timeIso = timeIso,
+                hourLabel = WeatherFormatters.formatIsoHour(timeIso),
                 temperatureC = hourly.temperature2m.getOrNull(idx) ?: 0.0,
                 apparentTemperatureC = hourly.apparentTemperature.getOrNull(idx)
                     ?: hourly.temperature2m.getOrNull(idx) ?: 0.0,
@@ -406,7 +460,13 @@ private data class AirQualityCurrentDto(
     @SerialName("pm2_5") val pm25: Double? = null,
     val pm10: Double? = null,
     @SerialName("nitrogen_dioxide") val nitrogenDioxide: Double? = null,
-    val ozone: Double? = null
+    val ozone: Double? = null,
+    @SerialName("alder_pollen") val alderPollen: Double? = null,
+    @SerialName("birch_pollen") val birchPollen: Double? = null,
+    @SerialName("grass_pollen") val grassPollen: Double? = null,
+    @SerialName("mugwort_pollen") val mugwortPollen: Double? = null,
+    @SerialName("olive_pollen") val olivePollen: Double? = null,
+    @SerialName("ragweed_pollen") val ragweedPollen: Double? = null
 )
 
 @Serializable

@@ -1,6 +1,7 @@
 package nl.misterverhoef.lekkerweertje.feature.weather
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,10 +22,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Air
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.CloudQueue
 import androidx.compose.material.icons.outlined.Compress
 import androidx.compose.material.icons.outlined.ExpandLess
@@ -42,10 +46,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,9 +60,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.distinctUntilChanged
 import nl.misterverhoef.lekkerweertje.core.domain.AirQualityInfo
 import nl.misterverhoef.lekkerweertje.core.domain.AlertSeverity
 import nl.misterverhoef.lekkerweertje.core.domain.DailyForecast
@@ -63,7 +72,9 @@ import nl.misterverhoef.lekkerweertje.core.domain.HourlyForecast
 import nl.misterverhoef.lekkerweertje.core.domain.KnmiStationObservation
 import nl.misterverhoef.lekkerweertje.core.domain.LocalAlertType
 import nl.misterverhoef.lekkerweertje.core.domain.LocalWeatherAlert
+import nl.misterverhoef.lekkerweertje.core.domain.SavedLocation
 import nl.misterverhoef.lekkerweertje.core.domain.UserPreferences
+import nl.misterverhoef.lekkerweertje.core.domain.WeatherBriefingEngine
 import nl.misterverhoef.lekkerweertje.core.domain.WeatherFormatters
 import nl.misterverhoef.lekkerweertje.core.domain.WeatherSnapshot
 import nl.misterverhoef.lekkerweertje.core.ui.components.GlassCard
@@ -84,28 +95,163 @@ fun WeatherHomeScreen(
     uiState: WeatherUiState,
     localAlerts: List<LocalWeatherAlert> = emptyList(),
     onRefresh: () -> Unit,
+    onSelectLocation: (String) -> Unit = {},
+    onOpenRadar: () -> Unit = {},
     onOpenAlerts: () -> Unit,
     onOpenModels: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val pagerLocations = remember(uiState.savedLocations, uiState.activeLocation) {
+        uiState.pagerLocations
+    }
+    val activeIndex = remember(pagerLocations, uiState.activeLocation.id) {
+        pagerLocations.indexOfFirst { it.id == uiState.activeLocation.id }.coerceAtLeast(0)
+    }
+    val pagerState = rememberPagerState(
+        initialPage = activeIndex,
+        pageCount = { pagerLocations.size.coerceAtLeast(1) }
+    )
+    val pendingExternalTargetId = remember { mutableStateOf<String?>(null) }
+    val latestLocations by rememberUpdatedState(pagerLocations)
+    val latestActiveId by rememberUpdatedState(uiState.activeLocation.id)
+    val latestOnSelectLocation by rememberUpdatedState(onSelectLocation)
+
+    // Sync pager when user picks a city from header chips or search sheet
+    LaunchedEffect(uiState.activeLocation.id, pagerLocations.map { it.id }) {
+        val target = pagerLocations.indexOfFirst { it.id == uiState.activeLocation.id }
+        if (target >= 0 && target != pagerState.currentPage) {
+            pendingExternalTargetId.value = uiState.activeLocation.id
+            try {
+                pagerState.animateScrollToPage(target)
+            } finally {
+                pendingExternalTargetId.value = null
+            }
+        }
+    }
+
+    // Sync active location when user swipes horizontally between favorite cities
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage to pagerState.isScrollInProgress }
+            .distinctUntilChanged()
+            .collect { (settled, scrolling) ->
+                if (!scrolling && pendingExternalTargetId.value == null) {
+                    val targetLoc = latestLocations.getOrNull(settled)
+                    if (targetLoc != null && targetLoc.id != latestActiveId) {
+                        latestOnSelectLocation(targetLoc.id)
+                    }
+                }
+            }
+    }
+
+    Column(modifier = modifier.fillMaxSize()) {
+        if (pagerLocations.size > 1) {
+            FavoritePagerIndicatorStrip(
+                locations = pagerLocations,
+                currentPage = pagerState.currentPage.coerceIn(0, pagerLocations.lastIndex)
+            )
+        }
+
+        HorizontalPager(
+            state = pagerState,
+            key = { page -> pagerLocations.getOrNull(page)?.id ?: "page_$page" },
+            beyondViewportPageCount = 1,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .testTag("weather_home_pager")
+        ) { pageIndex ->
+            val pageLocation = pagerLocations.getOrNull(pageIndex) ?: uiState.activeLocation
+            val isActivePage = pageLocation.id == uiState.activeLocation.id
+            val pageSnapshot = uiState.cachedSnapshotsByLocationId[pageLocation.id]
+                ?: if (isActivePage) uiState.snapshot else null
+
+            WeatherHomeLocationPage(
+                location = pageLocation,
+                snapshot = pageSnapshot,
+                uiState = uiState,
+                isActivePage = isActivePage,
+                localAlerts = if (isActivePage) localAlerts else emptyList(),
+                onRefresh = onRefresh,
+                onOpenRadar = onOpenRadar,
+                onOpenAlerts = onOpenAlerts,
+                onOpenModels = onOpenModels
+            )
+        }
+    }
+}
+
+@Composable
+private fun FavoritePagerIndicatorStrip(
+    locations: List<SavedLocation>,
+    currentPage: Int
+) {
     val glass = LocalGlassPalette.current
-    val snapshot = uiState.snapshot
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 4.dp)
+            .testTag("home_pager_indicator"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = "Veeg voor favorieten (${currentPage + 1}/${locations.size})",
+            style = MaterialTheme.typography.labelSmall,
+            color = glass.textSecondary
+        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            locations.forEachIndexed { idx, _ ->
+                val selected = idx == currentPage
+                val dotWidth by animateDpAsState(
+                    targetValue = if (selected) 20.dp else 7.dp,
+                    label = "pagerDotWidth_$idx"
+                )
+                Box(
+                    modifier = Modifier
+                        .width(dotWidth)
+                        .height(6.dp)
+                        .clip(CircleShape)
+                        .background(if (selected) glass.accent else glass.border)
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WeatherHomeLocationPage(
+    location: SavedLocation,
+    snapshot: WeatherSnapshot?,
+    uiState: WeatherUiState,
+    isActivePage: Boolean,
+    localAlerts: List<LocalWeatherAlert>,
+    onRefresh: () -> Unit,
+    onOpenRadar: () -> Unit,
+    onOpenAlerts: () -> Unit,
+    onOpenModels: () -> Unit
+) {
+    val glass = LocalGlassPalette.current
     val prefs = uiState.preferences
+    var selectedDayForDetail by remember(location.id) { mutableStateOf<DailyForecast?>(null) }
 
     PullToRefreshBox(
-        isRefreshing = uiState.isRefreshing,
+        isRefreshing = isActivePage && uiState.isRefreshing,
         onRefresh = onRefresh,
-        modifier = modifier.fillMaxSize()
+        modifier = Modifier.fillMaxSize()
     ) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .testTag("weather_home_list"),
+                .testTag(if (isActivePage) "weather_home_list" else "weather_home_list_${location.id}"),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Offline or stale data banner
-            if (uiState.isOffline && snapshot != null) {
+            if (isActivePage && uiState.isOffline && snapshot != null) {
                 item(key = "offline_banner") {
                     GlassStatusBanner(
                         message = "Offline · opgeslagen gegevens (${WeatherFormatters.formatRelativeAgeNl(snapshot.fetchedAtEpochMs)})",
@@ -115,8 +261,8 @@ fun WeatherHomeScreen(
                 }
             }
 
-            // Active official warning banner for the location's country
-            val topAlert = uiState.activeCountryAlerts?.alerts?.firstOrNull()
+            // Active official warning banner for the active location
+            val topAlert = if (isActivePage) uiState.activeCountryAlerts?.alerts?.firstOrNull() else null
             if (topAlert != null) {
                 item(key = "alert_banner") {
                     val accent = when (topAlert.severity) {
@@ -126,7 +272,7 @@ fun WeatherHomeScreen(
                         AlertSeverity.GREEN -> StatusGreen
                     }
                     GlassStatusBanner(
-                        message = "${topAlert.severity.codeLabelNl} (${uiState.activeLocation.countryCode}): ${topAlert.eventType} — ${topAlert.areaDesc}",
+                        message = "${topAlert.severity.codeLabelNl} (${location.countryCode}): ${topAlert.eventType} — ${topAlert.areaDesc}",
                         icon = Icons.Outlined.WarningAmber,
                         accentColor = accent,
                         actionLabel = "Bekijk",
@@ -166,7 +312,7 @@ fun WeatherHomeScreen(
 
             // Initial loading shimmer or error without cache
             if (snapshot == null) {
-                if (uiState.errorMessage != null && !uiState.isRefreshing) {
+                if (isActivePage && uiState.errorMessage != null && !uiState.isRefreshing) {
                     item(key = "empty_error") {
                         GlassErrorCard(
                             title = "Weerdata niet beschikbaar",
@@ -176,8 +322,8 @@ fun WeatherHomeScreen(
                     }
                 } else {
                     item(key = "shimmer_hero") { GlassShimmerCard(height = 170.dp) }
-                    item(key = "shimmer_metrics") { GlassShimmerCard(height = 104.dp) }
-                    item(key = "shimmer_hourly") { GlassShimmerCard(height = 148.dp) }
+                    item(key = "shimmer_advice") { GlassShimmerCard(height = 124.dp) }
+                    item(key = "shimmer_rain") { GlassShimmerCard(height = 148.dp) }
                     item(key = "shimmer_daily") { GlassShimmerCard(height = 220.dp) }
                 }
                 return@LazyColumn
@@ -186,6 +332,23 @@ fun WeatherHomeScreen(
             // Hero Current Weather
             item(key = "hero") {
                 HeroCurrentSection(snapshot = snapshot, prefs = prefs)
+            }
+
+            // Instant Dutch weather & clothing briefing (zero-latency)
+            item(key = "weather_advice") {
+                val briefing = remember(snapshot, prefs) {
+                    WeatherBriefingEngine.buildBriefing(snapshot, prefs)
+                }
+                HomeWeatherAdviceCard(briefing = briefing)
+            }
+
+            // Interactive 2-hour minute-by-minute rain graph
+            item(key = "two_hour_rain") {
+                HomeTwoHourRainCard(
+                    snapshot = snapshot,
+                    prefs = prefs,
+                    onOpenRadar = onOpenRadar
+                )
             }
 
             // Primary 3-column metrics
@@ -212,10 +375,21 @@ fun WeatherHomeScreen(
                 }
             }
 
-            // 7-day forecast with temperature range bars
+            // 7-day forecast with interactive clickable day details
             if (snapshot.daily.isNotEmpty()) {
                 item(key = "daily_forecast") {
-                    DailyForecastCard(daily = snapshot.daily, prefs = prefs)
+                    DailyForecastCard(
+                        daily = snapshot.daily,
+                        prefs = prefs,
+                        onSelectDay = { day -> selectedDayForDetail = day }
+                    )
+                }
+            }
+
+            // Sun trajectory arc, golden hour & live moon phase
+            if (snapshot.daily.isNotEmpty()) {
+                item(key = "sun_moon_arc") {
+                    SunAndMoonArcCard(snapshot = snapshot, location = location)
                 }
             }
 
@@ -223,6 +397,13 @@ fun WeatherHomeScreen(
             snapshot.airQuality?.let { aqi ->
                 item(key = "air_quality") {
                     AirQualityCard(aqi = aqi)
+                }
+            }
+
+            // Pollen & Hay Fever (CAMS Europe)
+            snapshot.pollen?.let { pollen ->
+                item(key = "pollen_hay_fever") {
+                    PollenHayFeverCard(pollen = pollen)
                 }
             }
 
@@ -295,6 +476,20 @@ fun WeatherHomeScreen(
                 Spacer(Modifier.height(8.dp))
             }
         }
+    }
+
+    selectedDayForDetail?.let { chosenDay ->
+        val dayHours = remember(chosenDay.dateIso, snapshot) {
+            val pool = snapshot?.extendedHourly?.takeIf { it.isNotEmpty() } ?: snapshot?.hourly.orEmpty()
+            pool.filter { it.timeIso.startsWith(chosenDay.dateIso) }
+        }
+        DayForecastDetailSheet(
+            day = chosenDay,
+            dayHours = dayHours,
+            locationName = location.name,
+            prefs = prefs,
+            onDismiss = { selectedDayForDetail = null }
+        )
     }
 }
 
@@ -734,117 +929,117 @@ private fun HourlyForecastCard(
 @Composable
 private fun DailyForecastCard(
     daily: List<DailyForecast>,
-    prefs: UserPreferences
+    prefs: UserPreferences,
+    onSelectDay: (DailyForecast) -> Unit
 ) {
     val glass = LocalGlassPalette.current
     val weekMin = daily.minOfOrNull { it.tempMinC } ?: 0.0
     val weekMax = daily.maxOfOrNull { it.tempMaxC } ?: 20.0
     val rangeSpan = (weekMax - weekMin).coerceAtLeast(1.0)
-    var expandedIndex by remember { mutableStateOf<Int?>(null) }
 
-    GlassCard {
+    GlassCard(modifier = Modifier.testTag("daily_forecast_card")) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "Komende 7 dagen",
+                style = MaterialTheme.typography.titleMedium,
+                color = glass.textPrimary
+            )
+            Text(
+                text = "Tik voor details",
+                style = MaterialTheme.typography.labelSmall,
+                color = glass.accent
+            )
+        }
+        Spacer(Modifier.height(4.dp))
         Text(
-            text = "Komende 7 dagen",
-            style = MaterialTheme.typography.titleMedium,
-            color = glass.textPrimary
+            text = "Balk toont het temperatuurbereik binnen deze week (${WeatherFormatters.formatTemperature(weekMin, prefs.temperatureUnit)} – ${WeatherFormatters.formatTemperature(weekMax, prefs.temperatureUnit, includeUnit = true)})",
+            style = MaterialTheme.typography.labelSmall,
+            color = glass.textSecondary
         )
         Spacer(Modifier.height(8.dp))
         daily.forEachIndexed { idx, day ->
-            val isExpanded = expandedIndex == idx
-            Column(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = 48.dp)
-                    .clickable { expandedIndex = if (isExpanded) null else idx }
-                    .padding(vertical = 8.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(role = Role.Button) { onSelectDay(day) }
+                    .testTag("daily_forecast_row_$idx")
+                    .padding(vertical = 8.dp, horizontal = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
+                Text(
+                    text = day.dayName,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontWeight = if (idx == 0) FontWeight.Bold else FontWeight.Medium
+                    ),
+                    color = glass.textPrimary,
+                    modifier = Modifier.width(82.dp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                WeatherGlyph(
+                    weatherCode = day.weatherCode,
+                    isDay = true,
+                    size = 26.dp
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = if (day.precipitationProbabilityMax >= 15) "${day.precipitationProbabilityMax}%" else "",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = glass.accent,
+                    modifier = Modifier.width(34.dp)
+                )
+                Text(
+                    text = WeatherFormatters.formatTemperature(day.tempMinC, prefs.temperatureUnit),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = glass.textSecondary,
+                    modifier = Modifier.width(30.dp)
+                )
+                // Normalized temperature range bar
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(6.dp)
+                        .clip(CircleShape)
+                        .background(glass.borderSubtle)
                 ) {
-                    Text(
-                        text = day.dayName,
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontWeight = if (idx == 0) FontWeight.Bold else FontWeight.Medium
-                        ),
-                        color = glass.textPrimary,
-                        modifier = Modifier.width(86.dp),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    WeatherGlyph(
-                        weatherCode = day.weatherCode,
-                        isDay = true,
-                        size = 26.dp
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = if (day.precipitationProbabilityMax >= 15) "${day.precipitationProbabilityMax}%" else "",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = glass.accent,
-                        modifier = Modifier.width(34.dp)
-                    )
-                    Text(
-                        text = WeatherFormatters.formatTemperature(day.tempMinC, prefs.temperatureUnit),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = glass.textSecondary,
-                        modifier = Modifier.width(32.dp)
-                    )
-                    // Normalized temperature range bar
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(6.dp)
-                            .clip(CircleShape)
-                            .background(glass.borderSubtle)
-                    ) {
-                        val startFrac = ((day.tempMinC - weekMin) / rangeSpan).toFloat().coerceIn(0f, 0.9f)
-                        val widthFrac = ((day.tempMaxC - day.tempMinC) / rangeSpan).toFloat().coerceIn(0.1f, 1f - startFrac)
-                        Row(Modifier.fillMaxSize()) {
-                            if (startFrac > 0f) Spacer(Modifier.weight(startFrac))
-                            Box(
-                                modifier = Modifier
-                                    .weight(widthFrac)
-                                    .fillMaxSize()
-                                    .clip(CircleShape)
-                                    .background(
-                                        Brush.horizontalGradient(
-                                            listOf(glass.accent, AlertYellow)
-                                        )
+                    val startFrac = ((day.tempMinC - weekMin) / rangeSpan).toFloat().coerceIn(0f, 0.9f)
+                    val widthFrac = ((day.tempMaxC - day.tempMinC) / rangeSpan).toFloat().coerceIn(0.1f, 1f - startFrac)
+                    Row(Modifier.fillMaxSize()) {
+                        if (startFrac > 0f) Spacer(Modifier.weight(startFrac))
+                        Box(
+                            modifier = Modifier
+                                .weight(widthFrac)
+                                .fillMaxSize()
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(glass.accent, AlertYellow)
                                     )
-                            )
-                            val rem = (1f - startFrac - widthFrac).coerceAtLeast(0f)
-                            if (rem > 0f) Spacer(Modifier.weight(rem))
-                        }
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = WeatherFormatters.formatTemperature(day.tempMaxC, prefs.temperatureUnit),
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = glass.textPrimary,
-                        modifier = Modifier.width(32.dp)
-                    )
-                }
-
-                AnimatedVisibility(visible = isExpanded) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = WeatherFormatters.wmoDescriptionNl(day.weatherCode),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = glass.textSecondary
+                                )
                         )
-                        Text(
-                            text = "Regen ${WeatherFormatters.formatPrecipitation(day.precipitationSumMm, prefs.precipitationUnit)} · Wind max ${WeatherFormatters.formatWind(day.windSpeedMaxKmh, prefs.windUnit)}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = glass.textSecondary
-                        )
+                        val rem = (1f - startFrac - widthFrac).coerceAtLeast(0f)
+                        if (rem > 0f) Spacer(Modifier.weight(rem))
                     }
                 }
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = WeatherFormatters.formatTemperature(day.tempMaxC, prefs.temperatureUnit),
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = glass.textPrimary,
+                    modifier = Modifier.width(30.dp)
+                )
+                Icon(
+                    imageVector = Icons.Outlined.ChevronRight,
+                    contentDescription = "Bekijk details voor ${day.dayName}",
+                    tint = glass.textSecondary,
+                    modifier = Modifier.size(18.dp)
+                )
             }
             if (idx < daily.lastIndex) {
                 HorizontalDivider(color = glass.borderSubtle)

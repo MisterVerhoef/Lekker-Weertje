@@ -19,12 +19,30 @@ import nl.misterverhoef.lekkerweertje.core.domain.RadarSource
 import nl.misterverhoef.lekkerweertje.core.domain.RadarTimeline
 import nl.misterverhoef.lekkerweertje.core.network.KnmiSecrets
 
+enum class RadarPlaybackSpeed(
+    val multiplier: Float,
+    val label: String,
+    val frameDelayMs: Long,
+    val loopPauseMs: Long
+) {
+    SLOW(0.5f, "0.5×", 860L, 1450L),
+    NORMAL(1.0f, "1×", 460L, 1000L),
+    FAST(2.0f, "2×", 230L, 620L);
+
+    fun next(): RadarPlaybackSpeed = when (this) {
+        SLOW -> NORMAL
+        NORMAL -> FAST
+        FAST -> SLOW
+    }
+}
+
 data class RadarUiState(
     val selectedSource: RadarSource = if (KnmiSecrets.hasWmsKey) RadarSource.KNMI_WMS else RadarSource.RAINVIEWER,
     val isKnmiWmsConfigured: Boolean = KnmiSecrets.hasWmsKey,
     val timeline: RadarTimeline? = null,
     val selectedFrameIndex: Int = 0,
     val isPlaying: Boolean = false,
+    val playbackSpeed: RadarPlaybackSpeed = RadarPlaybackSpeed.NORMAL,
     val isLoading: Boolean = true,
     val fallbackNotice: String? = null,
     val errorMessage: String? = null,
@@ -165,6 +183,21 @@ class RadarViewModel(
         }
     }
 
+    fun cyclePlaybackSpeed() {
+        _uiState.update { it.copy(playbackSpeed = it.playbackSpeed.next()) }
+    }
+
+    fun setPlaybackSpeed(speed: RadarPlaybackSpeed) {
+        _uiState.update { it.copy(playbackSpeed = speed) }
+    }
+
+    fun jumpToNowFrame() {
+        val frames = _uiState.value.timeline?.frames.orEmpty()
+        if (frames.isEmpty()) return
+        val nowIdx = frames.indexOfLast { !it.isNowcast }.takeIf { it >= 0 } ?: 0
+        selectFrame(nowIdx)
+    }
+
     fun pausePlayback() {
         playbackJob?.cancel()
         playbackJob = null
@@ -187,7 +220,11 @@ class RadarViewModel(
                 val readySet = state.bufferSnapshot.readyFrameIndices
                 val sortedReady = if (readySet.size >= 2) readySet.sorted() else null
                 val loopEndIdx = sortedReady?.lastOrNull() ?: (count - 1)
-                val stepDelayMs = if (state.selectedFrameIndex >= loopEndIdx) 1050L else 480L
+                val stepDelayMs = if (state.selectedFrameIndex >= loopEndIdx) {
+                    state.playbackSpeed.loopPauseMs
+                } else {
+                    state.playbackSpeed.frameDelayMs
+                }
                 delay(stepDelayMs)
 
                 _uiState.update { current ->

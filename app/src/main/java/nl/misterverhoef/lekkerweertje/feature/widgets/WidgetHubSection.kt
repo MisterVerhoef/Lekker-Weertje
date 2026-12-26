@@ -3,6 +3,7 @@ package nl.misterverhoef.lekkerweertje.feature.widgets
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -33,8 +34,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -77,21 +78,39 @@ fun WidgetHubSection(
     val glass = LocalGlassPalette.current
     val scene = LocalLiquidGlassScene.current
     val scope = rememberCoroutineScope()
+    val configStore = remember(context) { WidgetConfigStore(context.applicationContext) }
+    val globalSettings by configStore.globalSettingsFlow.collectAsState(initial = WidgetGlobalSettings())
 
-    var placedCount by remember { mutableIntStateOf(0) }
+    var placedWidgets by remember { mutableStateOf<List<PlacedWidgetInfo>>(emptyList()) }
+    var placedBindings by remember { mutableStateOf<Map<Int, WidgetBinding>>(emptyMap()) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var isSyncing by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        placedCount = WidgetSyncManager.getPlacedWidgetCount(context)
+        val placed = WidgetSyncManager.getPlacedWidgetsInfo(context)
+        placedWidgets = placed
+        placedBindings = configStore.getBindingsForIds(placed.map { it.appWidgetId })
     }
 
-    val rainSummary = remember(snapshot, preferences) {
+    val effectiveWidgetPrefs = remember(preferences, globalSettings) {
+        WidgetSettingsResolver.resolveEffectivePreferences(preferences, globalSettings)
+    }
+
+    val rainSummary = remember(snapshot, effectiveWidgetPrefs) {
         WidgetRainSummaryCalculator.summarize(
             minutely15 = snapshot?.minutely15.orEmpty(),
             hourly = snapshot?.hourly.orEmpty(),
-            prefs = preferences
+            prefs = effectiveWidgetPrefs
         )
+    }
+
+    fun updateGlobalWidgetSettings(updated: WidgetGlobalSettings, feedback: String) {
+        scope.launch {
+            configStore.saveGlobalSettings(updated)
+            WidgetSyncManager.updateAllWidgets(context)
+            WidgetRefreshScheduler.syncScheduleNow(context, forceUpdate = true)
+            statusMessage = feedback
+        }
     }
 
     Column(
@@ -115,10 +134,10 @@ fun WidgetHubSection(
                     color = glass.textPrimary
                 )
                 Text(
-                    text = if (placedCount > 0) {
-                        "$placedCount actieve widget(s) · ververst automatisch elke 30 min"
+                    text = if (placedWidgets.isNotEmpty()) {
+                        "${placedWidgets.size} actieve widget(s) · ${globalSettings.refreshInterval.labelNl.lowercase()}"
                     } else {
-                        "Kies per widget een favoriete plaats of volg je actieve stad"
+                        "Kies eenheden, update-interval en locatie per widget"
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = glass.textSecondary
@@ -140,7 +159,11 @@ fun WidgetHubSection(
                 modifier = Modifier.size(16.dp)
             )
             Text(
-                text = "Automatische achtergrond-sync: elke 30 minuten + directe vernieuwknop op elke widget.",
+                text = if (globalSettings.refreshInterval.isAutomatic) {
+                    "Automatische achtergrond-sync: ${globalSettings.refreshInterval.labelNl.lowercase()} + vernieuwknop op elke widget."
+                } else {
+                    "Achtergrond-sync staat op handmatig · ververs via de vernieuwknop op je widget."
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = glass.textSecondary,
                 modifier = Modifier.weight(1f)
@@ -155,10 +178,12 @@ fun WidgetHubSection(
                 isSyncing = true
                 scope.launch {
                     WidgetSyncManager.updateAllWidgets(context)
-                    WidgetRefreshScheduler.syncSchedule(context)
-                    placedCount = WidgetSyncManager.getPlacedWidgetCount(context)
-                    statusMessage = if (placedCount > 0) {
-                        "Alle $placedCount geplaatste widget(s) zijn bijgewerkt."
+                    WidgetRefreshScheduler.syncScheduleNow(context, forceUpdate = true)
+                    val refreshedPlaced = WidgetSyncManager.getPlacedWidgetsInfo(context)
+                    placedWidgets = refreshedPlaced
+                    placedBindings = configStore.getBindingsForIds(refreshedPlaced.map { it.appWidgetId })
+                    statusMessage = if (refreshedPlaced.isNotEmpty()) {
+                        "Alle ${refreshedPlaced.size} geplaatste widget(s) zijn bijgewerkt."
                     } else {
                         "Nog geen widgets geplaatst. Tik hieronder op 'Zet op startscherm'."
                     }
@@ -184,6 +209,87 @@ fun WidgetHubSection(
         }
     }
 
+    // Widget display units & background refresh interval settings
+    WidgetUnitsAndIntervalCard(
+        title = "Widget-instellingen",
+        subtitle = "Standaard weergave-eenheden en update-interval voor alle startschermwidgets.",
+        appPreferences = preferences,
+        defaultIntervalLabel = null,
+        selectedTemperature = globalSettings.temperatureUnitOverride,
+        selectedWind = globalSettings.windUnitOverride,
+        selectedPrecipitation = globalSettings.precipitationUnitOverride,
+        selectedInterval = globalSettings.refreshInterval,
+        includeDefaultIntervalChip = false,
+        tagPrefix = "widget_hub",
+        onTemperatureChange = { unit ->
+            updateGlobalWidgetSettings(
+                globalSettings.copy(temperatureUnitOverride = unit),
+                "Widget-temperatuur ingesteld op ${unit?.labelNl ?: "app-instelling"}."
+            )
+        },
+        onWindChange = { unit ->
+            updateGlobalWidgetSettings(
+                globalSettings.copy(windUnitOverride = unit),
+                "Widget-windsnelheid ingesteld op ${unit?.symbol ?: "app-instelling"}."
+            )
+        },
+        onPrecipitationChange = { unit ->
+            updateGlobalWidgetSettings(
+                globalSettings.copy(precipitationUnitOverride = unit),
+                "Widget-neerslag ingesteld op ${unit?.labelNl ?: "app-instelling"}."
+            )
+        },
+        onIntervalChange = { interval ->
+            val target = interval ?: WidgetRefreshInterval.MINUTES_30
+            updateGlobalWidgetSettings(
+                globalSettings.copy(refreshInterval = target),
+                "Update-interval voor widgets ingesteld op: ${target.labelNl}."
+            )
+        }
+    )
+
+    // Direct per-widget configuration list for already placed widgets
+    if (placedWidgets.isNotEmpty()) {
+        GlassCard {
+            Text(
+                text = "Geplaatste widgets (${placedWidgets.size})",
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                color = glass.textPrimary
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "Tik op een widget om locatie, eenheden of update-interval afzonderlijk aan te passen.",
+                style = MaterialTheme.typography.bodySmall,
+                color = glass.textSecondary
+            )
+            Spacer(Modifier.height(10.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                placedWidgets.forEach { info ->
+                    val binding = placedBindings[info.appWidgetId]
+                    val effPrefs = WidgetSettingsResolver.resolveEffectivePreferences(preferences, globalSettings, binding)
+                    val effInterval = WidgetSettingsResolver.resolveEffectiveInterval(globalSettings, binding)
+                    val locLabel = if (binding == null || binding.followActiveLocation) {
+                        "Actieve stad"
+                    } else {
+                        "Vaste locatie"
+                    }
+                    val summary = "$locLabel · ${effPrefs.temperatureUnit.symbol}, ${effPrefs.windUnit.symbol}, ${effPrefs.precipitationUnit.symbol} · ${effInterval.shortLabelNl}"
+                    PlacedWidgetConfigureRow(
+                        typeLabel = info.typeLabelNl,
+                        summaryLine = summary,
+                        appWidgetId = info.appWidgetId,
+                        onConfigure = {
+                            val intent = Intent(context, WidgetConfigureActivity::class.java).apply {
+                                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, info.appWidgetId)
+                            }
+                            context.startActivity(intent)
+                        }
+                    )
+                }
+            }
+        }
+    }
+
     if (statusMessage != null) {
         GlassStatusBanner(
             message = statusMessage!!,
@@ -193,11 +299,11 @@ fun WidgetHubSection(
     }
 
     val current = snapshot?.current
-    val tempStr = current?.let { WeatherFormatters.formatTemperature(it.temperatureC, preferences.temperatureUnit) } ?: "16°"
-    val feelsStr = current?.let { WeatherFormatters.formatTemperature(it.apparentTemperatureC, preferences.temperatureUnit) } ?: "15°"
+    val tempStr = current?.let { WeatherFormatters.formatTemperature(it.temperatureC, effectiveWidgetPrefs.temperatureUnit) } ?: "16°"
+    val feelsStr = current?.let { WeatherFormatters.formatTemperature(it.apparentTemperatureC, effectiveWidgetPrefs.temperatureUnit) } ?: "15°"
     val descStr = current?.let { WeatherFormatters.wmoDescriptionNl(it.weatherCode) } ?: "Half bewolkt"
     val windStr = current?.let {
-        WidgetWeatherLoader.formatCompactWind(it.windSpeedKmh, it.windGustsKmh, it.windDirectionDeg, preferences)
+        WidgetWeatherLoader.formatCompactWind(it.windSpeedKmh, it.windGustsKmh, it.windDirectionDeg, effectiveWidgetPrefs)
     } ?: "ZW 18 km/u"
 
     val previewBackdrop = Brush.verticalGradient(
@@ -366,7 +472,7 @@ fun WidgetHubSection(
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(h.hourLabel, style = MaterialTheme.typography.labelSmall, color = glass.textSecondary)
                                 Text(
-                                    WeatherFormatters.formatTemperature(h.temperatureC, preferences.temperatureUnit),
+                                    WeatherFormatters.formatTemperature(h.temperatureC, effectiveWidgetPrefs.temperatureUnit),
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                     color = glass.textPrimary
                                 )
@@ -474,7 +580,7 @@ fun WidgetHubSection(
                                     modifier = Modifier.weight(1f)
                                 )
                                 Text(
-                                    text = "${WeatherFormatters.formatTemperature(day.tempMinC, preferences.temperatureUnit)} / ${WeatherFormatters.formatTemperature(day.tempMaxC, preferences.temperatureUnit)}",
+                                    text = "${WeatherFormatters.formatTemperature(day.tempMinC, effectiveWidgetPrefs.temperatureUnit)} / ${WeatherFormatters.formatTemperature(day.tempMaxC, effectiveWidgetPrefs.temperatureUnit)}",
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                     color = glass.textPrimary
                                 )

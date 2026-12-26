@@ -108,13 +108,26 @@ data class KnmiStationObservation(
 )
 
 @Serializable
+data class PollenInfo(
+    val alder: Double? = null,
+    val birch: Double? = null,
+    val grass: Double? = null,
+    val mugwort: Double? = null,
+    val olive: Double? = null,
+    val ragweed: Double? = null,
+    val measuredTimeIso: String = ""
+)
+
+@Serializable
 data class WeatherSnapshot(
     val locationId: String,
     val current: CurrentWeather,
     val hourly: List<HourlyForecast>,
+    val extendedHourly: List<HourlyForecast> = emptyList(),
     val minutely15: List<MinutelyPrecipitation>,
     val daily: List<DailyForecast>,
     val airQuality: AirQualityInfo?,
+    val pollen: PollenInfo? = null,
     val knmiObservation: KnmiStationObservation? = null,
     val fetchedAtEpochMs: Long,
     val sourceAttribution: String = "Open-Meteo (best_match) & CAMS Europe"
@@ -314,6 +327,7 @@ data class UserPreferences(
     val precipitationUnit: PrecipitationUnit = PrecipitationUnit.MM,
     val themePreference: ThemePreference = ThemePreference.DYNAMIC,
     val reducedMotion: Boolean = false,
+    val seasonalEffectsEnabled: Boolean = true,
     val radarOpacity: Float = 0.72f
 )
 
@@ -339,10 +353,11 @@ enum class WeatherAtmosphere(val labelNl: String) {
 
 data class ThemePreviewOverride(
     val solarPhase: SolarPhase? = null,
-    val atmosphere: WeatherAtmosphere? = null
+    val atmosphere: WeatherAtmosphere? = null,
+    val seasonalEffect: SeasonalEffect? = null
 ) {
     val isActive: Boolean
-        get() = solarPhase != null || atmosphere != null
+        get() = solarPhase != null || atmosphere != null || seasonalEffect != null
 }
 
 enum class LocalAlertType(val labelNl: String) {
@@ -385,5 +400,12 @@ data class AlertPreferences(
     val frostSnowEnabled: Boolean = true,
     val heatUvEnabled: Boolean = true,
     val airQualityEnabled: Boolean = true,
-    val officialWarningsPushEnabled: Boolean = true
+    val officialWarningsPushEnabled: Boolean = true,
+    val quietHoursEnabled: Boolean = true,
+    val quietStartHour: Int = 22,
+    val quietEndHour: Int = 7,
+    val quietHoursAllowRed: Boolean = true,
+    val morningBriefingEnabled: Boolean = false,
+    val morningBriefingHour: Int = 7,
+    val morningBriefingMinute: Int = 30
 )

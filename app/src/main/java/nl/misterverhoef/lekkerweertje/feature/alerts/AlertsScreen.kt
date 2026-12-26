@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AcUnit
 import androidx.compose.material.icons.outlined.Air
+import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.CloudQueue
 import androidx.compose.material.icons.outlined.ExpandLess
@@ -44,6 +45,7 @@ import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material.icons.outlined.WbSunny
+import androidx.compose.material.icons.outlined.WbTwilight
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -68,6 +70,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import nl.misterverhoef.lekkerweertje.core.domain.AlertPreferences
+import nl.misterverhoef.lekkerweertje.core.domain.AlertSchedulePolicy
 import nl.misterverhoef.lekkerweertje.core.domain.AlertSeverity
 import nl.misterverhoef.lekkerweertje.core.domain.LocalAlertType
 import nl.misterverhoef.lekkerweertje.core.domain.LocalWeatherAlert
@@ -102,6 +105,12 @@ fun AlertsScreen(
     onHeatUvToggle: (Boolean) -> Unit,
     onAirQualityToggle: (Boolean) -> Unit,
     onOfficialPushToggle: (Boolean) -> Unit,
+    onQuietHoursToggle: (Boolean) -> Unit = {},
+    onQuietHoursWindowChange: (Int, Int) -> Unit = { _, _ -> },
+    onQuietHoursAllowRedToggle: (Boolean) -> Unit = {},
+    onMorningBriefingToggle: (Boolean) -> Unit = {},
+    onMorningBriefingTimeChange: (Int, Int) -> Unit = { _, _ -> },
+    onSendTestMorningBriefing: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val glass = LocalGlassPalette.current
@@ -263,16 +272,39 @@ fun AlertsScreen(
             )
         }
 
+        // Section 2b: Night Quiet Hours & Daily Morning Weather Briefing
+        item(key = "quiet_hours_and_briefing") {
+            QuietHoursAndBriefingCard(
+                locationName = uiState.activeLocationName,
+                alertPrefs = uiState.alertPreferences,
+                hasPermission = uiState.hasNotificationPermission,
+                onQuietHoursToggle = onQuietHoursToggle,
+                onQuietHoursWindowChange = onQuietHoursWindowChange,
+                onQuietHoursAllowRedToggle = onQuietHoursAllowRedToggle,
+                onMorningBriefingToggle = onMorningBriefingToggle,
+                onMorningBriefingTimeChange = onMorningBriefingTimeChange,
+                onSendTestMorningBriefing = onSendTestMorningBriefing
+            )
+        }
+
         // Section 3: Official European country warnings (MeteoAlarm / KNMI)
         item(key = "official_section_title") {
             Column(Modifier.padding(top = 4.dp)) {
                 Text(
-                    text = "Officiële landwaarschuwingen",
+                    text = if (uiState.isFilteredToActiveLocation) {
+                        "Officiële waarschuwingen · ${uiState.activeLocationName}"
+                    } else {
+                        "Officiële landwaarschuwingen"
+                    },
                     style = MaterialTheme.typography.titleMedium,
                     color = glass.textPrimary
                 )
                 Text(
-                    text = snapshot?.sourceName ?: "MeteoAlarm CAP-feeds (Europa incl. KNMI)",
+                    text = if (uiState.isFilteredToActiveLocation) {
+                        "Alleen meldingen voor ${uiState.activeLocationScopeLabel} · ${snapshot?.sourceName ?: "MeteoAlarm / KNMI"}"
+                    } else {
+                        snapshot?.sourceName ?: "MeteoAlarm CAP-feeds (Europa incl. KNMI)"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = glass.textSecondary
                 )
@@ -348,14 +380,19 @@ fun AlertsScreen(
                         )
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
+                            val scopeTitle = if (uiState.isFilteredToActiveLocation) {
+                                uiState.activeLocationScopeLabel
+                            } else {
+                                snapshot.countryNameNl
+                            }
                             Text(
-                                text = "Code Groen · ${snapshot.countryNameNl}",
+                                text = "Code Groen · $scopeTitle",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = glass.textPrimary
                             )
                             Spacer(Modifier.height(2.dp))
                             Text(
-                                text = "Er zijn momenteel geen actieve officiële waarschuwingen (Code Geel, Oranje of Rood) voor ${snapshot.countryNameNl}.",
+                                text = "Er zijn momenteel geen actieve officiële waarschuwingen (Code Geel, Oranje of Rood) voor $scopeTitle.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = glass.textSecondary
                             )
@@ -755,6 +792,185 @@ private fun AlertToggleRow(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun QuietHoursAndBriefingCard(
+    locationName: String,
+    alertPrefs: AlertPreferences,
+    hasPermission: Boolean,
+    onQuietHoursToggle: (Boolean) -> Unit,
+    onQuietHoursWindowChange: (Int, Int) -> Unit,
+    onQuietHoursAllowRedToggle: (Boolean) -> Unit,
+    onMorningBriefingToggle: (Boolean) -> Unit,
+    onMorningBriefingTimeChange: (Int, Int) -> Unit,
+    onSendTestMorningBriefing: () -> Unit
+) {
+    val glass = LocalGlassPalette.current
+    val quietPresets = remember {
+        listOf(
+            22 to 7,
+            23 to 7,
+            21 to 8,
+            23 to 8
+        )
+    }
+    val briefingTimes = remember {
+        listOf(
+            6 to 30,
+            7 to 0,
+            7 to 30,
+            8 to 0
+        )
+    }
+
+    GlassCard(modifier = Modifier.testTag("quiet_hours_briefing_card")) {
+        // Part 1: Quiet Hours at night
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.Bedtime,
+                contentDescription = null,
+                tint = glass.accent,
+                modifier = Modifier.size(22.dp)
+            )
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = "Stille uren 's nachts",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = glass.textPrimary
+                )
+                Text(
+                    text = if (alertPrefs.quietHoursEnabled) {
+                        "Gedempt van ${AlertSchedulePolicy.formatQuietWindowLabel(alertPrefs.quietStartHour, alertPrefs.quietEndHour)}"
+                    } else {
+                        "Ook 's nachts meldingen ontvangen bij weeralerts"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = glass.textSecondary
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Switch(
+                checked = alertPrefs.quietHoursEnabled,
+                onCheckedChange = onQuietHoursToggle,
+                modifier = Modifier.testTag("alerts_quiet_hours_switch")
+            )
+        }
+
+        AnimatedVisibility(visible = alertPrefs.quietHoursEnabled) {
+            Column(
+                modifier = Modifier.padding(top = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    quietPresets.forEach { (start, end) ->
+                        val selected = alertPrefs.quietStartHour == start && alertPrefs.quietEndHour == end
+                        SmallAlertChip(
+                            label = AlertSchedulePolicy.formatQuietWindowLabel(start, end),
+                            selected = selected,
+                            tag = "quiet_window_${start}_${end}",
+                            onClick = { onQuietHoursWindowChange(start, end) }
+                        )
+                    }
+                }
+                AlertToggleRow(
+                    title = "Code Rood altijd doorlaten",
+                    subtitle = "Noodwaarschuwingen (Code Rood) mogen stille uren doorbreken",
+                    checked = alertPrefs.quietHoursAllowRed,
+                    tag = "alerts_quiet_allow_red_switch",
+                    onCheckedChange = onQuietHoursAllowRedToggle
+                )
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        HorizontalDivider(color = glass.borderSubtle)
+        Spacer(Modifier.height(12.dp))
+
+        // Part 2: Daily Morning Weather Briefing
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.WbTwilight,
+                contentDescription = null,
+                tint = AlertYellow,
+                modifier = Modifier.size(22.dp)
+            )
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = "Dagelijkse ochtend-weerbriefing",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = glass.textPrimary
+                )
+                Text(
+                    text = if (alertPrefs.morningBriefingEnabled) {
+                        "Rond ${AlertSchedulePolicy.formatBriefingTimeLabel(alertPrefs.morningBriefingHour, alertPrefs.morningBriefingMinute)} · weerpraatje & kledingadvies"
+                    } else {
+                        "Kort Nederlands dagoverzicht met temperatuur, neerslag en kledingtip"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = glass.textSecondary
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Switch(
+                checked = alertPrefs.morningBriefingEnabled,
+                onCheckedChange = onMorningBriefingToggle,
+                modifier = Modifier.testTag("alerts_morning_briefing_switch")
+            )
+        }
+
+        AnimatedVisibility(visible = alertPrefs.morningBriefingEnabled) {
+            Column(
+                modifier = Modifier.padding(top = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    briefingTimes.forEach { (hour, minute) ->
+                        val selected = alertPrefs.morningBriefingHour == hour && alertPrefs.morningBriefingMinute == minute
+                        SmallAlertChip(
+                            label = AlertSchedulePolicy.formatBriefingTimeLabel(hour, minute),
+                            selected = selected,
+                            tag = "briefing_time_${hour}_${minute}",
+                            onClick = { onMorningBriefingTimeChange(hour, minute) }
+                        )
+                    }
+                }
+                if (alertPrefs.notificationsEnabled && hasPermission) {
+                    OutlinedButton(
+                        onClick = onSendTestMorningBriefing,
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = AlertYellow),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("alerts_send_test_briefing")
+                    ) {
+                        Text("Stuur voorbeeld-ochtendbriefing ($locationName)")
+                    }
+                } else {
+                    Text(
+                        text = "Schakel hierboven achtergrondmeldingen in om de ochtendbriefing automatisch te ontvangen.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = glass.textSecondary
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun SmallAlertChip(
     label: String,
@@ -765,13 +981,13 @@ private fun SmallAlertChip(
     val glass = LocalGlassPalette.current
     Box(
         modifier = Modifier
-            .defaultMinSize(minHeight = 36.dp)
+            .defaultMinSize(minHeight = 48.dp)
             .clip(CircleShape)
             .background(if (selected) glass.activeChipBackground else glass.surfaceBottom)
             .border(1.dp, if (selected) glass.borderHighlight else glass.border, CircleShape)
             .clickable(onClick = onClick)
             .testTag(tag)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(

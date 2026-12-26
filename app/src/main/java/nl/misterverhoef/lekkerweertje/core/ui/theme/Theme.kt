@@ -15,12 +15,14 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import nl.misterverhoef.lekkerweertje.core.domain.SeasonalEffect
 import nl.misterverhoef.lekkerweertje.core.domain.SolarPhase
 import nl.misterverhoef.lekkerweertje.core.domain.ThemePreference
 import nl.misterverhoef.lekkerweertje.core.domain.WeatherAtmosphere
 
 val LocalGlassPalette = staticCompositionLocalOf { DarkGlassPalette }
 val LocalReducedMotion = staticCompositionLocalOf { false }
+val LocalSeasonalEffect = staticCompositionLocalOf { SeasonalEffect.NONE }
 val LocalLiquidGlassScene = staticCompositionLocalOf {
     resolveOledLiquidGlassScene(
         themePreference = ThemePreference.DYNAMIC,
@@ -35,6 +37,7 @@ fun LekkerWeertjeTheme(
     themePreference: ThemePreference = ThemePreference.DYNAMIC,
     solarPhase: SolarPhase = SolarPhase.MIDDAY,
     atmosphere: WeatherAtmosphere = WeatherAtmosphere.PARTLY_CLOUDY,
+    seasonalEffect: SeasonalEffect = SeasonalEffect.NONE,
     isPreviewActive: Boolean = false,
     reducedMotion: Boolean = false,
     content: @Composable () -> Unit
@@ -143,7 +146,8 @@ fun LekkerWeertjeTheme(
     CompositionLocalProvider(
         LocalGlassPalette provides animatedPalette,
         LocalLiquidGlassScene provides animatedScene,
-        LocalReducedMotion provides reducedMotion
+        LocalReducedMotion provides reducedMotion,
+        LocalSeasonalEffect provides seasonalEffect
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

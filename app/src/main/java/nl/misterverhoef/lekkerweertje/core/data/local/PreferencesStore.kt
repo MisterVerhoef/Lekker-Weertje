@@ -31,6 +31,7 @@ class PreferencesStore(private val context: Context) {
         val PRECIP_UNIT = stringPreferencesKey("precip_unit")
         val THEME_PREF = stringPreferencesKey("theme_pref")
         val REDUCED_MOTION = booleanPreferencesKey("reduced_motion")
+        val SEASONAL_EFFECTS = booleanPreferencesKey("seasonal_effects_enabled")
         val RADAR_OPACITY = floatPreferencesKey("radar_opacity")
 
         // Location weather alert preferences
@@ -44,8 +45,19 @@ class PreferencesStore(private val context: Context) {
         val ALERT_HEAT_UV = booleanPreferencesKey("alert_heat_uv_enabled")
         val ALERT_AIR_QUALITY = booleanPreferencesKey("alert_air_quality_enabled")
         val ALERT_OFFICIAL_PUSH = booleanPreferencesKey("alert_official_push_enabled")
+        val ALERT_QUIET_HOURS_ENABLED = booleanPreferencesKey("alert_quiet_hours_enabled")
+        val ALERT_QUIET_START_HOUR = intPreferencesKey("alert_quiet_start_hour")
+        val ALERT_QUIET_END_HOUR = intPreferencesKey("alert_quiet_end_hour")
+        val ALERT_QUIET_ALLOW_RED = booleanPreferencesKey("alert_quiet_allow_red")
+        val ALERT_MORNING_BRIEFING_ENABLED = booleanPreferencesKey("alert_morning_briefing_enabled")
+        val ALERT_MORNING_BRIEFING_HOUR = intPreferencesKey("alert_morning_briefing_hour")
+        val ALERT_MORNING_BRIEFING_MINUTE = intPreferencesKey("alert_morning_briefing_minute")
+        val LAST_MORNING_BRIEFING_DATE = stringPreferencesKey("last_morning_briefing_date")
         val LAST_ALERT_SIGNATURE = stringPreferencesKey("last_notified_alert_signature")
         val LAST_ALERT_EPOCH_MS = longPreferencesKey("last_notified_alert_epoch_ms")
+
+        // App update repository setting (owner/repo)
+        val GITHUB_UPDATE_REPO = stringPreferencesKey("github_update_repo")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.dataStore.data.map { prefs ->
@@ -63,6 +75,7 @@ class PreferencesStore(private val context: Context) {
                 ?.let { runCatching { ThemePreference.valueOf(it) }.getOrNull() }
                 ?: ThemePreference.DYNAMIC,
             reducedMotion = prefs[Keys.REDUCED_MOTION] ?: false,
+            seasonalEffectsEnabled = prefs[Keys.SEASONAL_EFFECTS] ?: true,
             radarOpacity = prefs[Keys.RADAR_OPACITY] ?: 0.72f
         )
     }
@@ -80,8 +93,23 @@ class PreferencesStore(private val context: Context) {
             frostSnowEnabled = prefs[Keys.ALERT_FROST_SNOW] ?: true,
             heatUvEnabled = prefs[Keys.ALERT_HEAT_UV] ?: true,
             airQualityEnabled = prefs[Keys.ALERT_AIR_QUALITY] ?: true,
-            officialWarningsPushEnabled = prefs[Keys.ALERT_OFFICIAL_PUSH] ?: true
+            officialWarningsPushEnabled = prefs[Keys.ALERT_OFFICIAL_PUSH] ?: true,
+            quietHoursEnabled = prefs[Keys.ALERT_QUIET_HOURS_ENABLED] ?: true,
+            quietStartHour = prefs[Keys.ALERT_QUIET_START_HOUR] ?: 22,
+            quietEndHour = prefs[Keys.ALERT_QUIET_END_HOUR] ?: 7,
+            quietHoursAllowRed = prefs[Keys.ALERT_QUIET_ALLOW_RED] ?: true,
+            morningBriefingEnabled = prefs[Keys.ALERT_MORNING_BRIEFING_ENABLED] ?: false,
+            morningBriefingHour = prefs[Keys.ALERT_MORNING_BRIEFING_HOUR] ?: 7,
+            morningBriefingMinute = prefs[Keys.ALERT_MORNING_BRIEFING_MINUTE] ?: 30
         )
+    }
+
+    val githubUpdateRepoFlow: Flow<String> = context.dataStore.data.map { prefs ->
+        prefs[Keys.GITHUB_UPDATE_REPO]?.trim().orEmpty()
+    }
+
+    suspend fun setGithubUpdateRepo(repo: String) {
+        context.dataStore.edit { it[Keys.GITHUB_UPDATE_REPO] = repo.trim() }
     }
 
     suspend fun setTemperatureUnit(unit: TemperatureUnit) {
@@ -104,6 +132,10 @@ class PreferencesStore(private val context: Context) {
         context.dataStore.edit { it[Keys.REDUCED_MOTION] = enabled }
     }
 
+    suspend fun setSeasonalEffectsEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.SEASONAL_EFFECTS] = enabled }
+    }
+
     suspend fun setRadarOpacity(opacity: Float) {
         context.dataStore.edit { it[Keys.RADAR_OPACITY] = opacity.coerceIn(0.2f, 1.0f) }
     }
@@ -122,6 +154,23 @@ class PreferencesStore(private val context: Context) {
             prefs[Keys.ALERT_HEAT_UV] = updated.heatUvEnabled
             prefs[Keys.ALERT_AIR_QUALITY] = updated.airQualityEnabled
             prefs[Keys.ALERT_OFFICIAL_PUSH] = updated.officialWarningsPushEnabled
+            prefs[Keys.ALERT_QUIET_HOURS_ENABLED] = updated.quietHoursEnabled
+            prefs[Keys.ALERT_QUIET_START_HOUR] = updated.quietStartHour.coerceIn(0, 23)
+            prefs[Keys.ALERT_QUIET_END_HOUR] = updated.quietEndHour.coerceIn(0, 23)
+            prefs[Keys.ALERT_QUIET_ALLOW_RED] = updated.quietHoursAllowRed
+            prefs[Keys.ALERT_MORNING_BRIEFING_ENABLED] = updated.morningBriefingEnabled
+            prefs[Keys.ALERT_MORNING_BRIEFING_HOUR] = updated.morningBriefingHour.coerceIn(0, 23)
+            prefs[Keys.ALERT_MORNING_BRIEFING_MINUTE] = updated.morningBriefingMinute.coerceIn(0, 59)
+        }
+    }
+
+    suspend fun getLastMorningBriefingDate(): String? {
+        return context.dataStore.data.first()[Keys.LAST_MORNING_BRIEFING_DATE]
+    }
+
+    suspend fun markMorningBriefingSent(dateIso: String) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.LAST_MORNING_BRIEFING_DATE] = dateIso
         }
     }
 

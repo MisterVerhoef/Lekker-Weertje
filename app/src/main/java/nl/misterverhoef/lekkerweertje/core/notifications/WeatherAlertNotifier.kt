@@ -16,15 +16,21 @@ import nl.misterverhoef.lekkerweertje.MainActivity
 import nl.misterverhoef.lekkerweertje.R
 import nl.misterverhoef.lekkerweertje.core.domain.LocalAlertType
 import nl.misterverhoef.lekkerweertje.core.domain.LocalWeatherAlert
+import nl.misterverhoef.lekkerweertje.core.domain.UserPreferences
 import nl.misterverhoef.lekkerweertje.core.domain.WeatherAlert
+import nl.misterverhoef.lekkerweertje.core.domain.WeatherBriefingEngine
+import nl.misterverhoef.lekkerweertje.core.domain.WeatherFormatters
+import nl.misterverhoef.lekkerweertje.core.domain.WeatherSnapshot
 
 object WeatherAlertNotifier {
     const val CHANNEL_RAIN = "lekker_weertje_rain"
     const val CHANNEL_WEATHER = "lekker_weertje_weather"
+    const val CHANNEL_BRIEFING = "lekker_weertje_briefing"
 
     private const val NOTIFICATION_ID_RAIN = 3001
     private const val NOTIFICATION_ID_WEATHER = 3002
     private const val NOTIFICATION_ID_OFFICIAL = 3003
+    private const val NOTIFICATION_ID_BRIEFING = 3004
     private const val NOTIFICATION_ID_TEST = 3099
 
     fun ensureChannels(context: Context) {
@@ -47,8 +53,17 @@ object WeatherAlertNotifier {
             description = "Meldingen voor onweer, harde wind, vorst, UV, luchtkwaliteit en KNMI/MeteoAlarm."
         }
 
+        val briefingChannel = NotificationChannel(
+            CHANNEL_BRIEFING,
+            "Ochtend-weerbriefing",
+            NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            description = "Dagelijks Nederlands weerpraatje en kledingadvies voor jouw actieve plaats."
+        }
+
         manager.createNotificationChannel(rainChannel)
         manager.createNotificationChannel(weatherChannel)
+        manager.createNotificationChannel(briefingChannel)
     }
 
     fun hasNotificationPermission(context: Context): Boolean {
@@ -148,13 +163,57 @@ object WeatherAlertNotifier {
     }
 
     @SuppressLint("MissingPermission")
+    fun notifyMorningBriefing(
+        context: Context,
+        locationName: String,
+        snapshot: WeatherSnapshot,
+        userPrefs: UserPreferences
+    ): Boolean {
+        if (!hasNotificationPermission(context)) return false
+        ensureChannels(context)
+
+        val briefing = WeatherBriefingEngine.buildBriefing(snapshot, userPrefs)
+        val today = snapshot.daily.firstOrNull()
+        val tempPart = if (today != null) {
+            val min = WeatherFormatters.formatTemperature(today.tempMinC, userPrefs.temperatureUnit)
+            val max = WeatherFormatters.formatTemperature(today.tempMaxC, userPrefs.temperatureUnit, includeUnit = true)
+            " ($min / $max)"
+        } else {
+            " (${WeatherFormatters.formatTemperature(snapshot.current.temperatureC, userPrefs.temperatureUnit, includeUnit = true)})"
+        }
+
+        val title = "Goedemorgen · $locationName$tempPart"
+        val body = briefing.headline
+        val clothingText = briefing.clothingItems.joinToString(", ") { it.label }
+        val bigText = buildString {
+            append(briefing.summary)
+            if (clothingText.isNotBlank()) {
+                append("\nKleding: ")
+                append(clothingText)
+            }
+        }
+
+        postNotification(
+            context = context,
+            channelId = CHANNEL_BRIEFING,
+            notificationId = NOTIFICATION_ID_BRIEFING,
+            title = title,
+            body = body,
+            bigText = bigText,
+            priority = NotificationCompat.PRIORITY_DEFAULT
+        )
+        return true
+    }
+
+    @SuppressLint("MissingPermission")
     private fun postNotification(
         context: Context,
         channelId: String,
         notificationId: Int,
         title: String,
         body: String,
-        bigText: String
+        bigText: String,
+        priority: Int = NotificationCompat.PRIORITY_HIGH
     ) {
         val launchIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -171,7 +230,7 @@ object WeatherAlertNotifier {
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(bigText))
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setPriority(priority)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
             .build()

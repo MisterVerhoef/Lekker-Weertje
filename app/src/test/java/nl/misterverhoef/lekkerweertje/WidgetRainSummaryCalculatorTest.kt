@@ -3,11 +3,19 @@ package nl.misterverhoef.lekkerweertje
 import nl.misterverhoef.lekkerweertje.core.data.LocationRepository
 import nl.misterverhoef.lekkerweertje.core.domain.HourlyForecast
 import nl.misterverhoef.lekkerweertje.core.domain.MinutelyPrecipitation
+import nl.misterverhoef.lekkerweertje.core.domain.PrecipitationUnit
+import nl.misterverhoef.lekkerweertje.core.domain.TemperatureUnit
+import nl.misterverhoef.lekkerweertje.core.domain.UserPreferences
+import nl.misterverhoef.lekkerweertje.core.domain.WindUnit
 import nl.misterverhoef.lekkerweertje.feature.widgets.WidgetBinding
+import nl.misterverhoef.lekkerweertje.feature.widgets.WidgetGlobalSettings
 import nl.misterverhoef.lekkerweertje.feature.widgets.WidgetRainSummaryCalculator
+import nl.misterverhoef.lekkerweertje.feature.widgets.WidgetRefreshInterval
+import nl.misterverhoef.lekkerweertje.feature.widgets.WidgetSettingsResolver
 import nl.misterverhoef.lekkerweertje.feature.widgets.WidgetWeatherLoader
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -94,5 +102,52 @@ class WidgetRainSummaryCalculatorTest {
 
         val deletedBinding = WidgetBinding(appWidgetId = 3, followActiveLocation = false, pinnedLocationId = "non_existent")
         assertEquals(utrecht.id, WidgetWeatherLoader.resolveBoundLocation(deletedBinding, saved, utrecht).id)
+    }
+
+    @Test
+    fun `widget settings resolver layers app defaults, global widget overrides, and per-widget overrides`() {
+        val appPrefs = UserPreferences(
+            temperatureUnit = TemperatureUnit.CELSIUS,
+            windUnit = WindUnit.KMH,
+            precipitationUnit = PrecipitationUnit.MM
+        )
+        val global = WidgetGlobalSettings(
+            refreshInterval = WidgetRefreshInterval.HOURS_1,
+            temperatureUnitOverride = null,
+            windUnitOverride = WindUnit.BEAUFORT,
+            precipitationUnitOverride = PrecipitationUnit.INCH
+        )
+        val perWidget = WidgetBinding(
+            appWidgetId = 10,
+            temperatureUnitOverride = TemperatureUnit.FAHRENHEIT,
+            windUnitOverride = null,
+            precipitationUnitOverride = null,
+            refreshIntervalOverride = WidgetRefreshInterval.MINUTES_15
+        )
+
+        val resolved = WidgetSettingsResolver.resolveEffectivePreferences(appPrefs, global, perWidget)
+        assertEquals(TemperatureUnit.FAHRENHEIT, resolved.temperatureUnit)
+        assertEquals(WindUnit.BEAUFORT, resolved.windUnit)
+        assertEquals(PrecipitationUnit.INCH, resolved.precipitationUnit)
+        assertEquals(WidgetRefreshInterval.MINUTES_15, WidgetSettingsResolver.resolveEffectiveInterval(global, perWidget))
+    }
+
+    @Test
+    fun `work manager interval picks shortest automatic cadence or cancels when all manual`() {
+        val globalHour = WidgetGlobalSettings(refreshInterval = WidgetRefreshInterval.HOURS_1)
+        val bindings = listOf(
+            WidgetBinding(appWidgetId = 1, refreshIntervalOverride = WidgetRefreshInterval.HOURS_2),
+            WidgetBinding(appWidgetId = 2, refreshIntervalOverride = WidgetRefreshInterval.MINUTES_15),
+            WidgetBinding(appWidgetId = 3, refreshIntervalOverride = WidgetRefreshInterval.MANUAL)
+        )
+        assertEquals(15L, WidgetSettingsResolver.resolveWorkManagerIntervalMinutes(globalHour, bindings))
+
+        val globalManual = WidgetGlobalSettings(refreshInterval = WidgetRefreshInterval.MANUAL)
+        val allManualBindings = listOf(
+            WidgetBinding(appWidgetId = 1, refreshIntervalOverride = null),
+            WidgetBinding(appWidgetId = 2, refreshIntervalOverride = WidgetRefreshInterval.MANUAL)
+        )
+        assertNull(WidgetSettingsResolver.resolveWorkManagerIntervalMinutes(globalManual, allManualBindings))
+        assertTrue(WidgetSettingsResolver.staleThresholdMinutes(WidgetRefreshInterval.HOURS_2) >= 240L)
     }
 }

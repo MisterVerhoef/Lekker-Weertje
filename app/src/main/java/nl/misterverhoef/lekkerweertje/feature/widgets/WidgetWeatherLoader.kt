@@ -15,6 +15,7 @@ import nl.misterverhoef.lekkerweertje.core.domain.DailyForecast
 import nl.misterverhoef.lekkerweertje.core.domain.HourlyForecast
 import nl.misterverhoef.lekkerweertje.core.domain.LocalWeatherAlertEvaluator
 import nl.misterverhoef.lekkerweertje.core.domain.MinutelyPrecipitation
+import nl.misterverhoef.lekkerweertje.core.domain.OfficialAlertLocationMatcher
 import nl.misterverhoef.lekkerweertje.core.domain.SavedLocation
 import nl.misterverhoef.lekkerweertje.core.domain.SolarPhaseResolver
 import nl.misterverhoef.lekkerweertje.core.domain.UserPreferences
@@ -228,9 +229,12 @@ object WidgetWeatherLoader {
 
         container.locationRepository.ensureDefaultLocations()
         val binding = configStore.getBinding(appWidgetId)
+        val globalSettings = configStore.getGlobalSettings()
         val savedLocations = container.locationRepository.savedLocations.first()
         val activeLocation = container.locationRepository.activeLocation.first()
-        val userPrefs = container.preferencesStore.preferencesFlow.first()
+        val appPrefs = container.preferencesStore.preferencesFlow.first()
+        val userPrefs = WidgetSettingsResolver.resolveEffectivePreferences(appPrefs, globalSettings, binding)
+        val effectiveInterval = WidgetSettingsResolver.resolveEffectiveInterval(globalSettings, binding)
         val alertPrefs = container.preferencesStore.alertPreferencesFlow.first()
 
         val resolvedLocation = resolveBoundLocation(
@@ -278,7 +282,9 @@ object WidgetWeatherLoader {
             emptyList()
         }
 
-        val topOfficial = officialAlerts?.alerts?.maxByOrNull { it.severity.priority }
+        val topOfficial = officialAlerts?.alerts
+            ?.let { OfficialAlertLocationMatcher.filterForLocation(it, resolvedLocation) }
+            ?.maxByOrNull { it.severity.priority }
         val topLocal = localAlerts.firstOrNull()
         val topAlert = when {
             topOfficial != null && (topLocal == null || topOfficial.severity.priority >= topLocal.severity.priority) ->
@@ -308,7 +314,8 @@ object WidgetWeatherLoader {
         } ?: "--:--"
 
         val ageMinutes = snapshot?.let { ((nowInstant.toEpochMilli() - it.fetchedAtEpochMs) / 60_000L) } ?: Long.MAX_VALUE
-        val isStaleOffline = snapshot != null && (ageMinutes > 75L || !binding.lastSyncError.isNullOrBlank())
+        val staleThreshold = WidgetSettingsResolver.staleThresholdMinutes(effectiveInterval)
+        val isStaleOffline = snapshot != null && (ageMinutes > staleThreshold || !binding.lastSyncError.isNullOrBlank())
 
         WidgetWeatherData(
             appWidgetId = appWidgetId,
@@ -350,7 +357,8 @@ object WidgetWeatherLoader {
         val dir = WeatherFormatters.windDirectionCompassNl(dirDeg)
         val speed = WeatherFormatters.formatWind(speedKmh, prefs.windUnit)
         return if (gustsKmh >= speedKmh + 14.0 && gustsKmh >= 40.0) {
-            "$dir $speed (stoten ${gustsKmh.roundToInt()})"
+            val gustLabel = WeatherFormatters.formatWind(gustsKmh, prefs.windUnit)
+            "$dir $speed (stoten $gustLabel)"
         } else {
             "$dir $speed"
         }

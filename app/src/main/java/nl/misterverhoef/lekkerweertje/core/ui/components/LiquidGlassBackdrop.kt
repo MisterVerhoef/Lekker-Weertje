@@ -27,6 +27,7 @@ import nl.misterverhoef.lekkerweertje.core.domain.SolarPhase
 import nl.misterverhoef.lekkerweertje.core.domain.WeatherAtmosphere
 import nl.misterverhoef.lekkerweertje.core.ui.theme.LocalLiquidGlassScene
 import nl.misterverhoef.lekkerweertje.core.ui.theme.LocalReducedMotion
+import nl.misterverhoef.lekkerweertje.core.ui.theme.LocalSeasonalEffect
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -43,6 +44,7 @@ fun WeatherAtmosphereBackdrop(
 ) {
     val scene = LocalLiquidGlassScene.current
     val reducedMotion = LocalReducedMotion.current
+    val seasonalEffect = LocalSeasonalEffect.current
     val transitionMs = if (reducedMotion) 0 else 650
 
     val skyTop by animateColorAsState(scene.skyTop, tween(transitionMs), label = "oledSkyTop")
@@ -218,6 +220,14 @@ fun WeatherAtmosphereBackdrop(
                     )
                 }
             }
+
+            // Layer 2.5: Dutch seasonal & holiday graphical atmosphere accents
+            drawSeasonalBackdropEffect(
+                effect = seasonalEffect,
+                phase = animPhase,
+                isDark = scene.isDark,
+                reducedMotion = reducedMotion
+            )
         }
 
         content()

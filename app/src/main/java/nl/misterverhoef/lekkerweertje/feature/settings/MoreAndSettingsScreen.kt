@@ -24,19 +24,24 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Widgets
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -55,6 +60,8 @@ import androidx.compose.ui.unit.dp
 import nl.misterverhoef.lekkerweertje.BuildConfig
 import nl.misterverhoef.lekkerweertje.core.domain.PrecipitationUnit
 import nl.misterverhoef.lekkerweertje.core.domain.SavedLocation
+import nl.misterverhoef.lekkerweertje.core.domain.SeasonalEffect
+import nl.misterverhoef.lekkerweertje.core.domain.SeasonalThemeResolver
 import nl.misterverhoef.lekkerweertje.core.domain.SolarPhase
 import nl.misterverhoef.lekkerweertje.core.domain.TemperatureUnit
 import nl.misterverhoef.lekkerweertje.core.domain.ThemePreference
@@ -63,8 +70,11 @@ import nl.misterverhoef.lekkerweertje.core.domain.UserPreferences
 import nl.misterverhoef.lekkerweertje.core.domain.WeatherAtmosphere
 import nl.misterverhoef.lekkerweertje.core.domain.WeatherSnapshot
 import nl.misterverhoef.lekkerweertje.core.domain.WindUnit
+import nl.misterverhoef.lekkerweertje.core.network.AppUpdateUiState
 import nl.misterverhoef.lekkerweertje.core.ui.components.GlassCard
+import nl.misterverhoef.lekkerweertje.core.ui.theme.AlertOrange
 import nl.misterverhoef.lekkerweertje.core.ui.theme.LocalGlassPalette
+import nl.misterverhoef.lekkerweertje.core.ui.theme.StatusGreen
 import nl.misterverhoef.lekkerweertje.feature.locations.LocationManagerContent
 import nl.misterverhoef.lekkerweertje.feature.weather.LocationSearchState
 import nl.misterverhoef.lekkerweertje.feature.widgets.WidgetHubSection
@@ -89,6 +99,7 @@ fun MoreScreen(
     themePreview: ThemePreviewOverride,
     liveSolarPhase: SolarPhase,
     liveAtmosphere: WeatherAtmosphere,
+    liveSeasonalEffect: SeasonalEffect,
     cachedLocationsCount: Int,
     hasLocationPermission: () -> Boolean,
     onQueryChange: (String) -> Unit,
@@ -106,7 +117,12 @@ fun MoreScreen(
     onUpdateThemePreview: (ThemePreviewOverride) -> Unit,
     onClearThemePreview: () -> Unit,
     onReducedMotionChange: (Boolean) -> Unit,
+    onSeasonalEffectsChange: (Boolean) -> Unit,
     onClearCache: () -> Unit,
+    githubUpdateRepo: String = BuildConfig.GITHUB_UPDATE_REPO,
+    updateUiState: AppUpdateUiState = AppUpdateUiState.Idle,
+    onCheckForUpdates: (String?) -> Unit = {},
+    onSaveGithubUpdateRepo: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var destination by remember { mutableStateOf(MoreDestination.MENU) }
@@ -168,13 +184,15 @@ fun MoreScreen(
                 themePreview = themePreview,
                 liveSolarPhase = liveSolarPhase,
                 liveAtmosphere = liveAtmosphere,
+                liveSeasonalEffect = liveSeasonalEffect,
                 onTemperatureUnitChange = onTemperatureUnitChange,
                 onWindUnitChange = onWindUnitChange,
                 onPrecipitationUnitChange = onPrecipitationUnitChange,
                 onThemeChange = onThemeChange,
                 onUpdateThemePreview = onUpdateThemePreview,
                 onClearThemePreview = onClearThemePreview,
-                onReducedMotionChange = onReducedMotionChange
+                onReducedMotionChange = onReducedMotionChange,
+                onSeasonalEffectsChange = onSeasonalEffectsChange
             )
         }
 
@@ -187,12 +205,16 @@ fun MoreScreen(
         }
 
         MoreDestination.ABOUT -> SubScreenScaffold(
-            title = "Over & Offline Cache",
+            title = "Over, Updates & Cache",
             onBack = { destination = MoreDestination.MENU },
             modifier = modifier
         ) {
             AboutAndCacheSection(
                 cachedLocationsCount = cachedLocationsCount,
+                githubUpdateRepo = githubUpdateRepo,
+                updateUiState = updateUiState,
+                onCheckForUpdates = onCheckForUpdates,
+                onSaveGithubUpdateRepo = onSaveGithubUpdateRepo,
                 onClearCache = onClearCache
             )
         }
@@ -272,8 +294,8 @@ private fun MoreMenuHub(
         item {
             MoreMenuItemCard(
                 icon = Icons.Outlined.Info,
-                title = "Over Lekker Weertje? & Cache",
-                subtitle = "Versie ${BuildConfig.VERSION_NAME} · $cachedLocationsCount locaties offline opgeslagen",
+                title = "Over, Updates & Cache",
+                subtitle = "Versie v${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE}) · controleer GitHub APK-updates · $cachedLocationsCount offline",
                 tag = "more_item_about",
                 onClick = { onNavigate(MoreDestination.ABOUT) }
             )
@@ -365,13 +387,15 @@ private fun SettingsSection(
     themePreview: ThemePreviewOverride,
     liveSolarPhase: SolarPhase,
     liveAtmosphere: WeatherAtmosphere,
+    liveSeasonalEffect: SeasonalEffect,
     onTemperatureUnitChange: (TemperatureUnit) -> Unit,
     onWindUnitChange: (WindUnit) -> Unit,
     onPrecipitationUnitChange: (PrecipitationUnit) -> Unit,
     onThemeChange: (ThemePreference) -> Unit,
     onUpdateThemePreview: (ThemePreviewOverride) -> Unit,
     onClearThemePreview: () -> Unit,
-    onReducedMotionChange: (Boolean) -> Unit
+    onReducedMotionChange: (Boolean) -> Unit,
+    onSeasonalEffectsChange: (Boolean) -> Unit
 ) {
     val glass = LocalGlassPalette.current
     val previewWeathers = remember {
@@ -474,6 +498,32 @@ private fun SettingsSection(
                     )
                 }
             }
+
+            Spacer(Modifier.height(12.dp))
+            Text("Seizoen & feestdagen", style = MaterialTheme.typography.labelLarge, color = glass.textSecondary)
+            Spacer(Modifier.height(8.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChoiceChip(
+                    label = "Auto (${liveSeasonalEffect.labelNl})",
+                    selected = themePreview.seasonalEffect == null,
+                    tag = "preview_season_AUTO",
+                    onClick = { onUpdateThemePreview(themePreview.copy(seasonalEffect = null)) }
+                )
+                SeasonalThemeResolver.selectableEffects.forEach { effect ->
+                    ChoiceChip(
+                        label = effect.labelNl,
+                        selected = themePreview.seasonalEffect == effect,
+                        tag = "preview_season_${effect.name}",
+                        onClick = { onUpdateThemePreview(themePreview.copy(seasonalEffect = effect)) }
+                    )
+                }
+                ChoiceChip(
+                    label = "Uit",
+                    selected = themePreview.seasonalEffect == SeasonalEffect.NONE,
+                    tag = "preview_season_NONE",
+                    onClick = { onUpdateThemePreview(themePreview.copy(seasonalEffect = SeasonalEffect.NONE)) }
+                )
+            }
         }
 
         GlassCard {
@@ -518,6 +568,28 @@ private fun SettingsSection(
                         onClick = { onPrecipitationUnitChange(unit) }
                     )
                 }
+            }
+        }
+
+        GlassCard {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Seizoens- & feesteffecten", style = MaterialTheme.typography.titleSmall, color = glass.textPrimary)
+                    Text(
+                        text = "Subtiele achtergrond-accenten per seizoen en feestdag (nu actief: ${liveSeasonalEffect.labelNl}).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = glass.textSecondary
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                Switch(
+                    checked = preferences.seasonalEffectsEnabled,
+                    onCheckedChange = onSeasonalEffectsChange,
+                    modifier = Modifier.testTag("pref_seasonal_effects")
+                )
             }
         }
 
@@ -600,8 +672,8 @@ private fun SourcesTransparencySection() {
             "https://open-meteo.com/"
         ),
         Triple(
-            "CAMS Europe (Luchtkwaliteit)",
-            "Europese luchtkwaliteitsindex (AQI), fijnstof (PM2.5/PM10), NO₂ en ozon op ~11 km resolutie via Open-Meteo Air Quality.",
+            "CAMS Europe (Luchtkwaliteit & Pollen)",
+            "Europese luchtkwaliteitsindex (AQI), fijnstof (PM2.5/PM10), NO₂, ozon en actuele pollentellingen (gras, berk, els, bijvoet, ambrosia, olijf) via Open-Meteo.",
             "https://atmosphere.copernicus.eu/"
         ),
         Triple(
@@ -652,7 +724,7 @@ private fun SourcesTransparencySection() {
                             modifier = Modifier.weight(1f)
                         )
                         Icon(
-                            imageVector = Icons.Outlined.OpenInNew,
+                            imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
                             contentDescription = "Open $name",
                             tint = glass.accent,
                             modifier = Modifier.size(16.dp)
@@ -676,9 +748,19 @@ private fun SourcesTransparencySection() {
 @Composable
 private fun AboutAndCacheSection(
     cachedLocationsCount: Int,
+    githubUpdateRepo: String,
+    updateUiState: AppUpdateUiState,
+    onCheckForUpdates: (String?) -> Unit,
+    onSaveGithubUpdateRepo: (String) -> Unit,
     onClearCache: () -> Unit
 ) {
     val glass = LocalGlassPalette.current
+    val uriHandler = LocalUriHandler.current
+    val effectiveDefaultRepo = remember(githubUpdateRepo) {
+        githubUpdateRepo.ifBlank { BuildConfig.GITHUB_UPDATE_REPO.ifBlank { "misterverhoef/lekker-weertje" } }
+    }
+    var repoText by remember(effectiveDefaultRepo) { mutableStateOf(effectiveDefaultRepo) }
+
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         GlassCard {
             Text(
@@ -686,12 +768,180 @@ private fun AboutAndCacheSection(
                 style = MaterialTheme.typography.titleMedium,
                 color = glass.textPrimary
             )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = "Versiecode ${BuildConfig.VERSION_CODE} · Android-native Europese weerapp",
+                style = MaterialTheme.typography.labelMedium,
+                color = glass.accent
+            )
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "Een Android-native Europese weerapp zonder accounts, zonder tracking en zonder verborgen betaalde API's. Locatietoegang wordt uitsluitend op jouw expliciete verzoek gebruikt.",
+                text = "Geen accounts, geen tracking en geen verborgen betaalde API's. Locatietoegang wordt uitsluitend op jouw expliciete verzoek gebruikt.",
                 style = MaterialTheme.typography.bodySmall,
                 color = glass.textSecondary
             )
+        }
+
+        // Play-compliant GitHub Pages & Releases Update Checker Card
+        GlassCard(modifier = Modifier.testTag("app_update_card")) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Outlined.SystemUpdate,
+                    contentDescription = null,
+                    tint = glass.accent,
+                    modifier = Modifier.size(22.dp)
+                )
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = "Updates via GitHub Pages",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = glass.textPrimary
+                    )
+                    Text(
+                        text = "Controleert automatisch het versienummer (version.json) op GitHub Pages of Releases.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = glass.textSecondary
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(
+                value = repoText,
+                onValueChange = { repoText = it },
+                label = { Text("GitHub repository (eigenaar/repo)") },
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("github_update_repo_input")
+            )
+
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = {
+                        onSaveGithubUpdateRepo(repoText)
+                        onCheckForUpdates(repoText)
+                    },
+                    enabled = updateUiState !is AppUpdateUiState.Checking,
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 48.dp)
+                        .testTag("check_app_updates_button")
+                ) {
+                    if (updateUiState is AppUpdateUiState.Checking) {
+                        CircularProgressIndicator(
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(18.dp),
+                            color = MaterialTheme.colorScheme.onPrimary
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text("Controleren…")
+                    } else {
+                        Text("Controleer op updates")
+                    }
+                }
+            }
+
+            when (val state = updateUiState) {
+                is AppUpdateUiState.Idle -> Unit
+                is AppUpdateUiState.Checking -> Unit
+
+                is AppUpdateUiState.UpToDate -> {
+                    Spacer(Modifier.height(12.dp))
+                    HorizontalDivider(color = glass.borderSubtle)
+                    Spacer(Modifier.height(10.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Outlined.CheckCircle,
+                            contentDescription = null,
+                            tint = StatusGreen,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = "Je gebruikt de nieuwste versie (v${state.result.currentVersionName})",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = StatusGreen
+                            )
+                            Text(
+                                text = "Laatst gepubliceerd: v${state.result.remoteVersionName}" +
+                                    (state.result.buildNumber?.let { " · build #$it" }.orEmpty()) +
+                                    " via ${state.result.sourceLabel}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = glass.textSecondary
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = { uriHandler.openUri(state.result.downloadPageUrl) },
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = glass.accent),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("open_github_pages_button")
+                    ) {
+                        Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Open GitHub downloadpagina")
+                    }
+                }
+
+                is AppUpdateUiState.UpdateAvailable -> {
+                    val info = state.result
+                    Spacer(Modifier.height(12.dp))
+                    HorizontalDivider(color = glass.borderSubtle)
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = "Nieuwe versie beschikbaar: v${info.remoteVersionName}" +
+                            (info.buildNumber?.let { " (build #$it)" }.orEmpty()),
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = glass.accent
+                    )
+                    if (info.releaseDate.isNotBlank()) {
+                        Text(
+                            text = "Uitgebracht op ${info.releaseDate} · bron: ${info.sourceLabel}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = glass.textSecondary
+                        )
+                    }
+                    if (info.releaseNotes.isNotBlank()) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = info.releaseNotes,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = glass.textPrimary
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Button(
+                        onClick = { uriHandler.openUri(info.downloadPageUrl) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("open_update_download_page_button")
+                    ) {
+                        Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Update v${info.remoteVersionName} openen in browser")
+                    }
+                }
+
+                is AppUpdateUiState.Error -> {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = state.message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = AlertOrange
+                    )
+                }
+            }
         }
 
         GlassCard {

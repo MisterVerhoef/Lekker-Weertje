@@ -86,8 +86,28 @@ fun Modifier.liquidCrystalSurface(
     val midRim = borderColorOverride?.copy(alpha = 0.34f) ?: glass.border
     val botRim = borderColorOverride?.copy(alpha = 0.14f) ?: glass.borderBottom
 
+    val veilTop = if (isNavBar) {
+        Color.Transparent
+    } else if (glass.isDark) {
+        Color(0xFF040B16).copy(alpha = 0.56f)
+    } else {
+        Color.White.copy(alpha = 0.34f)
+    }
+    val veilBottom = if (isNavBar) {
+        Color.Transparent
+    } else if (glass.isDark) {
+        Color(0xFF02060E).copy(alpha = 0.68f)
+    } else {
+        Color.White.copy(alpha = 0.22f)
+    }
+
     return this
         .clip(shape)
+        .background(
+            Brush.verticalGradient(
+                colors = listOf(veilTop, veilBottom)
+            )
+        )
         .background(
             Brush.verticalGradient(
                 colors = listOf(topFill, bottomFill)

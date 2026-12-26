@@ -60,10 +60,14 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import nl.misterverhoef.lekkerweertje.core.data.AppContainer
 import nl.misterverhoef.lekkerweertje.core.data.LocationRepository
+import nl.misterverhoef.lekkerweertje.core.domain.PrecipitationUnit
 import nl.misterverhoef.lekkerweertje.core.domain.SavedLocation
 import nl.misterverhoef.lekkerweertje.core.domain.SolarPhase
+import nl.misterverhoef.lekkerweertje.core.domain.TemperatureUnit
 import nl.misterverhoef.lekkerweertje.core.domain.ThemePreference
+import nl.misterverhoef.lekkerweertje.core.domain.UserPreferences
 import nl.misterverhoef.lekkerweertje.core.domain.WeatherAtmosphere
+import nl.misterverhoef.lekkerweertje.core.domain.WindUnit
 import nl.misterverhoef.lekkerweertje.core.ui.components.GlassCard
 import nl.misterverhoef.lekkerweertje.core.ui.components.WeatherAtmosphereBackdrop
 import nl.misterverhoef.lekkerweertje.core.ui.components.liquidCrystalSurface
@@ -112,29 +116,38 @@ class WidgetConfigureActivity : ComponentActivity() {
         val configStore = WidgetConfigStore(applicationContext)
 
         setContent {
-            var themePreference by remember { mutableStateOf(ThemePreference.DYNAMIC) }
+            var appPreferences by remember { mutableStateOf(UserPreferences()) }
+            var globalSettings by remember { mutableStateOf(WidgetGlobalSettings()) }
             var savedLocations by remember { mutableStateOf<List<SavedLocation>>(emptyList()) }
             var activeLocation by remember { mutableStateOf(LocationRepository.DEFAULT_UTRECHT) }
             var followActive by remember { mutableStateOf(true) }
             var selectedLocationId by remember { mutableStateOf<String?>(null) }
+            var tempOverride by remember { mutableStateOf<TemperatureUnit?>(null) }
+            var windOverride by remember { mutableStateOf<WindUnit?>(null) }
+            var precipOverride by remember { mutableStateOf<PrecipitationUnit?>(null) }
+            var intervalOverride by remember { mutableStateOf<WidgetRefreshInterval?>(null) }
             var isLoading by remember { mutableStateOf(true) }
             var isSaving by remember { mutableStateOf(false) }
             val scope = rememberCoroutineScope()
 
             LaunchedEffect(Unit) {
                 container.locationRepository.ensureDefaultLocations()
-                val prefs = container.preferencesStore.preferencesFlow.first()
-                themePreference = prefs.themePreference
+                appPreferences = container.preferencesStore.preferencesFlow.first()
+                globalSettings = configStore.getGlobalSettings()
                 savedLocations = container.locationRepository.savedLocations.first()
                 activeLocation = container.locationRepository.activeLocation.first()
                 val existing = configStore.getBinding(appWidgetId)
                 followActive = existing.followActiveLocation
                 selectedLocationId = existing.pinnedLocationId
+                tempOverride = existing.temperatureUnitOverride
+                windOverride = existing.windUnitOverride
+                precipOverride = existing.precipitationUnitOverride
+                intervalOverride = existing.refreshIntervalOverride
                 isLoading = false
             }
 
             LekkerWeertjeTheme(
-                themePreference = themePreference,
+                themePreference = appPreferences.themePreference,
                 solarPhase = SolarPhase.TWILIGHT,
                 atmosphere = WeatherAtmosphere.PARTLY_CLOUDY
             ) {
@@ -142,8 +155,14 @@ class WidgetConfigureActivity : ComponentActivity() {
                     WidgetConfigureContent(
                         activeLocation = activeLocation,
                         savedLocations = savedLocations,
+                        appPreferences = appPreferences,
+                        globalSettings = globalSettings,
                         followActive = followActive,
                         selectedLocationId = selectedLocationId,
+                        selectedTemperature = tempOverride,
+                        selectedWind = windOverride,
+                        selectedPrecipitation = precipOverride,
+                        selectedInterval = intervalOverride,
                         isLoading = isLoading,
                         isSaving = isSaving,
                         onSelectFollowActive = {
@@ -154,15 +173,23 @@ class WidgetConfigureActivity : ComponentActivity() {
                             followActive = false
                             selectedLocationId = locId
                         },
+                        onTemperatureChange = { tempOverride = it },
+                        onWindChange = { windOverride = it },
+                        onPrecipitationChange = { precipOverride = it },
+                        onIntervalChange = { intervalOverride = it },
                         onCancel = { finish() },
                         onConfirm = {
                             if (isSaving) return@WidgetConfigureContent
                             isSaving = true
                             scope.launch {
-                                configStore.saveLocationBinding(
+                                configStore.saveWidgetConfiguration(
                                     appWidgetId = appWidgetId,
                                     followActiveLocation = followActive,
-                                    pinnedLocationId = selectedLocationId
+                                    pinnedLocationId = selectedLocationId,
+                                    temperatureUnitOverride = tempOverride,
+                                    windUnitOverride = windOverride,
+                                    precipitationUnitOverride = precipOverride,
+                                    refreshIntervalOverride = intervalOverride
                                 )
 
                                 // Never block configuration exit on network I/O; sync asynchronously if cache is missing
@@ -177,7 +204,7 @@ class WidgetConfigureActivity : ComponentActivity() {
                                 }
 
                                 WidgetSyncManager.updateByAppWidgetId(applicationContext, appWidgetId)
-                                WidgetRefreshScheduler.syncSchedule(applicationContext)
+                                WidgetRefreshScheduler.syncScheduleNow(applicationContext, forceUpdate = true)
 
                                 val resultValue = Intent().putExtra(
                                     AppWidgetManager.EXTRA_APPWIDGET_ID,
@@ -198,12 +225,22 @@ class WidgetConfigureActivity : ComponentActivity() {
 private fun WidgetConfigureContent(
     activeLocation: SavedLocation,
     savedLocations: List<SavedLocation>,
+    appPreferences: UserPreferences,
+    globalSettings: WidgetGlobalSettings,
     followActive: Boolean,
     selectedLocationId: String?,
+    selectedTemperature: TemperatureUnit?,
+    selectedWind: WindUnit?,
+    selectedPrecipitation: PrecipitationUnit?,
+    selectedInterval: WidgetRefreshInterval?,
     isLoading: Boolean,
     isSaving: Boolean,
     onSelectFollowActive: () -> Unit,
     onSelectLocation: (String) -> Unit,
+    onTemperatureChange: (TemperatureUnit?) -> Unit,
+    onWindChange: (WindUnit?) -> Unit,
+    onPrecipitationChange: (PrecipitationUnit?) -> Unit,
+    onIntervalChange: (WidgetRefreshInterval?) -> Unit,
     onCancel: () -> Unit,
     onConfirm: () -> Unit
 ) {
@@ -238,12 +275,12 @@ private fun WidgetConfigureContent(
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = "Widget locatie kiezen",
+                        text = "Widget instellen",
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                         color = glass.textPrimary
                     )
                     Text(
-                        text = "Kies een favoriete plaats of volg de actieve stad · ververst elke 30 min.",
+                        text = "Kies locatie, weergave-eenheden en update-interval voor deze widget.",
                         style = MaterialTheme.typography.bodySmall,
                         color = glass.textSecondary
                     )
@@ -354,10 +391,30 @@ private fun WidgetConfigureContent(
                         }
                     }
 
+                    item(key = "units_and_interval") {
+                        Spacer(Modifier.height(4.dp))
+                        WidgetUnitsAndIntervalCard(
+                            title = "Eenheden & update-interval",
+                            subtitle = "Pas weergave-eenheden en verversingstijd specifiek voor deze widget aan.",
+                            appPreferences = appPreferences,
+                            defaultIntervalLabel = globalSettings.refreshInterval.shortLabelNl,
+                            selectedTemperature = selectedTemperature,
+                            selectedWind = selectedWind,
+                            selectedPrecipitation = selectedPrecipitation,
+                            selectedInterval = selectedInterval,
+                            includeDefaultIntervalChip = true,
+                            tagPrefix = "widget_cfg",
+                            onTemperatureChange = onTemperatureChange,
+                            onWindChange = onWindChange,
+                            onPrecipitationChange = onPrecipitationChange,
+                            onIntervalChange = onIntervalChange
+                        )
+                    }
+
                     item(key = "tip_card") {
                         GlassCard {
                             Text(
-                                text = "Tip: houd de widget op je startscherm lang ingedrukt en tik op het potlood- of tandwielicoon om op elk moment een andere stad te kiezen.",
+                                text = "Tip: je kunt deze instellingen altijd opnieuw openen via Meer → Weerwidgets of door de widget op je startscherm lang in te drukken.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = glass.textSecondary
                             )

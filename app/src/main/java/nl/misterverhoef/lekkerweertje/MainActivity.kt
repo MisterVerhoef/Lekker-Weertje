@@ -77,6 +77,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
 import nl.misterverhoef.lekkerweertje.core.data.AppContainer
 import nl.misterverhoef.lekkerweertje.core.domain.SavedLocation
+import nl.misterverhoef.lekkerweertje.core.domain.SeasonalEffect
+import nl.misterverhoef.lekkerweertje.core.domain.SeasonalThemeResolver
 import nl.misterverhoef.lekkerweertje.core.domain.SolarPhaseResolver
 import nl.misterverhoef.lekkerweertje.core.domain.ThemePreviewOverride
 import nl.misterverhoef.lekkerweertje.core.domain.WeatherAtmosphere
@@ -183,7 +185,8 @@ private fun LekkerWeertjeRoot(
                 weatherRepository = container.weatherRepository,
                 alertsRepository = container.alertsRepository,
                 preferencesStore = container.preferencesStore,
-                deviceLocationProvider = container.deviceLocationProvider
+                deviceLocationProvider = container.deviceLocationProvider,
+                appUpdateChecker = container.appUpdateChecker
             )
         }
     )
@@ -218,6 +221,8 @@ private fun LekkerWeertjeRoot(
 
     val weatherUiState by weatherVm.uiState.collectAsStateWithLifecycle()
     val searchState by weatherVm.searchState.collectAsStateWithLifecycle()
+    val updateUiState by weatherVm.updateUiState.collectAsStateWithLifecycle()
+    val githubUpdateRepo by weatherVm.githubUpdateRepo.collectAsStateWithLifecycle()
     val modelsUiState by modelsVm.uiState.collectAsStateWithLifecycle()
     val radarUiState by radarVm.uiState.collectAsStateWithLifecycle()
     val alertsUiState by alertsVm.uiState.collectAsStateWithLifecycle()
@@ -283,11 +288,20 @@ private fun LekkerWeertjeRoot(
         }
     }
 
+    val liveSeasonalEffect = remember(weatherUiState.activeLocation.timezone, nowInstant) {
+        SeasonalThemeResolver.resolve(
+            timezoneId = weatherUiState.activeLocation.timezone,
+            nowInstant = nowInstant
+        )
+    }
+
     val effectiveSolarPhase = themePreview.solarPhase ?: liveSolarPhase
     val effectiveAtmosphere = SolarPhaseResolver.normalizeAtmosphere(
         themePreview.atmosphere ?: liveAtmosphere,
         effectiveSolarPhase
     )
+    val effectiveSeasonalEffect = themePreview.seasonalEffect
+        ?: if (weatherUiState.preferences.seasonalEffectsEnabled) liveSeasonalEffect else SeasonalEffect.NONE
 
     val navTabs = remember(activeAlertCount) {
         listOf(
@@ -303,6 +317,7 @@ private fun LekkerWeertjeRoot(
         themePreference = weatherUiState.preferences.themePreference,
         solarPhase = effectiveSolarPhase,
         atmosphere = effectiveAtmosphere,
+        seasonalEffect = effectiveSeasonalEffect,
         isPreviewActive = themePreview.isActive,
         reducedMotion = weatherUiState.preferences.reducedMotion
     ) {
@@ -358,8 +373,13 @@ private fun LekkerWeertjeRoot(
                             )
 
                             AnimatedVisibility(visible = themePreview.isActive) {
+                                val seasonSuffix = if (themePreview.seasonalEffect != null) {
+                                    " · ${effectiveSeasonalEffect.labelNl}"
+                                } else {
+                                    ""
+                                }
                                 GlassStatusBanner(
-                                    message = "Sfeer-preview: ${effectiveSolarPhase.labelNl} · ${effectiveAtmosphere.labelNl}",
+                                    message = "Sfeer-preview: ${effectiveSolarPhase.labelNl} · ${effectiveAtmosphere.labelNl}$seasonSuffix",
                                     icon = Icons.Outlined.AutoAwesome,
                                     accentColor = glass.accent,
                                     actionLabel = "Live weer",
@@ -376,6 +396,8 @@ private fun LekkerWeertjeRoot(
                                         uiState = weatherUiState,
                                         localAlerts = alertsUiState.localAlerts,
                                         onRefresh = { weatherVm.refreshActiveLocation() },
+                                        onSelectLocation = weatherVm::selectSavedLocation,
+                                        onOpenRadar = { currentTab = AppRoutes.RADAR },
                                         onOpenAlerts = { currentTab = AppRoutes.ALERTS },
                                         onOpenModels = { currentTab = AppRoutes.MODELS }
                                     )
@@ -393,6 +415,7 @@ private fun LekkerWeertjeRoot(
                                     AppRoutes.RADAR -> RadarScreen(
                                         uiState = radarUiState,
                                         activeLocation = weatherUiState.activeLocation,
+                                        favoriteLocations = favoriteLocations,
                                         minutelyPrecipitation = weatherUiState.snapshot?.minutely15.orEmpty(),
                                         preferences = weatherUiState.preferences,
                                         bufferManager = container.radarBufferManager,
@@ -400,6 +423,8 @@ private fun LekkerWeertjeRoot(
                                         onSelectFrame = radarVm::selectFrame,
                                         onTogglePlayback = radarVm::togglePlayback,
                                         onPausePlayback = radarVm::pausePlayback,
+                                        onCyclePlaybackSpeed = radarVm::cyclePlaybackSpeed,
+                                        onJumpToNow = radarVm::jumpToNowFrame,
                                         onOpacityChange = weatherVm::setRadarOpacity,
                                         onRefresh = { radarVm.refreshTimeline() }
                                     )
@@ -419,7 +444,13 @@ private fun LekkerWeertjeRoot(
                                         onFrostSnowToggle = alertsVm::setFrostSnowAlertEnabled,
                                         onHeatUvToggle = alertsVm::setHeatUvAlertEnabled,
                                         onAirQualityToggle = alertsVm::setAirQualityAlertEnabled,
-                                        onOfficialPushToggle = alertsVm::setOfficialWarningsPushEnabled
+                                        onOfficialPushToggle = alertsVm::setOfficialWarningsPushEnabled,
+                                        onQuietHoursToggle = alertsVm::setQuietHoursEnabled,
+                                        onQuietHoursWindowChange = alertsVm::setQuietHoursWindow,
+                                        onQuietHoursAllowRedToggle = alertsVm::setQuietHoursAllowRed,
+                                        onMorningBriefingToggle = alertsVm::setMorningBriefingEnabled,
+                                        onMorningBriefingTimeChange = alertsVm::setMorningBriefingTime,
+                                        onSendTestMorningBriefing = alertsVm::sendTestMorningBriefing
                                     )
 
                                     AppRoutes.MORE -> MoreScreen(
@@ -432,6 +463,7 @@ private fun LekkerWeertjeRoot(
                                         themePreview = themePreview,
                                         liveSolarPhase = liveSolarPhase,
                                         liveAtmosphere = liveAtmosphere,
+                                        liveSeasonalEffect = liveSeasonalEffect,
                                         cachedLocationsCount = weatherUiState.cachedLocationsCount,
                                         hasLocationPermission = weatherVm::hasLocationPermission,
                                         onQueryChange = weatherVm::updateSearchQuery,
@@ -449,7 +481,12 @@ private fun LekkerWeertjeRoot(
                                         onUpdateThemePreview = { themePreview = it },
                                         onClearThemePreview = { themePreview = ThemePreviewOverride() },
                                         onReducedMotionChange = weatherVm::setReducedMotion,
-                                        onClearCache = weatherVm::clearOfflineCache
+                                        onSeasonalEffectsChange = weatherVm::setSeasonalEffectsEnabled,
+                                        onClearCache = weatherVm::clearOfflineCache,
+                                        githubUpdateRepo = githubUpdateRepo,
+                                        updateUiState = updateUiState,
+                                        onCheckForUpdates = weatherVm::checkForAppUpdates,
+                                        onSaveGithubUpdateRepo = weatherVm::saveGithubUpdateRepo
                                     )
                                 }
                             }

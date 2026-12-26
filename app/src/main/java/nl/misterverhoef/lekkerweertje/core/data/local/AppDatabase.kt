@@ -117,6 +117,9 @@ interface CacheDao {
     @Query("SELECT * FROM weather_cache WHERE locationId = :locationId")
     fun observeWeather(locationId: String): Flow<WeatherCacheEntity?>
 
+    @Query("SELECT * FROM weather_cache")
+    fun observeAllWeather(): Flow<List<WeatherCacheEntity>>
+
     @Query("SELECT * FROM weather_cache WHERE locationId = :locationId")
     suspend fun getWeather(locationId: String): WeatherCacheEntity?
 

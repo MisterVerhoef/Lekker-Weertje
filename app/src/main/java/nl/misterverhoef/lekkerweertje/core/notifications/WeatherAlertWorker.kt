@@ -10,12 +10,18 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.flow.first
 import nl.misterverhoef.lekkerweertje.core.data.AppContainer
+import nl.misterverhoef.lekkerweertje.core.domain.AlertSchedulePolicy
+import nl.misterverhoef.lekkerweertje.core.domain.AlertSeverity
 import nl.misterverhoef.lekkerweertje.core.domain.LocalWeatherAlertEvaluator
+import nl.misterverhoef.lekkerweertje.core.domain.OfficialAlertLocationMatcher
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.util.concurrent.TimeUnit
 
 /**
  * Play-compliant periodic background worker that refreshes live weather & official alerts
- * for the user's active location and notifies on newly triggered rain or severe weather alerts.
+ * for the user's active location, respects quiet hours at night, sends the optional daily
+ * morning briefing, and notifies on newly triggered rain or severe weather alerts.
  */
 class WeatherAlertWorker(
     appContext: Context,
@@ -31,6 +37,9 @@ class WeatherAlertWorker(
 
         val userPrefs = container.preferencesStore.preferencesFlow.first()
         val activeLocation = container.locationRepository.activeLocation.first()
+        val zoneId = runCatching { ZoneId.of(activeLocation.timezone) }.getOrElse { ZoneId.of("Europe/Amsterdam") }
+        val localNow = ZonedDateTime.now(zoneId)
+        val todayDateIso = localNow.toLocalDate().toString()
 
         val weatherSnapshot = container.weatherRepository.refreshWeather(activeLocation).getOrNull()
         val officialSnapshot = if (alertPrefs.officialWarningsPushEnabled) {
@@ -41,6 +50,26 @@ class WeatherAlertWorker(
 
         if (weatherSnapshot != null) {
             nl.misterverhoef.lekkerweertje.feature.widgets.WidgetSyncManager.updateAllWidgets(applicationContext)
+
+            // Daily morning weather briefing (at most once per calendar date)
+            val lastBriefingDate = container.preferencesStore.getLastMorningBriefingDate()
+            if (AlertSchedulePolicy.isMorningBriefingDue(
+                    localTime = localNow.toLocalTime(),
+                    todayDateIso = todayDateIso,
+                    lastSentDateIso = lastBriefingDate,
+                    prefs = alertPrefs
+                )
+            ) {
+                val posted = WeatherAlertNotifier.notifyMorningBriefing(
+                    context = applicationContext,
+                    locationName = activeLocation.name,
+                    snapshot = weatherSnapshot,
+                    userPrefs = userPrefs
+                )
+                if (posted) {
+                    container.preferencesStore.markMorningBriefingSent(todayDateIso)
+                }
+            }
         }
 
         val localAlerts = if (weatherSnapshot != null) {
@@ -54,8 +83,17 @@ class WeatherAlertWorker(
             emptyList()
         }
 
-        val topOfficial = officialSnapshot?.alerts?.firstOrNull()
+        val topOfficial = officialSnapshot?.alerts
+            ?.let { OfficialAlertLocationMatcher.filterForLocation(it, activeLocation) }
+            ?.firstOrNull()
         if (localAlerts.isEmpty() && topOfficial == null) {
+            return Result.success()
+        }
+
+        val maxSeverity = (localAlerts.map { it.severity } + listOfNotNull(topOfficial?.severity))
+            .maxByOrNull { it.priority } ?: AlertSeverity.GREEN
+
+        if (AlertSchedulePolicy.shouldSuppressAlertInQuietHours(localNow.hour, maxSeverity, alertPrefs)) {
             return Result.success()
         }
 
