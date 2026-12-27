@@ -104,6 +104,7 @@ data class WidgetBinding(
     val glassStyleOverride: WidgetGlassStyle? = null,
     val showBorderOverride: Boolean? = null,
     val isRefreshing: Boolean = false,
+    val refreshingSinceEpochMs: Long = 0L,
     val lastSyncError: String? = null,
     val revision: Long = 0L
 )
@@ -168,6 +169,37 @@ object WidgetSettingsResolver {
         WidgetRefreshInterval.MANUAL -> 240L
         else -> maxOf(75L, interval.minutes * 2L + 15L)
     }
+
+    const val REFRESHING_STALE_TIMEOUT_MS: Long = 20_000L
+
+    /**
+     * Prevents widgets from staying permanently stuck on "Verversen..." if the OS/OEM launcher
+     * kills the background process mid-refresh.
+     */
+    fun isRefreshingEffective(
+        isRefreshing: Boolean,
+        refreshingSinceEpochMs: Long,
+        nowEpochMs: Long
+    ): Boolean {
+        if (!isRefreshing || refreshingSinceEpochMs <= 0L) return false
+        val elapsed = nowEpochMs - refreshingSinceEpochMs
+        return elapsed in 0L..REFRESHING_STALE_TIMEOUT_MS
+    }
+
+    /**
+     * Returns true when a widget's cached weather snapshot is missing or older than the
+     * user's configured automatic refresh interval (with a 1-minute tolerance).
+     */
+    fun shouldAutoRefreshSnapshot(
+        fetchedAtEpochMs: Long?,
+        interval: WidgetRefreshInterval,
+        nowEpochMs: Long
+    ): Boolean {
+        if (fetchedAtEpochMs == null) return true
+        if (!interval.isAutomatic) return false
+        val thresholdMs = (interval.minutes * 60_000L - 60_000L).coerceAtLeast(120_000L)
+        return (nowEpochMs - fetchedAtEpochMs) >= thresholdMs
+    }
 }
 
 class WidgetConfigStore(private val context: Context) {
@@ -193,6 +225,7 @@ class WidgetConfigStore(private val context: Context) {
     private fun glassStyleKey(id: Int) = stringPreferencesKey("w_${id}_glass_style")
     private fun showBorderKey(id: Int) = booleanPreferencesKey("w_${id}_show_border")
     private fun refreshingKey(id: Int) = booleanPreferencesKey("w_${id}_refreshing")
+    private fun refreshingSinceKey(id: Int) = longPreferencesKey("w_${id}_refreshing_since")
     private fun errorKey(id: Int) = stringPreferencesKey("w_${id}_error")
     private fun revisionKey(id: Int) = longPreferencesKey("w_${id}_rev")
 
@@ -330,8 +363,14 @@ class WidgetConfigStore(private val context: Context) {
         isRefreshing: Boolean,
         errorMessage: String? = null
     ) {
+        val nowMs = System.currentTimeMillis()
         context.widgetConfigDataStore.edit { prefs ->
             prefs[refreshingKey(appWidgetId)] = isRefreshing
+            if (isRefreshing) {
+                prefs[refreshingSinceKey(appWidgetId)] = nowMs
+            } else {
+                prefs.remove(refreshingSinceKey(appWidgetId))
+            }
             if (errorMessage.isNullOrBlank()) {
                 prefs.remove(errorKey(appWidgetId))
             } else {
@@ -346,6 +385,7 @@ class WidgetConfigStore(private val context: Context) {
         context.widgetConfigDataStore.edit { prefs ->
             appWidgetIds.forEach { id ->
                 prefs[refreshingKey(id)] = false
+                prefs.remove(refreshingSinceKey(id))
                 prefs[revisionKey(id)] = (prefs[revisionKey(id)] ?: 0L) + 1L
             }
         }
@@ -365,6 +405,7 @@ class WidgetConfigStore(private val context: Context) {
                 prefs.remove(glassStyleKey(id))
                 prefs.remove(showBorderKey(id))
                 prefs.remove(refreshingKey(id))
+                prefs.remove(refreshingSinceKey(id))
                 prefs.remove(errorKey(id))
                 prefs.remove(revisionKey(id))
             }
@@ -417,6 +458,13 @@ class WidgetConfigStore(private val context: Context) {
         val glassStyle = prefs[glassStyleKey(appWidgetId)]
             ?.let { runCatching { WidgetGlassStyle.valueOf(it) }.getOrNull() }
         val showBorder = prefs[showBorderKey(appWidgetId)]
+        val rawRefreshing = prefs[refreshingKey(appWidgetId)] ?: false
+        val refreshingSince = prefs[refreshingSinceKey(appWidgetId)] ?: 0L
+        val effectiveRefreshing = WidgetSettingsResolver.isRefreshingEffective(
+            isRefreshing = rawRefreshing,
+            refreshingSinceEpochMs = refreshingSince,
+            nowEpochMs = System.currentTimeMillis()
+        )
         return WidgetBinding(
             appWidgetId = appWidgetId,
             followActiveLocation = follow,
@@ -428,7 +476,8 @@ class WidgetConfigStore(private val context: Context) {
             transparencyPercentOverride = transparency,
             glassStyleOverride = glassStyle,
             showBorderOverride = showBorder,
-            isRefreshing = prefs[refreshingKey(appWidgetId)] ?: false,
+            isRefreshing = effectiveRefreshing,
+            refreshingSinceEpochMs = if (effectiveRefreshing) refreshingSince else 0L,
             lastSyncError = prefs[errorKey(appWidgetId)],
             revision = prefs[revisionKey(appWidgetId)] ?: 0L
         )

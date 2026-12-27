@@ -3,6 +3,7 @@ package nl.misterverhoef.lekkerweertje.core.network
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import nl.misterverhoef.lekkerweertje.core.domain.AirQualityInfo
@@ -25,6 +26,7 @@ import java.util.Locale
 
 interface WeatherDataProvider {
     suspend fun fetchWeather(location: SavedLocation): WeatherSnapshot
+    suspend fun fetchWidgetWeather(location: SavedLocation): WeatherSnapshot = fetchWeather(location)
     suspend fun fetchModelComparison(location: SavedLocation): ModelComparisonSnapshot
     suspend fun searchLocations(query: String): List<SavedLocation>
 }
@@ -35,14 +37,29 @@ class OpenMeteoClient(
 
     private val json = NetworkConfig.json
 
+    override suspend fun fetchWidgetWeather(location: SavedLocation): WeatherSnapshot {
+        val forecast = fetchForecastDto(location.latitude, location.longitude)
+        return buildWeatherSnapshot(location = location, forecast = forecast, airQualityDto = null)
+    }
+
     override suspend fun fetchWeather(location: SavedLocation): WeatherSnapshot = supervisorScope {
         val forecastDeferred = async { fetchForecastDto(location.latitude, location.longitude) }
         val airQualityDeferred = async {
-            runCatching { fetchAirQualityDto(location.latitude, location.longitude) }.getOrNull()
+            withTimeoutOrNull(4_500L) {
+                runCatching { fetchAirQualityDto(location.latitude, location.longitude) }.getOrNull()
+            }
         }
 
         val forecast = forecastDeferred.await()
         val airQualityDto = airQualityDeferred.await()
+        buildWeatherSnapshot(location = location, forecast = forecast, airQualityDto = airQualityDto)
+    }
+
+    private fun buildWeatherSnapshot(
+        location: SavedLocation,
+        forecast: OpenMeteoForecastDto,
+        airQualityDto: OpenMeteoAirQualityDto?
+    ): WeatherSnapshot {
         val nowMs = System.currentTimeMillis()
 
         val currentDto = forecast.current
@@ -107,7 +124,7 @@ class OpenMeteoClient(
             }
         }
 
-        WeatherSnapshot(
+        return WeatherSnapshot(
             locationId = location.id,
             current = current,
             hourly = hourlyList,

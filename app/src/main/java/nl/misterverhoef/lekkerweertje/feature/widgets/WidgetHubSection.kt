@@ -198,13 +198,15 @@ fun WidgetHubSection(
                 if (isSyncing) return@OutlinedButton
                 isSyncing = true
                 scope.launch {
-                    WidgetSyncManager.updateAllWidgets(context)
-                    WidgetRefreshScheduler.syncScheduleNow(context, forceUpdate = true)
                     val refreshedPlaced = WidgetSyncManager.getPlacedWidgetsInfo(context)
+                    if (refreshedPlaced.isNotEmpty()) {
+                        WidgetFastSyncEngine.forceRefreshAllPlacedWidgets(context)
+                    }
+                    WidgetRefreshScheduler.syncScheduleNow(context, forceUpdate = true)
                     placedWidgets = refreshedPlaced
                     placedBindings = configStore.getBindingsForIds(refreshedPlaced.map { it.appWidgetId })
                     statusMessage = if (refreshedPlaced.isNotEmpty()) {
-                        "Alle ${refreshedPlaced.size} geplaatste widget(s) zijn bijgewerkt."
+                        "Alle ${refreshedPlaced.size} geplaatste widget(s) zijn live bijgewerkt."
                     } else {
                         "Nog geen widgets geplaatst. Tik hieronder op 'Zet op startscherm'."
                     }

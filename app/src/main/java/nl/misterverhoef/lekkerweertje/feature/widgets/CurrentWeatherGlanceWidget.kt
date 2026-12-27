@@ -14,7 +14,6 @@ import androidx.glance.ImageProvider
 import androidx.glance.LocalSize
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
-import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
@@ -33,9 +32,6 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import nl.misterverhoef.lekkerweertje.R
 import nl.misterverhoef.lekkerweertje.core.domain.WeatherFormatters
 
@@ -326,24 +322,6 @@ private fun CurrentWeatherSquareContent(
     }
 }
 
-class CurrentWeatherWidgetReceiver : GlanceAppWidgetReceiver() {
+class CurrentWeatherWidgetReceiver : BaseWeatherGlanceWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = CurrentWeatherGlanceWidget()
-
-    override fun onEnabled(context: Context) {
-        super.onEnabled(context)
-        WidgetRefreshScheduler.syncSchedule(context)
-    }
-
-    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
-        super.onDeleted(context, appWidgetIds)
-        CoroutineScope(Dispatchers.IO).launch {
-            WidgetConfigStore(context).removeBindings(appWidgetIds)
-            WidgetRefreshScheduler.syncSchedule(context)
-        }
-    }
-
-    override fun onDisabled(context: Context) {
-        super.onDisabled(context)
-        WidgetRefreshScheduler.syncSchedule(context)
-    }
 }

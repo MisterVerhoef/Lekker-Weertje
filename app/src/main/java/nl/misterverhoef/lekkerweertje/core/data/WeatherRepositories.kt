@@ -3,8 +3,10 @@ package nl.misterverhoef.lekkerweertje.core.data
 import android.content.Context
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.withTimeoutOrNull
 import nl.misterverhoef.lekkerweertje.core.data.local.AlertCacheEntity
 import nl.misterverhoef.lekkerweertje.core.data.local.AppDatabase
 import nl.misterverhoef.lekkerweertje.core.data.local.CacheDao
@@ -164,7 +166,9 @@ class WeatherRepository(
         supervisorScope {
             val baseDeferred = async { provider.fetchWeather(location) }
             val knmiDeferred = async {
-                runCatching { knmiObservationsProvider.fetchNearestObservation(location) }.getOrNull()
+                withTimeoutOrNull(4_000L) {
+                    runCatching { knmiObservationsProvider.fetchNearestObservation(location) }.getOrNull()
+                }
             }
             val base = baseDeferred.await()
             val knmiObs = knmiDeferred.await()
@@ -186,6 +190,34 @@ class WeatherRepository(
             )
             enriched
         }
+    }
+
+    /**
+     * Single-request fast refresh tailored for Android Home Screen Widgets.
+     * Skips secondary air-quality/pollen/KNMI station calls so updates finish in <1s
+     * inside short Glance BroadcastReceiver and expedited WorkManager budgets, while
+     * preserving previously cached pollen, AQI, and KNMI station readings for the main app.
+     */
+    suspend fun refreshWeatherFastForWidget(location: SavedLocation): Result<WeatherSnapshot> = runCatching {
+        val existing = observeCachedWeather(location.id).first()
+        val fresh = provider.fetchWidgetWeather(location)
+        val merged = fresh.copy(
+            airQuality = fresh.airQuality ?: existing?.airQuality,
+            pollen = fresh.pollen ?: existing?.pollen,
+            knmiObservation = fresh.knmiObservation ?: existing?.knmiObservation,
+            sourceAttribution = existing?.knmiObservation?.let {
+                "Open-Meteo, KNMI EDR (${it.stationName}) & CAMS Europe"
+            } ?: fresh.sourceAttribution
+        )
+        val encoded = json.encodeToString(WeatherSnapshot.serializer(), merged)
+        cacheDao.upsertWeather(
+            WeatherCacheEntity(
+                locationId = location.id,
+                payloadJson = encoded,
+                fetchedAtEpochMs = merged.fetchedAtEpochMs
+            )
+        )
+        merged
     }
 
     suspend fun refreshModels(location: SavedLocation): Result<ModelComparisonSnapshot> = runCatching {

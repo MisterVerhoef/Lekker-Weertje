@@ -1,15 +1,19 @@
 package nl.misterverhoef.lekkerweertje.core.network
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.json.Json
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 object NetworkConfig {
-    const val USER_AGENT = "LekkerWeertje/0.2.0 (Android; European Weather App)"
+    const val USER_AGENT = "LekkerWeertje/0.3.0 (Android; European Weather App)"
     const val KNMI_API_HOST = "api.dataplatform.knmi.nl"
 
     val json: Json = Json {
@@ -52,13 +56,39 @@ object NetworkConfig {
 suspend fun OkHttpClient.getBodyString(
     url: String,
     headers: Map<String, String> = emptyMap()
-): String = withContext(Dispatchers.IO) {
+): String = suspendCancellableCoroutine { cont ->
     val requestBuilder = Request.Builder().url(url).get()
     headers.forEach { (key, value) -> requestBuilder.header(key, value) }
-    newCall(requestBuilder.build()).execute().use { response ->
-        if (!response.isSuccessful) {
-            throw IOException("HTTP ${response.code} voor ${response.request.url.host}")
-        }
-        response.body?.string() ?: throw IOException("Leeg antwoord van server")
+    val call = newCall(requestBuilder.build())
+    cont.invokeOnCancellation {
+        call.cancel()
     }
+    call.enqueue(object : Callback {
+        override fun onFailure(call: Call, e: IOException) {
+            if (cont.isActive) {
+                cont.resumeWithException(e)
+            }
+        }
+
+        override fun onResponse(call: Call, response: Response) {
+            response.use { resp ->
+                if (!cont.isActive) return
+                if (!resp.isSuccessful) {
+                    cont.resumeWithException(IOException("HTTP ${resp.code} voor ${resp.request.url.host}"))
+                    return
+                }
+                val bodyStr = try {
+                    resp.body?.string()
+                } catch (e: IOException) {
+                    if (cont.isActive) cont.resumeWithException(e)
+                    return
+                }
+                if (bodyStr == null) {
+                    cont.resumeWithException(IOException("Leeg antwoord van server"))
+                } else {
+                    cont.resume(bodyStr)
+                }
+            }
+        }
+    })
 }

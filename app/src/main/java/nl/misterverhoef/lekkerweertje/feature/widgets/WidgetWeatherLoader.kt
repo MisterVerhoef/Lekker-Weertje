@@ -247,9 +247,14 @@ object WidgetWeatherLoader {
         )
 
         val snapshot = container.weatherRepository.observeCachedWeather(resolvedLocation.id).first()
-        if (snapshot == null) {
-            // Never block provideGlance on network I/O; trigger async WorkManager sync instead
-            WidgetRefreshScheduler.triggerImmediateSync(context)
+        val needsRefresh = WidgetSettingsResolver.shouldAutoRefreshSnapshot(
+            fetchedAtEpochMs = snapshot?.fetchedAtEpochMs,
+            interval = effectiveInterval,
+            nowEpochMs = nowInstant.toEpochMilli()
+        )
+        if (needsRefresh && !binding.isRefreshing) {
+            // Never block provideGlance on network I/O; trigger deduplicated expedited sync instead
+            WidgetRefreshScheduler.triggerImmediateSync(context, replaceExisting = false)
         }
 
         val officialAlerts = container.alertsRepository.observeCachedAlerts(resolvedLocation.countryCode).first()
