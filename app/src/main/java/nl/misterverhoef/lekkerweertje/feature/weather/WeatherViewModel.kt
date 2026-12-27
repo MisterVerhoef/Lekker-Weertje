@@ -34,7 +34,12 @@ import nl.misterverhoef.lekkerweertje.BuildConfig
 import nl.misterverhoef.lekkerweertje.core.location.DeviceLocationProvider
 import nl.misterverhoef.lekkerweertje.core.network.AppUpdateChecker
 import nl.misterverhoef.lekkerweertje.core.network.AppUpdateUiState
+import nl.misterverhoef.lekkerweertje.core.update.HybridUpdatePolicy
+import nl.misterverhoef.lekkerweertje.core.update.HybridUpdateSummary
+import nl.misterverhoef.lekkerweertje.core.update.PlayInAppUpdateController
+import nl.misterverhoef.lekkerweertje.core.update.PlayUpdateState
 import nl.misterverhoef.lekkerweertje.feature.widgets.WidgetSyncManager
+import kotlinx.coroutines.flow.first
 
 data class WeatherUiState(
     val activeLocation: SavedLocation = LocationRepository.DEFAULT_UTRECHT,
@@ -81,7 +86,8 @@ class MainWeatherViewModel(
     private val alertsRepository: AlertsRepository,
     private val preferencesStore: PreferencesStore,
     private val deviceLocationProvider: DeviceLocationProvider,
-    private val appUpdateChecker: AppUpdateChecker
+    private val appUpdateChecker: AppUpdateChecker,
+    private val playInAppUpdateController: PlayInAppUpdateController
 ) : ViewModel() {
 
     private val _isRefreshing = MutableStateFlow(false)
@@ -98,8 +104,20 @@ class MainWeatherViewModel(
         .stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(5_000),
-            BuildConfig.GITHUB_UPDATE_REPO.ifBlank { "misterverhoef/lekker-weertje" }
+            BuildConfig.GITHUB_UPDATE_REPO.ifBlank { "MisterVerhoef/Lekker-Weertje" }
         )
+
+    val hybridUpdateSummary: StateFlow<HybridUpdateSummary> = combine(
+        playInAppUpdateController.state,
+        _updateUiState,
+        preferencesStore.dismissedUpdateKeyFlow
+    ) { playState, githubState, dismissedKey ->
+        HybridUpdatePolicy.resolveSummary(
+            playState = playState,
+            githubState = githubState,
+            dismissedUpdateKey = dismissedKey
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HybridUpdateSummary())
 
     val activeLocation: StateFlow<SavedLocation> = locationRepository.activeLocation
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LocationRepository.DEFAULT_UTRECHT)
@@ -188,6 +206,9 @@ class MainWeatherViewModel(
                     }
                 }
         }
+
+        // Quiet throttled hybrid update check on app startup
+        checkForUpdatesOnLaunch()
     }
 
     fun refreshActiveLocation() {
@@ -340,14 +361,40 @@ class MainWeatherViewModel(
         _updateUiState.value = AppUpdateUiState.Idle
     }
 
-    fun checkForAppUpdates(repoOverride: String? = null) = viewModelScope.launch {
-        val candidateRepo = (repoOverride ?: githubUpdateRepo.value)
+    fun dismissUpdateBanner() = viewModelScope.launch {
+        val key = hybridUpdateSummary.value.updateKey
+        if (!key.isNullOrBlank() && hybridUpdateSummary.value.canDismissBanner) {
+            preferencesStore.setDismissedUpdateKey(key)
+        }
+    }
+
+    /**
+     * Quiet startup check:
+     * 1. Queries Google Play In-App Updates first (fast local Play IPC, catches ready-to-restart downloads).
+     * 2. If not managed by Google Play (or no Play update), runs a throttled (1x per 6h) GitHub check
+     *    without showing loading spinners or error messages to the user.
+     */
+    fun checkForUpdatesOnLaunch() = viewModelScope.launch {
+        val playState = playInAppUpdateController.checkForPlayUpdate()
+        if (playState is PlayUpdateState.Available ||
+            playState is PlayUpdateState.Downloading ||
+            playState is PlayUpdateState.Downloaded ||
+            playState is PlayUpdateState.Installing
+        ) {
+            return@launch
+        }
+
+        val now = System.currentTimeMillis()
+        val lastCheck = preferencesStore.getLastAutoUpdateCheckEpochMs()
+        if (!HybridUpdatePolicy.shouldRunAutoCheck(lastCheck, now)) {
+            return@launch
+        }
+
+        val storedRepo = preferencesStore.githubUpdateRepoFlow.first()
+        val candidateRepo = storedRepo
             .ifBlank { BuildConfig.GITHUB_UPDATE_REPO }
             .ifBlank { "MisterVerhoef/Lekker-Weertje" }
-        if (!repoOverride.isNullOrBlank()) {
-            preferencesStore.setGithubUpdateRepo(repoOverride.trim())
-        }
-        _updateUiState.value = AppUpdateUiState.Checking
+
         val result = appUpdateChecker.checkForUpdate(
             repoInput = candidateRepo,
             currentVersionName = BuildConfig.VERSION_NAME,
@@ -355,6 +402,46 @@ class MainWeatherViewModel(
             currentBuildNumber = BuildConfig.APP_BUILD_NUMBER
         )
         result.onSuccess { info ->
+            preferencesStore.markAutoUpdateCheck(now)
+            _updateUiState.value = if (info.isUpdateAvailable) {
+                AppUpdateUiState.UpdateAvailable(info)
+            } else {
+                AppUpdateUiState.UpToDate(info)
+            }
+        }
+    }
+
+    fun checkForAppUpdates(repoOverride: String? = null) = viewModelScope.launch {
+        val storedRepo = preferencesStore.githubUpdateRepoFlow.first()
+        val candidateRepo = (repoOverride ?: storedRepo)
+            .ifBlank { BuildConfig.GITHUB_UPDATE_REPO }
+            .ifBlank { "MisterVerhoef/Lekker-Weertje" }
+        if (!repoOverride.isNullOrBlank()) {
+            preferencesStore.setGithubUpdateRepo(repoOverride.trim())
+        }
+        _updateUiState.value = AppUpdateUiState.Checking
+
+        // 1. Check Google Play In-App Updates first
+        val playState = playInAppUpdateController.checkForPlayUpdate()
+        if (playState is PlayUpdateState.Available ||
+            playState is PlayUpdateState.Downloading ||
+            playState is PlayUpdateState.Downloaded ||
+            playState is PlayUpdateState.Installing
+        ) {
+            preferencesStore.markAutoUpdateCheck()
+            _updateUiState.value = AppUpdateUiState.Idle
+            return@launch
+        }
+
+        // 2. Check GitHub Pages / Releases for sideloaded or GitHub APK builds
+        val result = appUpdateChecker.checkForUpdate(
+            repoInput = candidateRepo,
+            currentVersionName = BuildConfig.VERSION_NAME,
+            currentVersionCode = BuildConfig.VERSION_CODE,
+            currentBuildNumber = BuildConfig.APP_BUILD_NUMBER
+        )
+        result.onSuccess { info ->
+            preferencesStore.markAutoUpdateCheck()
             _updateUiState.value = if (info.isUpdateAvailable) {
                 AppUpdateUiState.UpdateAvailable(info)
             } else {

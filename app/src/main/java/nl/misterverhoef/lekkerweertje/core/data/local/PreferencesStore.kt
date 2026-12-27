@@ -56,8 +56,10 @@ class PreferencesStore(private val context: Context) {
         val LAST_ALERT_SIGNATURE = stringPreferencesKey("last_notified_alert_signature")
         val LAST_ALERT_EPOCH_MS = longPreferencesKey("last_notified_alert_epoch_ms")
 
-        // App update repository setting (owner/repo)
+        // App update repository setting (owner/repo) & hybrid auto-check state
         val GITHUB_UPDATE_REPO = stringPreferencesKey("github_update_repo")
+        val LAST_AUTO_UPDATE_CHECK_EPOCH_MS = longPreferencesKey("last_auto_update_check_epoch_ms")
+        val DISMISSED_UPDATE_KEY = stringPreferencesKey("dismissed_update_key")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.dataStore.data.map { prefs ->
@@ -108,8 +110,24 @@ class PreferencesStore(private val context: Context) {
         prefs[Keys.GITHUB_UPDATE_REPO]?.trim().orEmpty()
     }
 
+    val dismissedUpdateKeyFlow: Flow<String> = context.dataStore.data.map { prefs ->
+        prefs[Keys.DISMISSED_UPDATE_KEY]?.trim().orEmpty()
+    }
+
     suspend fun setGithubUpdateRepo(repo: String) {
         context.dataStore.edit { it[Keys.GITHUB_UPDATE_REPO] = repo.trim() }
+    }
+
+    suspend fun getLastAutoUpdateCheckEpochMs(): Long {
+        return context.dataStore.data.first()[Keys.LAST_AUTO_UPDATE_CHECK_EPOCH_MS] ?: 0L
+    }
+
+    suspend fun markAutoUpdateCheck(nowEpochMs: Long = System.currentTimeMillis()) {
+        context.dataStore.edit { it[Keys.LAST_AUTO_UPDATE_CHECK_EPOCH_MS] = nowEpochMs }
+    }
+
+    suspend fun setDismissedUpdateKey(key: String) {
+        context.dataStore.edit { it[Keys.DISMISSED_UPDATE_KEY] = key.trim() }
     }
 
     suspend fun setTemperatureUnit(unit: TemperatureUnit) {

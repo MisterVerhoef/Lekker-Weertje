@@ -7,6 +7,8 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -87,12 +89,17 @@ import nl.misterverhoef.lekkerweertje.core.ui.components.GlassBottomNavigationBa
 import nl.misterverhoef.lekkerweertje.core.ui.components.GlassIconButton
 import nl.misterverhoef.lekkerweertje.core.ui.components.GlassNavigationRail
 import nl.misterverhoef.lekkerweertje.core.ui.components.GlassStatusBanner
+import nl.misterverhoef.lekkerweertje.core.ui.components.HybridUpdateBanner
 import nl.misterverhoef.lekkerweertje.core.ui.components.NavTabSpec
 import nl.misterverhoef.lekkerweertje.core.ui.components.WeatherAtmosphereBackdrop
 import nl.misterverhoef.lekkerweertje.core.ui.components.liquidCrystalSurface
 import nl.misterverhoef.lekkerweertje.core.ui.theme.AlertYellow
 import nl.misterverhoef.lekkerweertje.core.ui.theme.LekkerWeertjeTheme
 import nl.misterverhoef.lekkerweertje.core.ui.theme.LocalGlassPalette
+import nl.misterverhoef.lekkerweertje.core.ui.theme.SkyAccent
+import nl.misterverhoef.lekkerweertje.core.update.HybridUpdateChannel
+import nl.misterverhoef.lekkerweertje.core.update.HybridUpdateSummary
+import nl.misterverhoef.lekkerweertje.core.update.InAppCustomTabLauncher
 import nl.misterverhoef.lekkerweertje.feature.alerts.AlertsScreen
 import nl.misterverhoef.lekkerweertje.feature.alerts.AlertsViewModel
 import nl.misterverhoef.lekkerweertje.feature.locations.LocationSearchSheet
@@ -118,6 +125,12 @@ class MainActivity : ComponentActivity() {
     private val appContainer: AppContainer by lazy { AppContainer.getInstance(applicationContext) }
     private var pendingWidgetLaunch by mutableStateOf<WidgetLaunchRequest?>(null)
 
+    private val playUpdateLauncher = registerForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult()
+    ) { _ ->
+        appContainer.playInAppUpdateController.refreshPendingInstallState()
+    }
+
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -142,15 +155,51 @@ class MainActivity : ComponentActivity() {
                 container = appContainer,
                 useNavigationRail = useNavRail,
                 widgetLaunchRequest = pendingWidgetLaunch,
-                onConsumeWidgetLaunch = { pendingWidgetLaunch = null }
+                onConsumeWidgetLaunch = { pendingWidgetLaunch = null },
+                onTriggerHybridUpdate = ::handleHybridUpdateAction,
+                onOpenUpdateUrlInApp = { url -> InAppCustomTabLauncher.openUrl(this, url) }
             )
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        appContainer.playInAppUpdateController.registerListener()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        appContainer.playInAppUpdateController.refreshPendingInstallState()
+    }
+
+    override fun onStop() {
+        appContainer.playInAppUpdateController.unregisterListener()
+        super.onStop()
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         handleWidgetLaunchIntent(intent)
+    }
+
+    private fun handleHybridUpdateAction(summary: HybridUpdateSummary) {
+        when {
+            summary.isReadyToRestart -> {
+                appContainer.playInAppUpdateController.completeUpdate()
+            }
+
+            summary.activeChannel == HybridUpdateChannel.PLAY_STORE -> {
+                appContainer.playInAppUpdateController.startFlexibleUpdate(playUpdateLauncher)
+            }
+
+            summary.activeChannel == HybridUpdateChannel.GITHUB -> {
+                val targetUrl = summary.githubResult?.let { it.directApkUrl ?: it.downloadPageUrl }
+                if (!targetUrl.isNullOrBlank()) {
+                    InAppCustomTabLauncher.openUrl(this, targetUrl)
+                }
+            }
+        }
     }
 
     private fun handleWidgetLaunchIntent(intent: Intent?) {
@@ -175,7 +224,9 @@ private fun LekkerWeertjeRoot(
     container: AppContainer,
     useNavigationRail: Boolean,
     widgetLaunchRequest: WidgetLaunchRequest?,
-    onConsumeWidgetLaunch: () -> Unit
+    onConsumeWidgetLaunch: () -> Unit,
+    onTriggerHybridUpdate: (HybridUpdateSummary) -> Unit,
+    onOpenUpdateUrlInApp: (String) -> Unit
 ) {
     val weatherVm: MainWeatherViewModel = viewModel(
         factory = simpleFactory {
@@ -186,7 +237,8 @@ private fun LekkerWeertjeRoot(
                 alertsRepository = container.alertsRepository,
                 preferencesStore = container.preferencesStore,
                 deviceLocationProvider = container.deviceLocationProvider,
-                appUpdateChecker = container.appUpdateChecker
+                appUpdateChecker = container.appUpdateChecker,
+                playInAppUpdateController = container.playInAppUpdateController
             )
         }
     )
@@ -222,6 +274,7 @@ private fun LekkerWeertjeRoot(
     val weatherUiState by weatherVm.uiState.collectAsStateWithLifecycle()
     val searchState by weatherVm.searchState.collectAsStateWithLifecycle()
     val updateUiState by weatherVm.updateUiState.collectAsStateWithLifecycle()
+    val hybridUpdateSummary by weatherVm.hybridUpdateSummary.collectAsStateWithLifecycle()
     val githubUpdateRepo by weatherVm.githubUpdateRepo.collectAsStateWithLifecycle()
     val modelsUiState by modelsVm.uiState.collectAsStateWithLifecycle()
     val radarUiState by radarVm.uiState.collectAsStateWithLifecycle()
@@ -303,13 +356,20 @@ private fun LekkerWeertjeRoot(
     val effectiveSeasonalEffect = themePreview.seasonalEffect
         ?: if (weatherUiState.preferences.seasonalEffectsEnabled) liveSeasonalEffect else SeasonalEffect.NONE
 
-    val navTabs = remember(activeAlertCount) {
+    val navTabs = remember(activeAlertCount, hybridUpdateSummary.hasUpdateBadge) {
         listOf(
             NavTabSpec(AppRoutes.WEATHER, "Weer", Icons.Filled.Home, Icons.Outlined.Home),
             NavTabSpec(AppRoutes.RADAR, "Radar", Icons.Filled.Radar, Icons.Outlined.Radar),
             NavTabSpec(AppRoutes.MODELS, "Modellen", Icons.Filled.BarChart, Icons.Outlined.BarChart),
             NavTabSpec(AppRoutes.ALERTS, "Alerts", Icons.Filled.Warning, Icons.Outlined.WarningAmber, badgeCount = activeAlertCount),
-            NavTabSpec(AppRoutes.MORE, "Meer", Icons.Filled.MoreHoriz, Icons.Outlined.MoreHoriz)
+            NavTabSpec(
+                AppRoutes.MORE,
+                "Meer",
+                Icons.Filled.MoreHoriz,
+                Icons.Outlined.MoreHoriz,
+                badgeCount = if (hybridUpdateSummary.hasUpdateBadge) 1 else 0,
+                badgeColor = SkyAccent
+            )
         )
     }
 
@@ -387,6 +447,17 @@ private fun LekkerWeertjeRoot(
                                     modifier = Modifier
                                         .padding(horizontal = 16.dp, vertical = 4.dp)
                                         .testTag("active_theme_preview_banner")
+                                )
+                            }
+
+                            AnimatedVisibility(
+                                visible = currentTab == AppRoutes.WEATHER && hybridUpdateSummary.showHomeBanner
+                            ) {
+                                HybridUpdateBanner(
+                                    summary = hybridUpdateSummary,
+                                    onAction = { onTriggerHybridUpdate(hybridUpdateSummary) },
+                                    onDismiss = weatherVm::dismissUpdateBanner,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                                 )
                             }
 
@@ -485,8 +556,11 @@ private fun LekkerWeertjeRoot(
                                         onClearCache = weatherVm::clearOfflineCache,
                                         githubUpdateRepo = githubUpdateRepo,
                                         updateUiState = updateUiState,
+                                        hybridUpdateSummary = hybridUpdateSummary,
                                         onCheckForUpdates = weatherVm::checkForAppUpdates,
-                                        onSaveGithubUpdateRepo = weatherVm::saveGithubUpdateRepo
+                                        onSaveGithubUpdateRepo = weatherVm::saveGithubUpdateRepo,
+                                        onTriggerHybridUpdate = onTriggerHybridUpdate,
+                                        onOpenInAppUrl = onOpenUpdateUrlInApp
                                     )
                                 }
                             }

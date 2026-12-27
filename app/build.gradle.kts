@@ -83,6 +83,10 @@ dependencies {
     implementation("androidx.glance:glance-appwidget:1.1.1")
     implementation("androidx.glance:glance-material3:1.1.1")
 
+    // Play-compliant Hybrid In-App Updates (Google Play Core Flexible Updates + In-App Custom Tabs)
+    implementation("com.google.android.play:app-update-ktx:2.1.0")
+    implementation("androidx.browser:browser:1.10.0")
+
     // Unit Testing
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")

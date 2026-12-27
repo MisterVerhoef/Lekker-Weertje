@@ -133,10 +133,23 @@ jobs:
             echo "build_type=Release (ondertekend)" >> "$GITHUB_OUTPUT"
           else
             echo "No release signing secrets configured — building installable debug APK..."
+            if [[ -f debug.keystore.base64 ]]; then
+              echo "Restoring persistent debug.keystore from debug.keystore.base64 for seamless in-place upgrades..."
+              mkdir -p "${HOME}/.android"
+              tr -d '\r\n ' < debug.keystore.base64 | base64 --decode > "${HOME}/.android/debug.keystore"
+              if [[ -n "${ANDROID_USER_HOME:-}" && "${ANDROID_USER_HOME}" != "${HOME}/.android" ]]; then
+                mkdir -p "${ANDROID_USER_HOME}"
+                cp "${HOME}/.android/debug.keystore" "${ANDROID_USER_HOME}/debug.keystore"
+              fi
+              if [[ -n "${ANDROID_SDK_HOME:-}" && "${ANDROID_SDK_HOME}/.android" != "${HOME}/.android" ]]; then
+                mkdir -p "${ANDROID_SDK_HOME}/.android"
+                cp "${HOME}/.android/debug.keystore" "${ANDROID_SDK_HOME}/.android/debug.keystore"
+              fi
+            fi
             ${{ steps.gradle_cmd.outputs.cmd }} :app:assembleDebug ${GRADLE_VERSION_FLAGS} --stacktrace
             BUILT_APK=$(find app/build/outputs/apk/debug -name '*.apk' | head -n1)
             cp "$BUILT_APK" "dist/${{ steps.meta.outputs.apk_name }}"
-            echo "build_type=Debug APK" >> "$GITHUB_OUTPUT"
+            echo "build_type=Debug APK (vaste sleutel)" >> "$GITHUB_OUTPUT"
           fi
           SHA256=$(sha256sum "dist/${{ steps.meta.outputs.apk_name }}" | awk '{print $1}')
           SIZE_BYTES=$(stat -c%s "dist/${{ steps.meta.outputs.apk_name }}")

@@ -300,6 +300,7 @@ class AppContainer(context: Context) {
     val alertsRepository = AlertsRepository(database.cacheDao(), meteoAlarmClient)
     val radarBufferManager = nl.misterverhoef.lekkerweertje.feature.radar.RadarBufferManager(appContext, okHttpClient)
     val appUpdateChecker = nl.misterverhoef.lekkerweertje.core.network.AppUpdateChecker(okHttpClient)
+    val playInAppUpdateController = nl.misterverhoef.lekkerweertje.core.update.PlayInAppUpdateController(appContext)
 
     companion object {
         @Volatile

@@ -506,7 +506,8 @@ data class NavTabSpec(
     val label: String,
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector,
-    val badgeCount: Int = 0
+    val badgeCount: Int = 0,
+    val badgeColor: Color? = null
 )
 
 @Composable
@@ -585,7 +586,8 @@ fun GlassBottomNavigationBar(
                                     .align(Alignment.TopEnd)
                                     .size(8.dp)
                                     .clip(CircleShape)
-                                    .background(AlertOrange)
+                                    .background(tab.badgeColor ?: AlertOrange)
+                                    .testTag("nav_badge_${tab.id}")
                             )
                         }
                     }
@@ -670,7 +672,8 @@ fun GlassNavigationRail(
                                 .align(Alignment.TopEnd)
                                 .size(8.dp)
                                 .clip(CircleShape)
-                                .background(AlertOrange)
+                                .background(tab.badgeColor ?: AlertOrange)
+                                .testTag("nav_rail_badge_${tab.id}")
                         )
                     }
                 }

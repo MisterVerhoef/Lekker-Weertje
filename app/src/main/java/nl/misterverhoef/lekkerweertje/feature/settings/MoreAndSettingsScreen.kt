@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Widgets
@@ -39,6 +40,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -52,7 +54,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -75,6 +79,10 @@ import nl.misterverhoef.lekkerweertje.core.ui.components.GlassCard
 import nl.misterverhoef.lekkerweertje.core.ui.theme.AlertOrange
 import nl.misterverhoef.lekkerweertje.core.ui.theme.LocalGlassPalette
 import nl.misterverhoef.lekkerweertje.core.ui.theme.StatusGreen
+import nl.misterverhoef.lekkerweertje.core.update.HybridUpdateChannel
+import nl.misterverhoef.lekkerweertje.core.update.HybridUpdateSummary
+import nl.misterverhoef.lekkerweertje.core.update.InAppCustomTabLauncher
+import nl.misterverhoef.lekkerweertje.core.update.PlayUpdateState
 import nl.misterverhoef.lekkerweertje.feature.locations.LocationManagerContent
 import nl.misterverhoef.lekkerweertje.feature.weather.LocationSearchState
 import nl.misterverhoef.lekkerweertje.feature.widgets.WidgetHubSection
@@ -121,10 +129,15 @@ fun MoreScreen(
     onClearCache: () -> Unit,
     githubUpdateRepo: String = BuildConfig.GITHUB_UPDATE_REPO,
     updateUiState: AppUpdateUiState = AppUpdateUiState.Idle,
+    hybridUpdateSummary: HybridUpdateSummary = HybridUpdateSummary(),
     onCheckForUpdates: (String?) -> Unit = {},
     onSaveGithubUpdateRepo: (String) -> Unit = {},
+    onTriggerHybridUpdate: (HybridUpdateSummary) -> Unit = {},
+    onOpenInAppUrl: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val openUrl: (String) -> Unit = onOpenInAppUrl ?: { url -> InAppCustomTabLauncher.openUrl(context, url) }
     var destination by remember { mutableStateOf(MoreDestination.MENU) }
 
     BackHandler(enabled = destination != MoreDestination.MENU) {
@@ -137,6 +150,7 @@ fun MoreScreen(
             favoriteCount = savedLocations.count { it.isFavorite },
             preferences = preferences,
             cachedLocationsCount = cachedLocationsCount,
+            hybridUpdateSummary = hybridUpdateSummary,
             onNavigate = { destination = it },
             modifier = modifier
         )
@@ -213,8 +227,11 @@ fun MoreScreen(
                 cachedLocationsCount = cachedLocationsCount,
                 githubUpdateRepo = githubUpdateRepo,
                 updateUiState = updateUiState,
+                hybridUpdateSummary = hybridUpdateSummary,
                 onCheckForUpdates = onCheckForUpdates,
                 onSaveGithubUpdateRepo = onSaveGithubUpdateRepo,
+                onTriggerHybridUpdate = onTriggerHybridUpdate,
+                onOpenInAppUrl = openUrl,
                 onClearCache = onClearCache
             )
         }
@@ -227,6 +244,7 @@ private fun MoreMenuHub(
     favoriteCount: Int,
     preferences: UserPreferences,
     cachedLocationsCount: Int,
+    hybridUpdateSummary: HybridUpdateSummary,
     onNavigate: (MoreDestination) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -292,11 +310,19 @@ private fun MoreMenuHub(
         }
 
         item {
+            val aboutBadge = when {
+                hybridUpdateSummary.isReadyToRestart -> "Herstart"
+                hybridUpdateSummary.isDownloading -> "Download…"
+                hybridUpdateSummary.hasUpdateBadge -> "Update"
+                else -> null
+            }
             MoreMenuItemCard(
                 icon = Icons.Outlined.Info,
                 title = "Over, Updates & Cache",
-                subtitle = "Versie v${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE}) · controleer GitHub APK-updates · $cachedLocationsCount offline",
+                subtitle = "Versie v${BuildConfig.VERSION_NAME} (code ${BuildConfig.VERSION_CODE}) · Play & GitHub updates · $cachedLocationsCount offline",
                 tag = "more_item_about",
+                badgeLabel = aboutBadge,
+                badgeTag = "more_about_update_badge",
                 onClick = { onNavigate(MoreDestination.ABOUT) }
             )
         }
@@ -309,6 +335,8 @@ private fun MoreMenuItemCard(
     title: String,
     subtitle: String,
     tag: String,
+    badgeLabel: String? = null,
+    badgeTag: String? = null,
     onClick: () -> Unit
 ) {
     val glass = LocalGlassPalette.current
@@ -329,6 +357,21 @@ private fun MoreMenuItemCard(
                 Spacer(Modifier.height(2.dp))
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = glass.textSecondary)
             }
+            if (!badgeLabel.isNullOrBlank()) {
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = badgeLabel,
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    color = glass.accent,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(glass.accent.copy(alpha = 0.16f))
+                        .border(0.8.dp, glass.accent.copy(alpha = 0.45f), CircleShape)
+                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                        .then(if (badgeTag != null) Modifier.testTag(badgeTag) else Modifier)
+                )
+            }
+            Spacer(Modifier.width(4.dp))
             Icon(
                 imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
                 contentDescription = null,
@@ -750,16 +793,20 @@ private fun AboutAndCacheSection(
     cachedLocationsCount: Int,
     githubUpdateRepo: String,
     updateUiState: AppUpdateUiState,
+    hybridUpdateSummary: HybridUpdateSummary,
     onCheckForUpdates: (String?) -> Unit,
     onSaveGithubUpdateRepo: (String) -> Unit,
+    onTriggerHybridUpdate: (HybridUpdateSummary) -> Unit,
+    onOpenInAppUrl: (String) -> Unit,
     onClearCache: () -> Unit
 ) {
     val glass = LocalGlassPalette.current
-    val uriHandler = LocalUriHandler.current
     val effectiveDefaultRepo = remember(githubUpdateRepo) {
         githubUpdateRepo.ifBlank { BuildConfig.GITHUB_UPDATE_REPO.ifBlank { "MisterVerhoef/Lekker-Weertje" } }
     }
     var repoText by remember(effectiveDefaultRepo) { mutableStateOf(effectiveDefaultRepo) }
+    val playState = hybridUpdateSummary.playState
+    val isPlayChannelActive = hybridUpdateSummary.activeChannel == HybridUpdateChannel.PLAY_STORE
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         GlassCard {
@@ -783,7 +830,7 @@ private fun AboutAndCacheSection(
             )
         }
 
-        // Play-compliant GitHub Pages & Releases Update Checker Card
+        // Play-compliant Hybrid In-App Update Card (Google Play Flexible Updates + In-App Custom Tabs)
         GlassCard(modifier = Modifier.testTag("app_update_card")) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
@@ -795,16 +842,113 @@ private fun AboutAndCacheSection(
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = "Updates via GitHub Pages",
+                        text = "In-app updates",
                         style = MaterialTheme.typography.titleSmall,
                         color = glass.textPrimary
                     )
                     Text(
-                        text = "Controleert automatisch het versienummer (version.json) op GitHub Pages of Releases.",
+                        text = "Controleert automatisch bij opstarten via Google Play In-App Updates en GitHub Pages / Releases.",
                         style = MaterialTheme.typography.bodySmall,
                         color = glass.textSecondary
                     )
                 }
+            }
+
+            Spacer(Modifier.height(8.dp))
+            val channelLabel = when {
+                isPlayChannelActive -> "Actief kanaal: Google Play In-App Updates"
+                playState is PlayUpdateState.Unavailable -> "Actief kanaal: GitHub + in-app Custom Tab"
+                else -> "Kanaal: Google Play & GitHub (hybride)"
+            }
+            Text(
+                text = channelLabel,
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                color = glass.accent,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(glass.accent.copy(alpha = 0.14f))
+                    .border(0.8.dp, glass.accent.copy(alpha = 0.35f), CircleShape)
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                    .testTag("update_channel_chip")
+            )
+
+            // Active Google Play Flexible Update Flow UI
+            if (isPlayChannelActive) {
+                Spacer(Modifier.height(12.dp))
+                HorizontalDivider(color = glass.borderSubtle)
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = hybridUpdateSummary.title,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = if (hybridUpdateSummary.isReadyToRestart) StatusGreen else glass.accent
+                )
+                if (hybridUpdateSummary.subtitle.isNotBlank()) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = hybridUpdateSummary.subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = glass.textSecondary
+                    )
+                }
+                if (hybridUpdateSummary.isDownloading) {
+                    Spacer(Modifier.height(8.dp))
+                    val progress = hybridUpdateSummary.downloadProgress
+                    if (progress != null) {
+                        LinearProgressIndicator(
+                            progress = { progress },
+                            color = glass.accent,
+                            trackColor = glass.borderSubtle,
+                            strokeCap = StrokeCap.Round,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .testTag("play_update_progress")
+                        )
+                    } else {
+                        LinearProgressIndicator(
+                            color = glass.accent,
+                            trackColor = glass.borderSubtle,
+                            strokeCap = StrokeCap.Round,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .testTag("play_update_progress")
+                        )
+                    }
+                }
+                if (hybridUpdateSummary.primaryActionLabel.isNotBlank()) {
+                    Spacer(Modifier.height(10.dp))
+                    Button(
+                        onClick = { onTriggerHybridUpdate(hybridUpdateSummary) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("play_update_action_button")
+                    ) {
+                        Icon(
+                            imageVector = if (hybridUpdateSummary.isReadyToRestart) Icons.Outlined.RestartAlt else Icons.Outlined.SystemUpdate,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            if (hybridUpdateSummary.isReadyToRestart) {
+                                "Herstart om update te voltooien"
+                            } else {
+                                "Direct bijwerken via Google Play"
+                            }
+                        )
+                    }
+                }
+            }
+
+            if (playState is PlayUpdateState.Failed) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = playState.message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = AlertOrange
+                )
             }
 
             Spacer(Modifier.height(10.dp))
@@ -828,13 +972,13 @@ private fun AboutAndCacheSection(
                         onSaveGithubUpdateRepo(repoText)
                         onCheckForUpdates(repoText)
                     },
-                    enabled = updateUiState !is AppUpdateUiState.Checking,
+                    enabled = updateUiState !is AppUpdateUiState.Checking && playState !is PlayUpdateState.Checking,
                     modifier = Modifier
                         .weight(1f)
                         .defaultMinSize(minHeight = 48.dp)
                         .testTag("check_app_updates_button")
                 ) {
-                    if (updateUiState is AppUpdateUiState.Checking) {
+                    if (updateUiState is AppUpdateUiState.Checking || playState is PlayUpdateState.Checking) {
                         CircularProgressIndicator(
                             strokeWidth = 2.dp,
                             modifier = Modifier.size(18.dp),
@@ -881,7 +1025,7 @@ private fun AboutAndCacheSection(
                     }
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(
-                        onClick = { uriHandler.openUri(state.result.downloadPageUrl) },
+                        onClick = { onOpenInAppUrl(state.result.downloadPageUrl) },
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = glass.accent),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -890,7 +1034,7 @@ private fun AboutAndCacheSection(
                     ) {
                         Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Open GitHub downloadpagina")
+                        Text("Open downloadpagina in app")
                     }
                 }
 
@@ -922,26 +1066,24 @@ private fun AboutAndCacheSection(
                     }
                     Spacer(Modifier.height(10.dp))
                     val primaryUrl = info.directApkUrl ?: info.downloadPageUrl
-                    val primaryLabel = if (info.directApkUrl != null) {
-                        "Download APK v${info.remoteVersionName}" + (info.buildNumber?.let { " (#$it)" }.orEmpty())
-                    } else {
-                        "Update v${info.remoteVersionName} openen in browser"
-                    }
+                    val primaryLabel = "Update v${info.remoteVersionName}" +
+                        (info.buildNumber?.let { " (#$it)" }.orEmpty()) +
+                        " openen in app"
                     Button(
-                        onClick = { uriHandler.openUri(primaryUrl) },
+                        onClick = { onOpenInAppUrl(primaryUrl) },
                         modifier = Modifier
                             .fillMaxWidth()
                             .defaultMinSize(minHeight = 48.dp)
                             .testTag("open_update_download_page_button")
                     ) {
-                        Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Outlined.SystemUpdate, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(primaryLabel)
                     }
                     if (info.directApkUrl != null && info.directApkUrl != info.downloadPageUrl) {
                         Spacer(Modifier.height(8.dp))
                         OutlinedButton(
-                            onClick = { uriHandler.openUri(info.downloadPageUrl) },
+                            onClick = { onOpenInAppUrl(info.downloadPageUrl) },
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = glass.accent),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -950,7 +1092,7 @@ private fun AboutAndCacheSection(
                         ) {
                             Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Bekijk releasepagina")
+                            Text("Bekijk releasepagina in app")
                         }
                     }
                 }
