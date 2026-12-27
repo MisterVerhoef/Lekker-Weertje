@@ -3,6 +3,7 @@ package nl.misterverhoef.lekkerweertje.core.network
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import okhttp3.OkHttpClient
+import java.util.Locale
 
 @Serializable
 data class RemoteAppVersionManifest(
@@ -25,6 +26,7 @@ data class AppUpdateCheckResult(
     val isUpdateAvailable: Boolean,
     val currentVersionName: String,
     val currentVersionCode: Int,
+    val currentBuildNumber: Int = 0,
     val remoteVersionName: String,
     val remoteVersionCode: Int?,
     val buildNumber: Int?,
@@ -47,6 +49,8 @@ sealed interface AppUpdateUiState {
 object AppVersionComparator {
 
     private val repoRegex = Regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+    private val buildTagRegex = Regex("""(?i)(?:-b|build\s*`?#?)(\d+)""")
+    private val releaseBodyCodeRegex = Regex("""(?i)code\s*`?(\d+)`?""")
 
     /**
      * Normalizes either "owner/repo" or "https://github.com/owner/repo" into Pair(owner, repo).
@@ -68,18 +72,43 @@ object AppVersionComparator {
     }
 
     /**
-     * Compares remote version against installed version using versionCode when present,
-     * falling back to semantic numeric comparison (e.g. "0.3.1" > "0.3.0").
+     * Extracts build number from tags like "v0.4.0-b12" or titles like "build #12".
+     */
+    fun extractBuildNumber(raw: String?): Int? {
+        if (raw.isNullOrBlank()) return null
+        return buildTagRegex.find(raw)?.groupValues?.getOrNull(1)?.toIntOrNull()
+    }
+
+    /**
+     * Extracts versionCode from GitHub Release markdown bodies like "(code `4012`, build `#12`)".
+     */
+    fun extractVersionCodeFromReleaseBody(body: String?): Int? {
+        if (body.isNullOrBlank()) return null
+        return releaseBodyCodeRegex.find(body)?.groupValues?.getOrNull(1)?.toIntOrNull()
+    }
+
+    /**
+     * Compares remote version against installed version:
+     * 1. Semantic versionName (e.g. "0.4.0" > "0.3.0")
+     * 2. Android versionCode (e.g. 4012 > 4011 or 4012 > 4)
+     * 3. CI buildNumber when versionName matches (e.g. build #12 > build #11)
      */
     fun isNewerVersion(
         remoteVersionName: String,
         remoteVersionCode: Int?,
         currentVersionName: String,
-        currentVersionCode: Int
+        currentVersionCode: Int,
+        remoteBuildNumber: Int? = null,
+        currentBuildNumber: Int = 0
     ): Boolean {
         val semverCmp = compareSemanticVersions(remoteVersionName, currentVersionName)
         if (semverCmp != 0) return semverCmp > 0
-        if (remoteVersionCode != null && remoteVersionCode > currentVersionCode) return true
+        if (remoteVersionCode != null && remoteVersionCode != currentVersionCode) {
+            return remoteVersionCode > currentVersionCode
+        }
+        if (remoteBuildNumber != null && remoteBuildNumber > currentBuildNumber) {
+            return true
+        }
         return false
     }
 
@@ -120,12 +149,13 @@ class AppUpdateChecker(
     suspend fun checkForUpdate(
         repoInput: String,
         currentVersionName: String,
-        currentVersionCode: Int
+        currentVersionCode: Int,
+        currentBuildNumber: Int = 0
     ): Result<AppUpdateCheckResult> = runCatching {
         val (owner, repo) = AppVersionComparator.parseRepoSlug(repoInput)
             ?: throw IllegalArgumentException("Ongeldige GitHub repository. Gebruik het formaat eigenaar/repository.")
 
-        val pagesBaseUrl = "https://$owner.github.io/$repo"
+        val pagesBaseUrl = "https://${owner.lowercase(Locale.ROOT)}.github.io/$repo"
         val pagesManifestUrl = "$pagesBaseUrl/version.json"
 
         // 1. Prefer fast version.json published on GitHub Pages
@@ -136,20 +166,24 @@ class AppUpdateChecker(
             val safeApk = manifest.apkUrl.takeIf { AppVersionComparator.isSafeHttpsUrl(it) }
             val safeRelease = manifest.releaseUrl.takeIf { AppVersionComparator.isSafeHttpsUrl(it) }
                 ?: "https://github.com/$owner/$repo/releases"
+            val remoteBuild = manifest.buildNumber ?: AppVersionComparator.extractBuildNumber(manifest.tag)
 
             val isNewer = AppVersionComparator.isNewerVersion(
                 remoteVersionName = manifest.versionName,
                 remoteVersionCode = manifest.versionCode,
                 currentVersionName = currentVersionName,
-                currentVersionCode = currentVersionCode
+                currentVersionCode = currentVersionCode,
+                remoteBuildNumber = remoteBuild,
+                currentBuildNumber = currentBuildNumber
             )
             AppUpdateCheckResult(
                 isUpdateAvailable = isNewer,
                 currentVersionName = currentVersionName,
                 currentVersionCode = currentVersionCode,
+                currentBuildNumber = currentBuildNumber,
                 remoteVersionName = manifest.versionName,
                 remoteVersionCode = manifest.versionCode,
-                buildNumber = manifest.buildNumber,
+                buildNumber = remoteBuild,
                 releaseDate = manifest.releaseDate,
                 releaseNotes = manifest.releaseNotes,
                 downloadPageUrl = safePage,
@@ -170,6 +204,9 @@ class AppUpdateChecker(
         )
         val dto = json.decodeFromString<GitHubLatestReleaseDto>(releaseBody)
         val normalizedVersion = dto.tagName.removePrefix("v").removePrefix("V").substringBefore("-b")
+        val remoteBuild = AppVersionComparator.extractBuildNumber(dto.tagName)
+            ?: AppVersionComparator.extractBuildNumber(dto.body)
+        val remoteCode = AppVersionComparator.extractVersionCodeFromReleaseBody(dto.body)
         val apkAssetUrl = dto.assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
             ?.browserDownloadUrl
             ?.takeIf { AppVersionComparator.isSafeHttpsUrl(it) }
@@ -178,18 +215,21 @@ class AppUpdateChecker(
 
         val isNewer = AppVersionComparator.isNewerVersion(
             remoteVersionName = normalizedVersion,
-            remoteVersionCode = null,
+            remoteVersionCode = remoteCode,
             currentVersionName = currentVersionName,
-            currentVersionCode = currentVersionCode
+            currentVersionCode = currentVersionCode,
+            remoteBuildNumber = remoteBuild,
+            currentBuildNumber = currentBuildNumber
         )
 
         AppUpdateCheckResult(
             isUpdateAvailable = isNewer,
             currentVersionName = currentVersionName,
             currentVersionCode = currentVersionCode,
+            currentBuildNumber = currentBuildNumber,
             remoteVersionName = normalizedVersion.ifBlank { dto.tagName },
-            remoteVersionCode = null,
-            buildNumber = null,
+            remoteVersionCode = remoteCode,
+            buildNumber = remoteBuild,
             releaseDate = dto.publishedAt.take(10),
             releaseNotes = dto.body.orEmpty().take(240),
             downloadPageUrl = htmlUrl,

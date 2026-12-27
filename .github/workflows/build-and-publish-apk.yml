@@ -84,14 +84,15 @@ jobs:
         id: meta
         run: |
           VERSION_NAME=$(grep -E 'versionName\s*=' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
-          VERSION_CODE=$(grep -E 'versionCode\s*=' app/build.gradle.kts | head -n1 | sed -E 's/[^0-9]*([0-9]+).*/\1/')
+          BASE_VERSION_CODE=$(grep -E '(baseVersionCode|versionCode)\s*=' app/build.gradle.kts | head -n1 | sed -E 's/[^0-9]*([0-9]+).*/\1/')
           BUILD_NUM="${GITHUB_RUN_NUMBER}"
+          VERSION_CODE=$((BASE_VERSION_CODE * 1000 + BUILD_NUM))
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             TAG_NAME="${GITHUB_REF_NAME}"
           else
             TAG_NAME="v${VERSION_NAME}-b${BUILD_NUM}"
           fi
-          APK_NAME="lekker-weertje-v${VERSION_NAME}.apk"
+          APK_NAME="lekker-weertje-v${VERSION_NAME}-b${BUILD_NUM}.apk"
           RELEASE_DATE=$(date -u +"%Y-%m-%d")
           echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
           echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
@@ -113,9 +114,10 @@ jobs:
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: |
           mkdir -p dist
+          GRADLE_VERSION_FLAGS="-PappBuildNumber=${{ steps.meta.outputs.build_number }} -PappVersionCode=${{ steps.meta.outputs.version_code }}"
           if [[ -n "$SIGNING_KEYSTORE_BASE64" && -n "$SIGNING_KEY_ALIAS" && -n "$SIGNING_STORE_PASSWORD" && -n "$SIGNING_KEY_PASSWORD" ]]; then
             echo "Building release APK and signing with configured GitHub Secrets..."
-            ${{ steps.gradle_cmd.outputs.cmd }} :app:assembleRelease --stacktrace
+            ${{ steps.gradle_cmd.outputs.cmd }} :app:assembleRelease ${GRADLE_VERSION_FLAGS} --stacktrace
             printf '%s' "$SIGNING_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > release-signing.keystore
             BUILD_TOOLS_DIR=$(ls -d "${ANDROID_SDK_ROOT:-$ANDROID_HOME}"/build-tools/* | sort -V | tail -n1)
             UNSIGNED_APK=$(find app/build/outputs/apk/release -name '*.apk' | head -n1)
@@ -131,7 +133,7 @@ jobs:
             echo "build_type=Release (ondertekend)" >> "$GITHUB_OUTPUT"
           else
             echo "No release signing secrets configured — building installable debug APK..."
-            ${{ steps.gradle_cmd.outputs.cmd }} :app:assembleDebug --stacktrace
+            ${{ steps.gradle_cmd.outputs.cmd }} :app:assembleDebug ${GRADLE_VERSION_FLAGS} --stacktrace
             BUILT_APK=$(find app/build/outputs/apk/debug -name '*.apk' | head -n1)
             cp "$BUILT_APK" "dist/${{ steps.meta.outputs.apk_name }}"
             echo "build_type=Debug APK" >> "$GITHUB_OUTPUT"
@@ -208,7 +210,7 @@ jobs:
 
           BASE_URL="${PAGE_URL%/}"
           if [[ -z "$BASE_URL" ]]; then
-            OWNER=$(echo "${GITHUB_REPOSITORY}" | cut -d'/' -f1)
+            OWNER=$(echo "${GITHUB_REPOSITORY}" | cut -d'/' -f1 | tr '[:upper:]' '[:lower:]')
             REPO=$(echo "${GITHUB_REPOSITORY}" | cut -d'/' -f2)
             BASE_URL="https://${OWNER}.github.io/${REPO}"
           fi
@@ -218,7 +220,7 @@ jobs:
           import json, os
 
           owner, repo = os.environ["GITHUB_REPOSITORY"].split("/", 1)
-          base_url = os.environ.get("PAGE_URL", "").rstrip("/") or f"https://{owner}.github.io/{repo}"
+          base_url = os.environ.get("PAGE_URL", "").rstrip("/") or f"https://{owner.lower()}.github.io/{repo}"
 
           manifest = {
               "appName": "Lekker Weertje?",

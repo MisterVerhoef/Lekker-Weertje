@@ -757,12 +757,13 @@ private fun AboutAndCacheSection(
     val glass = LocalGlassPalette.current
     val uriHandler = LocalUriHandler.current
     val effectiveDefaultRepo = remember(githubUpdateRepo) {
-        githubUpdateRepo.ifBlank { BuildConfig.GITHUB_UPDATE_REPO.ifBlank { "misterverhoef/lekker-weertje" } }
+        githubUpdateRepo.ifBlank { BuildConfig.GITHUB_UPDATE_REPO.ifBlank { "MisterVerhoef/Lekker-Weertje" } }
     }
     var repoText by remember(effectiveDefaultRepo) { mutableStateOf(effectiveDefaultRepo) }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         GlassCard {
+            val installedBuildSuffix = if (BuildConfig.APP_BUILD_NUMBER > 0) " · build #${BuildConfig.APP_BUILD_NUMBER}" else ""
             Text(
                 text = "Lekker Weertje? v${BuildConfig.VERSION_NAME}",
                 style = MaterialTheme.typography.titleMedium,
@@ -770,7 +771,7 @@ private fun AboutAndCacheSection(
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = "Versiecode ${BuildConfig.VERSION_CODE} · Android-native Europese weerapp",
+                text = "Versiecode ${BuildConfig.VERSION_CODE}$installedBuildSuffix · Android-native Europese weerapp",
                 style = MaterialTheme.typography.labelMedium,
                 color = glass.accent
             )
@@ -920,8 +921,14 @@ private fun AboutAndCacheSection(
                         )
                     }
                     Spacer(Modifier.height(10.dp))
+                    val primaryUrl = info.directApkUrl ?: info.downloadPageUrl
+                    val primaryLabel = if (info.directApkUrl != null) {
+                        "Download APK v${info.remoteVersionName}" + (info.buildNumber?.let { " (#$it)" }.orEmpty())
+                    } else {
+                        "Update v${info.remoteVersionName} openen in browser"
+                    }
                     Button(
-                        onClick = { uriHandler.openUri(info.downloadPageUrl) },
+                        onClick = { uriHandler.openUri(primaryUrl) },
                         modifier = Modifier
                             .fillMaxWidth()
                             .defaultMinSize(minHeight = 48.dp)
@@ -929,7 +936,22 @@ private fun AboutAndCacheSection(
                     ) {
                         Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Update v${info.remoteVersionName} openen in browser")
+                        Text(primaryLabel)
+                    }
+                    if (info.directApkUrl != null && info.directApkUrl != info.downloadPageUrl) {
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = { uriHandler.openUri(info.downloadPageUrl) },
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = glass.accent),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 48.dp)
+                                .testTag("open_update_release_page_button")
+                        ) {
+                            Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Bekijk releasepagina")
+                        }
                     }
                 }
 

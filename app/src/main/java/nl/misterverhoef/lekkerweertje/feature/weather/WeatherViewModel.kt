@@ -343,7 +343,7 @@ class MainWeatherViewModel(
     fun checkForAppUpdates(repoOverride: String? = null) = viewModelScope.launch {
         val candidateRepo = (repoOverride ?: githubUpdateRepo.value)
             .ifBlank { BuildConfig.GITHUB_UPDATE_REPO }
-            .ifBlank { "misterverhoef/lekker-weertje" }
+            .ifBlank { "MisterVerhoef/Lekker-Weertje" }
         if (!repoOverride.isNullOrBlank()) {
             preferencesStore.setGithubUpdateRepo(repoOverride.trim())
         }
@@ -351,7 +351,8 @@ class MainWeatherViewModel(
         val result = appUpdateChecker.checkForUpdate(
             repoInput = candidateRepo,
             currentVersionName = BuildConfig.VERSION_NAME,
-            currentVersionCode = BuildConfig.VERSION_CODE
+            currentVersionCode = BuildConfig.VERSION_CODE,
+            currentBuildNumber = BuildConfig.APP_BUILD_NUMBER
         )
         result.onSuccess { info ->
             _updateUiState.value = if (info.isUpdateAvailable) {

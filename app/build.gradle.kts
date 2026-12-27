@@ -17,11 +17,17 @@ android {
     compileSdk = 36
 
     defaultConfig {
+        val baseVersionCode = 4
+        val ciBuildNumber = providers.gradleProperty("appBuildNumber").orNull?.toIntOrNull() ?: 0
+        val effectiveVersionCode = providers.gradleProperty("appVersionCode").orNull?.toIntOrNull()
+            ?: if (ciBuildNumber > 0) baseVersionCode * 1000 + ciBuildNumber else baseVersionCode
+
         applicationId = "nl.misterverhoef.lekkerweertje"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = effectiveVersionCode
+        versionName = "0.4.0"
+        buildConfigField("int", "APP_BUILD_NUMBER", "$ciBuildNumber")
     }
 
     compileOptions {
